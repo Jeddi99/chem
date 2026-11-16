@@ -119,3 +119,23 @@ export function fmtDuration(sec: number | null): string {
 export function fmtPct(p: number | null): string {
   return p === null || !Number.isFinite(p) ? "-" : p.toFixed(2);
 }
+
+/** บันทึกการกระทำหลายอย่างต่อเนื่อง (เช่น เลือกภาชนะ + เท) — ถ้าเกินขีดกลางทางครั้งนี้ปิดเป็น "redo" และการกระทำที่เหลือไม่ถูกบันทึก */
+export function recordActions(a: StoredAttempt, actions: readonly LabAction[], nowMs: number): StoredAttempt {
+  let cur = a;
+  for (const act of actions) cur = recordAction(cur, act, nowMs);
+  return cur;
+}
+
+/** ครั้งที่เกินขีดแล้วยังไม่ได้เททิ้งทำใหม่ (ครั้งล่าสุดของด่านเป็น status "redo") */
+export function pendingRedo(all: readonly StoredAttempt[], mission: MissionId): StoredAttempt | null {
+  const list = attemptsOf(all, mission);
+  const last = list.length ? list[list.length - 1] : null;
+  return last && last.status === "redo" && !last.inProgress ? last : null;
+}
+
+/** ปิดครั้งที่ทำที่ผู้เล่นเททิ้งเองเป็น "ไม่เสร็จ" (ไม่มีผล ไม่เข้าอันดับ) แล้วผู้เรียกสร้างครั้งใหม่ */
+export function abandonAttempt(a: StoredAttempt, nowMs: number): StoredAttempt {
+  if (!a.inProgress) return a;
+  return { ...a, inProgress: false, status: "incomplete", result: null, endedAtMs: nowMs, durationSec: Math.max(0, Math.round((nowMs - a.startedAtMs) / 1000)) };
+}
