@@ -1,6 +1,58 @@
 "use client";
-/** STUB — ผู้รับงานหน้านี้แทนไฟล์นี้ทั้งไฟล์ (คงชื่อ export และชนิดของ props ตามสัญญาที่ระบุไว้ในการ์ด/คอมเมนต์) */
+/**
+ * เฉลยวิธีคิดรายด่าน (แบบ student/08-answers สถานะ 0-4)
+ * แท็บ 4 ด่าน — ด่านที่ครูยังไม่ปิดมีไอคอนกุญแจและเปิดไม่ได้ (แสดงเหตุผล ไม่ใช่หน้าว่าง) ด่านที่ปิดแล้วเห็นเนื้อหาเต็ม
+ * ปุ่มย้อนที่หัวจอเป็นส่วนเพิ่มจากแบบ (แบบเป็นหน้าลิงก์ แอปจริงต้องกลับไปหน้ารอ/จบเกมได้)
+ */
+import { useState } from "react";
 import type { MissionId } from "@/core";
+import { MISSION_IDS } from "@/core";
+import { Icon } from "@/ui/icons";
+import { useStudent } from "../context";
+import { isAnswerUnlocked, mineRows, unlockedMissions } from "../answers-logic";
+import { PlainHeader } from "../ui";
+import { AnswerContent } from "./AnswerContent";
+
 export function AnswersScreen(props: { initialMission: MissionId; onBack: () => void }) {
-  return <section className="screen" data-active aria-label="เฉลยวิธีคิด (ยังไม่เสร็จ)"><div className="col"><h1 className="h1">เฉลยวิธีคิด</h1><p className="lead">ยังไม่เสร็จ</p></div></section>;
+  const { initialMission, onBack } = props;
+  const { room, session, attempts } = useStudent();
+  const [cur, setCur] = useState<MissionId>(initialMission);
+  const unlocked = isAnswerUnlocked(room, cur);
+  const others = unlockedMissions(room);
+  return (
+    <section className="screen" data-active aria-label="เฉลยวิธีคิด" data-testid="answers" data-mission={cur} data-locked={unlocked ? "0" : "1"}>
+      <PlainHeader title="เฉลยวิธีคิด" line={`เลขที่ ${session.studentNumber} ห้อง ${session.classroom}`} onBack={onBack} />
+      <nav className="tabs4" aria-label="เฉลยรายด่าน">
+        {MISSION_IDS.map((m) => {
+          const lk = !isAnswerUnlocked(room, m);
+          return (
+            <button key={m} type="button" aria-pressed={m === cur} data-testid={`answers-tab-${m}`} data-locked={lk ? "1" : "0"} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 4 }} onClick={() => setCur(m)}>
+              {lk ? <Icon name="lock" size={14} /> : null}ด่าน {m}
+            </button>
+          );
+        })}
+      </nav>
+      <div className="col">
+        {unlocked ? (
+          <AnswerContent mission={cur} mine={mineRows(cur, attempts)} />
+        ) : (
+          <>
+            <div className="locked" data-testid="answers-locked" style={{ flexDirection: "column", alignItems: "flex-start", padding: 16, gap: 8 }}>
+              <Icon name="lock" size={28} />
+              <strong style={{ color: "var(--ink)", fontSize: "var(--text-lg)" }}>เฉลยด่าน {cur} จะเปิดเมื่อครูปิดด่าน</strong>
+              <span style={{ fontSize: "var(--text-md)" }}>
+                ตอนนี้ด่าน {cur} ยังไม่ปิด เปิดเฉลยก่อนจะทำให้เพื่อนที่ยังทำไม่เสร็จเห็นคำตอบ
+                {others.length ? ` ดูเฉลยด่าน ${others.join(" และ ")} ได้เลย` : ""}
+              </span>
+            </div>
+            {others.map((m) => (
+              <button key={m} className="act wide" type="button" data-testid={`answers-go-${m}`} style={{ justifyContent: "center", minHeight: 52 }} onClick={() => setCur(m)}>
+                ดูเฉลยด่าน {m}
+              </button>
+            ))}
+          </>
+        )}
+      </div>
+    </section>
+  );
 }

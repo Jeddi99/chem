@@ -20,6 +20,23 @@ export function Brand() {
   );
 }
 
+/** หัวจอเรียบ (หน้ารอระหว่างด่าน/เฉลย/จบเกม) — ชื่อหน้า + เลขที่/ห้อง ไม่มีนาฬิกา ไม่มีชื่อนักเรียน; ส่ง onBack = มีปุ่มย้อน */
+export function PlainHeader({ title, line, onBack }: { title: ReactNode; line: string; onBack?: () => void }) {
+  return (
+    <header className="a-top">
+      {onBack ? (
+        <button className="ibtn" type="button" aria-label="กลับ" data-testid="header-back" onClick={onBack}>
+          <Icon name="chevLeft" size={22} />
+        </button>
+      ) : null}
+      <div className="a-title" style={onBack ? undefined : { paddingLeft: 12 }}>
+        <strong>{title}</strong>
+        <span>{line}</span>
+      </div>
+    </header>
+  );
+}
+
 /** ปุ่มหลักเต็มความกว้างตามแบบ (สูง 56px ตัวใหญ่) */
 export const BIG_BTN_STYLE: CSSProperties = { justifyContent: "center", minHeight: 56, fontSize: "var(--text-lg)" };
 export const MID_BTN_STYLE: CSSProperties = { justifyContent: "center", minHeight: 52 };
