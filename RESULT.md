@@ -204,7 +204,7 @@ node e2e/full-route.mjs 320 700  → ผ่านทุกขั้น (20 ข�
 ## M1 — README งบ realtime
 - `scripts/load-sim/README.md` และ `supabase/README.md` เขียนใหม่จาก `last-run*.json` ที่รันใหม่ทุกฉากในตาราง (5 ฉาก; เพิ่ม `--bell-spacing-ms`) และระบุว่า**ยังไม่ได้เทียบกับตัวนับของ Supabase จริง** กับ `BellLimiter` เป็นต่ออินสแตนซ์; เลขชุดเก่า (106/207/110/103) ถูกแทนที่
 - รัน 5 ฉากซ้ำอีกรอบบนโค้ดสุดท้ายหลังแก้ mock-store (`run-sims2.sh`): ผลต่างจากรอบก่อนเฉพาะ `generatedAt`/`wallSec` — ตัวเลขทุกตัวเท่าเดิม (seed เดิม) · ฉากไม่มีตัวจำกัดกริ่ง exit 1 ตามคาด (106 ✗)
-- ส่วน `--env local-pg` ในไฟล์ load-sim: เติมจากการรันที่จบครบ (`last-run-local-pg.json`, 20 คน เวลาจริง 295 วินาที ผ่านทุกเกณฑ์) แทนที่ข้อความค้าง `LOCALPG_PLACEHOLDER`
+- ส่วน `--env local-pg` ในไฟล์ load-sim: เติมจากการรันที่จบครบ (`last-run-local-pg.json`, 20 คน เวลาจริง 295 วินาที ผ่านทุกเกณฑ์) แทนที่ข้อความค้างชั่วคราว (placeholder) เดิม
 
 ## ให้ QA ตรวจ (same-card)
 H1/M1 ตามเกณฑ์ใน `handoffs/DEV3-FIX1-CARD.md`: รัน probe (`BASE_URL=… MODE=locked|fallback node e2e/probe-mock-multitab.mjs` กับ `next start`), `e2e/join-exam.mjs` ×3 (ต้อง `npm run dev -- -p 3100`), `e2e/dev3-session.mjs` ×2 (`SESSION_TEACHER_CODE`), `git diff c6f72c2 --stat` ไม่มี `src/server`/`supabase/migrations` — เขียนผลรอบ 2 ต่อใน `app/QA-REPORT.md`
