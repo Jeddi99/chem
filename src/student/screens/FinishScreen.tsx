@@ -76,15 +76,15 @@ export function FinishScreen(props: { onOpenAnswers: (m: MissionId) => void }) {
           </tbody>
           <tfoot>
             <tr>
-              <td>{m.totalLabel}</td>
-              <td colSpan={3} data-testid="finish-total">
+              <td colSpan={2}>{m.totalLabel}</td>
+              <td colSpan={2} data-testid="finish-total">
                 {m.totalValue}
               </td>
             </tr>
             {m.timeLabel ? (
               <tr>
-                <td>{m.timeLabel}</td>
-                <td colSpan={3}>{m.timeValue}</td>
+                <td colSpan={2}>{m.timeLabel}</td>
+                <td colSpan={2}>{m.timeValue}</td>
               </tr>
             ) : null}
           </tfoot>

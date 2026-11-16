@@ -66,10 +66,29 @@ export class Dev {
     await this.page.click('[data-testid="dev-unlock"]');
     await this.page.waitForSelector("text=ทำแล้ว: ปลดล็อกเลขที่ " + n);
   }
+  /** ครูกดปิดด่านปัจจุบัน → นับถอยหลัง 30 วินาที (ไม่มีปุ่มยกเลิก) */
+  async startClosing() {
+    await this.page.click('[data-testid="dev-close"]');
+    await this.page.waitForFunction(() => /นับถอยหลัง 30 วินาที/.test(document.querySelector('[data-testid="dev-msg"]')?.textContent ?? ""));
+  }
+  /** ปิดด่านปัจจุบันทันที (ใช้ทดสอบเท่านั้น) */
+  async closeNow() {
+    await this.page.click('[data-testid="dev-close-now"]');
+    await this.page.waitForFunction(() => /ปิดด่าน \d ทันที/.test(document.querySelector('[data-testid="dev-msg"]')?.textContent ?? ""));
+  }
   async addBots(n) {
     await this.page.fill('input[aria-label="จำนวนผู้เล่นจำลอง"]', String(n));
     await this.page.click('[data-testid="dev-bots"]');
     await this.page.waitForSelector(`text=ทำแล้ว: เพิ่มผู้เล่นจำลอง ${n} คน`);
+  }
+  /** ผู้เล่นจำลองส่งผลของด่าน m (ให้มีอันดับของด่านนั้น) */
+  async botsFinish(m) {
+    await this.page.click(`[data-testid="dev-bots-m${m}"]`);
+    await this.page.waitForSelector(`text=ทำแล้ว: ผู้เล่นจำลองส่งผลด่าน ${m}`);
+  }
+  async botsExam() {
+    await this.page.click('[data-testid="dev-bots-exam"]');
+    await this.page.waitForSelector("text=ทำแล้ว: ผู้เล่นจำลองส่งข้อสอบ");
   }
 }
 

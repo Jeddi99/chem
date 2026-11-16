@@ -31,7 +31,6 @@ const noClockOrOrder = async (page, label) => {
 const rid = (p, id) => p.locator(`[data-testid="${id}"]`);
 const tapObj = async (p, key) => p.click(`[data-obj="${key}"]`);
 const act = async (p, id) => p.click(`[data-act-id="${id}"]`);
-const view = (p) => p.getAttribute('section[data-testid="lab-bench"]', "data-view");
 
 // เข้าห้องเลขที่ 14 + ผู้เล่นจำลอง
 const A = await ctx.newPage();
