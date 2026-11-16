@@ -207,6 +207,8 @@ export const ASSUMPTION = {
     rinseWaterMl: 10,
     /** ปริมาตรที่ปัดเศษเพื่อกันเลขทศนิยมลอยตัว (6 ตำแหน่ง) */
     volumeRoundDigits: 6,
+    /** ค่าตัวเลขใน action (กรัม, mL, จำนวนหยด) ที่มากกว่านี้ถือเป็นข้อมูลเสีย ถูก ignore (กันผลรวมล้นเป็น Infinity/NaN) */
+    maxInputValue: 1e6,
     /** ปริมาตรที่ต้องแบ่งใช้ในด่าน 4 ต้องตรง 75 mL ±ค่านี้ (Q18) */
     splitToleranceMl: 0.5,
   },

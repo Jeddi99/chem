@@ -138,6 +138,7 @@ function evalCalcRows(mission: MissionId, calc: CalcSubmission | null): { rows: 
 
 // ───────── ความแม่นยำ ─────────
 export function accuracyPct(actual: number, target: number): number {
+  if (!Number.isFinite(actual) || !(target > 0)) return ACCURACY_MIN_PCT;
   const pct = ACCURACY_MAX_PCT - (Math.abs(actual - target) / target) * 100;
   return Math.min(ACCURACY_MAX_PCT, Math.max(ACCURACY_MIN_PCT, pct));
 }

@@ -385,3 +385,35 @@ describe("นิยามด่านสอดคล้องกับ missions.
     expect(MISSIONS[4].solutionNoteTh).toContain("สารไม่บริสุทธิ์");
   });
 });
+
+describe("scoreAttempt: ข้อมูลขาเข้าเสีย", () => {
+  it("ด่านไม่มีอยู่ → RangeError; actions ว่าง/ไม่ใช่ array → incomplete ไม่มีผล", () => {
+    expect(() => scoreAttempt({ mission: 9 as MissionId, calc: null, actions: [] })).toThrow(RangeError);
+    expect(scoreAttempt({ mission: 2, calc: null, actions: [] }).status).toBe("incomplete");
+    expect(scoreAttempt({ mission: 2, calc: null, actions: undefined as never }).result).toBeNull();
+  });
+
+  it("สั่งจบทันทีโดยไม่ทำอะไรเลย → completed คะแนนความแม่นยำ 0 ทุกแถวที่เกี่ยวข้องเสียหมด ไม่ NaN", () => {
+    for (const mission of [1, 2, 3, 4] as MissionId[]) {
+      const { status, result } = scoreAttempt({ mission, calc: null, actions: [{ type: "finish" }] });
+      expect(status).toBe("completed");
+      expect(result?.accuracyPct).toBe(0);
+      for (const v of [result?.cognitive, result?.procedural, result?.accuracyPct]) expect(Number.isFinite(v as number)).toBe(true);
+      expect(result?.cognitive).toBe(mission === 3 || mission === 4 ? 0 : 0);
+    }
+  });
+
+  it("accuracyPct ไม่คืน NaN เมื่อค่าไม่ใช่จำนวนจำกัด หรือเป้าหมายไม่ใช่บวก", () => {
+    expect(accuracyPct(Number.NaN, 0.4)).toBe(0);
+    expect(accuracyPct(Infinity, 0.4)).toBe(0);
+    expect(accuracyPct(0.4, 0)).toBe(0);
+  });
+
+  it("ชั่งหลายครั้งรวมกันตรงที่คำนวณ (2.3 + 0.038 เทียบ 2.338) ได้ชั่งเต็ม", () => {
+    const actions = s2Actions({ mass: 2.3 });
+    actions.splice(2, 0, { type: "weigh", massG: 0.038 }); // หลังเลือกภาชนะ+ชั่ง 2.3 ก่อนละลาย
+    const input: ScoreAttemptInput = { mission: 2, calc: calc2(2.338), actions };
+    expect(rowOf(input, "s2.weigh").awarded).toBe(20);
+    expect(scoreAttempt(input).result?.errors).toEqual([]);
+  });
+});

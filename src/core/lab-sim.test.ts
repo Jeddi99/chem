@@ -331,3 +331,59 @@ describe("lab-sim ด่าน 3 และ 4", () => {
     expect(o.finalVolumeMl).toBeCloseTo(75 * (1 + s.noise.vessel), 6);
   });
 });
+
+describe("lab-sim: ค่าสุดโต่ง ข้อมูลเสีย และกรณีขอบ", () => {
+  it("ค่ามหาศาล (> 1e6) ถูก ignore ไม่ทำให้ผลรวมล้นเป็น Infinity/NaN", () => {
+    const o = runLab(2, [
+      { type: "select-vessel", vessel: "volumetric-100" },
+      { type: "weigh", massG: 1e308 },
+      { type: "weigh", massG: 1e308 },
+      { type: "add-water", volumeMl: 1e9 },
+      { type: "dropper", drops: 1e12 },
+      { type: "weigh", massG: 2.338 },
+      { type: "dissolve" },
+      { type: "pour", via: "funnel" },
+      { type: "finish" },
+    ]);
+    expect(o.ignored.filter((i) => i.reason === "invalid-value")).toHaveLength(4);
+    expect(o.soluteMol).toBeGreaterThan(0);
+    expect(Number.isFinite(o.soluteMol as number)).toBe(true);
+    expect(Number.isFinite(o.concentrationMolL as number)).toBe(true);
+  });
+
+  it("ชะ/ละลายด้วยน้ำ 0 mL หรือติดลบ ถูก ignore (ไม่นับว่าชะ)", () => {
+    const o = runLab(2, [
+      { type: "select-vessel", vessel: "volumetric-100" },
+      { type: "weigh", massG: 2.338 },
+      { type: "dissolve", waterMl: 0 },
+      { type: "dissolve" },
+      { type: "pour", via: "funnel" },
+      { type: "rinse", target: "beaker", waterMl: 0 },
+      { type: "rinse", target: "rod", waterMl: -5 },
+    ]);
+    expect(o.ignored.map((i) => i.reason)).toEqual(["invalid-value", "invalid-value", "invalid-value"]);
+    expect(o.facts.rinsedBeaker).toBe(false);
+    expect(o.facts.rinsedRod).toBe(false);
+  });
+
+  it("ชั่งหลายครั้งรวมกัน: 2.3 + 0.038 = 2.338 และเทผลึกที่ชั่งเพิ่มหลังเทแล้วยังไม่เท → ไม่ถึงขวด", () => {
+    const o = runLab(2, [
+      { type: "select-vessel", vessel: "volumetric-100" },
+      { type: "weigh", massG: 2.3 },
+      { type: "weigh", massG: 0.038 },
+      { type: "dissolve" },
+      { type: "pour", via: "funnel" },
+      { type: "weigh", massG: 5 }, // ชั่งเพิ่มหลังเท ไม่ได้เทลงขวด
+    ]);
+    expect(o.facts.weighedTotalG).toBeCloseTo(7.338, 9);
+    expect(o.soluteMol).toBeCloseTo((2.338 / 58.44) * (1 - 0.025), 12);
+  });
+
+  it("ด่านที่ไม่มีอยู่ → RangeError ชัดเจน; actions ไม่ใช่ array → ถือเป็นชุดว่าง", () => {
+    expect(() => runLab(5 as unknown as MissionId, [])).toThrow(RangeError);
+    expect(() => runLab(0 as unknown as MissionId, [])).toThrow(/1-4/);
+    const o = runLab(2, null as unknown as LabAction[]);
+    expect(o.attemptStatus).toBe("incomplete");
+    expect(o.state.actionCount).toBe(0);
+  });
+});

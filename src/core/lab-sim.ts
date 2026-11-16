@@ -10,6 +10,7 @@ import { CORRECT_VESSEL, VESSELS, getMission } from "./missions";
 import { createRng } from "./rng";
 import { ASSUMPTION, BEAKER_NOISE, SOLUTE_LOSS, STAGE4_SPLIT_VOLUME_ML, TOLERANCE } from "./scoring-config";
 import type { InstrumentId, LabAction, LabActionType, MissionId, VesselId } from "./types";
+import { MISSION_IDS } from "./types";
 
 export type LabStatus = "in-progress" | "finished" | "redo-required";
 
@@ -102,7 +103,7 @@ const r6 = (x: number): number => {
   const f = Math.pow(10, ASSUMPTION.simulation.volumeRoundDigits);
   return Math.round(x * f) / f;
 };
-const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= ASSUMPTION.simulation.maxInputValue;
 const EPS = TOLERANCE.floatEpsilon;
 
 // ───────── สร้าง/ทำงาน ─────────
@@ -231,7 +232,7 @@ export function applyAction(prev: LabState, action: LabAction): LabState {
     case "dissolve": {
       if (s.beaker.soluteG <= 0) return ignore("nothing-to-dissolve");
       const water = a.waterMl === undefined ? sim.dissolveWaterMl : a.waterMl;
-      if (!isNum(water) || water < 0) return ignore("invalid-value");
+      if (!isNum(water) || water <= 0) return ignore("invalid-value");
       s.beaker.liquidMl = r6(s.beaker.liquidMl + water);
       s.beaker.dissolved = true;
       s.everDissolved = true;
@@ -259,7 +260,7 @@ export function applyAction(prev: LabState, action: LabAction): LabState {
       if (a.target !== "beaker" && a.target !== "rod") return ignore("invalid-value");
       if (!s.vessel) return ignore("no-vessel");
       const water = a.waterMl === undefined ? sim.rinseWaterMl : a.waterMl;
-      if (!isNum(water) || water < 0) return ignore("invalid-value");
+      if (!isNum(water) || water <= 0) return ignore("invalid-value");
       if (s.pourCount > 0) {
         // ชะหลังเทแล้ว = น้ำชะลงขวด และถือว่าชะแล้ว
         if (a.target === "beaker") s.rinsedBeaker = true;
@@ -444,13 +445,14 @@ export function labOutcome(s: LabState): LabOutcome {
   };
 }
 
-/** เล่นลำดับการกระทำทั้งชุดแล้วคืนผล (state สุดท้ายอยู่ใน `state`) */
+/** เล่นลำดับการกระทำทั้งชุดแล้วคืนผล (state สุดท้ายอยู่ใน `state`) — `actions` ที่ไม่ใช่ array ถือเป็นชุดว่าง */
 export function runLab(
   mission: MissionId,
   actions: readonly LabAction[],
   seed: string | number = "default",
 ): LabOutcome & { state: LabState } {
+  if (!MISSION_IDS.includes(mission)) throw new RangeError(`ด่านต้องเป็น 1-4 แต่ได้ ${String(mission)}`);
   let state = createLab(mission, seed);
-  for (const act of actions) state = applyAction(state, act);
+  for (const act of Array.isArray(actions) ? actions : []) state = applyAction(state, act);
   return { ...labOutcome(state), state };
 }

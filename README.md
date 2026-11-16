@@ -1,36 +1,39 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ChemCraft Lab — app
 
-## Getting Started
+สื่อการสอนการเตรียมสารละลาย (สสวท. เคมี เล่ม 2 หัวข้อ 5.2) สำหรับ ม.4 — เอกสารโปรเจกต์อยู่ที่โฟลเดอร์แม่ (`../REQUIREMENTS.md`, `../docs/`)
 
-First, run the development server:
+สถานะ: **ยังไม่มีหน้าจอ** (หน้าแรกเป็นหน้าว่าง) มีเฉพาะแกนคำนวณใน `src/core/` ซึ่งไม่ขึ้นกับ React / Supabase
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## คำสั่ง
+```
+npm install
+npm test            # Vitest (src/**/*.test.ts)
+npm run typecheck   # tsc --noEmit
+npm run lint
+npm run build       # Next.js build (หน้าแรกว่าง)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## แกนคำนวณ `src/core/`
+| ไฟล์ | หน้าที่ |
+|---|---|
+| `types.ts` | โมเดลข้อมูลตาม GLOSSARY.md (ห้องเกม ผู้เล่น ด่าน ครั้งที่ทำ การกระทำในแล็บ รหัสข้อผิดพลาด) |
+| `scoring-config.ts` | **ค่าคงที่ทั้งหมด** ของการให้คะแนน พร้อมอ้างข้อใน docs/SCORING.md |
+| `error-codes.ts` | 24 รหัสข้อผิดพลาด → ด้าน (C/E/P) + คำอธิบาย |
+| `factor-label.ts` | บล็อกแฟกเตอร์ ตัดหน่วย หน่วยเหลือ ผลคูณปัจจุบัน ตรวจ chain |
+| `missions.ts` | นิยามด่าน 1-4 ข้อมูลเคมีจากคู่มือ chain เฉลย |
+| `lab-sim.ts` | ตัวจำลองแล็บ (state machine, pure) ลำดับใดก็ได้ |
+| `scoring.ts` | `scoreAttempt` → Cognitive / Procedural / ความแม่นยำ % / รหัสข้อผิดพลาด |
+| `ranking.ts` | ครั้งที่ดีที่สุดต่อด่าน อันดับรายด่านและอันดับรวม |
+| `error-summary.ts` | สรุปข้อผิดพลาดหน้าครู + คำแนะนำสอนซ่อมเสริม |
+| `exam.ts`, `test-items.data.ts` | ข้อสอบ 10 ข้อ สลับตาม seed ตรวจคะแนน (ข้อมูลสร้างจาก docs/TEST-ITEMS.md ด้วย `scripts/gen-test-items.mjs`) |
+| `excel-rows.ts` | แถวข้อมูล Excel 4 แผ่น (ยังไม่เขียน .xlsx) |
+| `index.ts` | barrel |
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+ตัวอย่างใช้งาน:
+```ts
+import { scoreAttempt } from "@/core";
+const { status, result } = scoreAttempt({ mission: 2, calc, actions, seed: "R1:14:2:1" });
+// result.cognitive, result.procedural, result.accuracyPct, result.errors (พร้อมด้าน), result.breakdown (รายแถวตามตาราง)
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+ไฟล์ติดตามงาน: `PROGRESS.md` (ความคืบหน้า), `OPEN-QUESTIONS.md` (จุดที่ SCORING.md กำกวม + การตีความที่ใช้), `RESULT.md` (ผลส่งมอบ), `QA-REPORT.md` (ผลตรวจ QA)
