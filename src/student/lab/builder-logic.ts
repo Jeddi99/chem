@@ -171,10 +171,16 @@ export function viewChain(res: readonly ResolvedBlock[]): ChainView {
   };
 }
 
+/** รายการบล็อกของขั้น i ที่ใช้คิด: ขั้นหลังเริ่มด้วยบล็อก "ยกมา" เสมอ (ล็อก) แล้วตามด้วยที่ผู้เล่นต่อ */
+export function itemsFor(state: BuilderState, i: number): ChainItem[] {
+  const own = (state.chains[i] ?? []).filter((x) => x.id !== CARRY_ID);
+  return i > 0 ? [{ id: CARRY_ID }, ...own] : own;
+}
+
 /** ขั้นที่ i ยกผลของขั้นก่อนมาหรือไม่ (ขั้นแรกไม่มี) — คืนบล็อกที่ยกมา */
 export function carryFor(data: BuilderData, state: BuilderState, step: number): BlockDef | null {
   if (step <= 0) return null;
-  const prevRes = resolveChain(data, state.chains[step - 1] ?? [], carryFor(data, state, step - 1));
+  const prevRes = resolveChain(data, itemsFor(state, step - 1), carryFor(data, state, step - 1));
   const v = viewChain(prevRes);
   if (v.value === null) return null;
   return carryBlockFrom(toFactorBlocks(prevRes), v.value);
@@ -188,7 +194,7 @@ export function buildCalcSubmission(data: BuilderData, state: BuilderState): Cal
   return {
     steps: data.steps.map((_, i) => {
       const carry = carryFor(data, state, i);
-      const res = resolveChain(data, state.chains[i] ?? [], carry);
+      const res = resolveChain(data, itemsFor(state, i), carry);
       const v = viewChain(res).value;
       return { chain: toFactorBlocks(res), answer: v === null ? null : roundDisplayed(v) };
     }),
@@ -198,7 +204,7 @@ export function buildCalcSubmission(data: BuilderData, state: BuilderState): Cal
 /** ค่าที่ผู้เล่นคำนวณเอง (ผลคูณของขั้นสุดท้าย) — ใช้แสดงในการ์ด \"ที่เธอคำนวณ\" และเป็นค่าตั้งต้นให้แล็บ */
 export function ownValueOf(data: BuilderData, state: BuilderState): number | null {
   const last = data.steps.length - 1;
-  const res = resolveChain(data, state.chains[last] ?? [], carryFor(data, state, last));
+  const res = resolveChain(data, itemsFor(state, last), carryFor(data, state, last));
   const v = viewChain(res).value;
   return v === null ? null : roundDisplayed(v);
 }

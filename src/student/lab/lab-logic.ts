@@ -134,7 +134,7 @@ export function actionsFor(lab: LabState, intent: Intent): LabAction[] {
 }
 
 /** ปริมาตรน้ำกลั่นที่เติมได้ต่อการแตะ (mL) */
-export const WATER_STEPS_ML: readonly number[] = [5, 10, 25];
+export const WATER_STEPS_ML: readonly number[] = [1, 5, 10, 25];
 
 // ───────── รายการการกระทำของแต่ละอุปกรณ์ ─────────
 export type SheetAct =

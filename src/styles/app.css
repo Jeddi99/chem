@@ -6,3 +6,11 @@
   .viewer { background: var(--paper-3); }
   .phone { box-shadow: 0 0 0 1px var(--rule); }
 }
+
+/* ───────── หน้าแล็บ (ด่าน 1-4) ─────────
+   แบบสลับสถานะ "เกินขีด" ด้วย class บน body (body.over) — แอปจริงใช้ class .lab-over บนหน้าจอแทน (ไม่แตะ body ร่วมกับหน้าอื่น) */
+.lab-over .over-banner { display: flex; }
+.lab-over .not-over { display: none; }
+.lab-over .ghost { opacity: 1; }
+/* จอเล็ก/เตี้ย: แผ่นการกระทำสูงตามเนื้อหา ไม่ถูกบีบจนล้นออกนอกกรอบแผ่น (หน้าเลื่อนได้) */
+.screen > .a-sheet { flex: 1 0 auto; }

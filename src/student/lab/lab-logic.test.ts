@@ -49,7 +49,8 @@ describe("Factor-Label Builder (ตรรกะ)", () => {
     expect(ownValueOf(BUILDER_M2, goodState())).toBe(2.3);
     expect(calc.steps[0].answer).toBe(2.3);
     const r = scoreAttempt({ mission: 2, calc, actions: [{ type: "finish" }], seed: "s" });
-    const rows = r.result?.breakdown.filter((b) => b.part === "cognitive") ?? [];
+    const rows = r.result?.breakdown.filter((b) => b.id === "s2.factors" || b.id === "s2.answer") ?? [];
+    expect(rows).toHaveLength(2);
     expect(rows.every((b) => b.awarded === b.maxPoints)).toBe(true);
   });
 
