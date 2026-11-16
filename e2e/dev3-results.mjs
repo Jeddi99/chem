@@ -40,7 +40,7 @@ function parseAdvice() {
 const domainOfCode = (c) => ({ C: "calculation", E: "equipment", P: "procedural" })[c[0]];
 
 // ───────── ตัวช่วยฐานข้อมูล mock ในเบราว์เซอร์ ─────────
-const readDb = (page) => page.evaluate((k) => window.__chemcraftMock.mockInternals.readDb(), DB_KEY);
+const readDb = (page) => page.evaluate(() => window.__chemcraftMock.mockInternals.readDb(), DB_KEY);
 async function roomIdByPin(page, pin) {
   const db = await readDb(page);
   const room = Object.values(db.rooms).find((r) => r.pin === pin);
@@ -51,7 +51,7 @@ async function roomIdByPin(page, pin) {
 /** แทรกผู้เล่นพิเศษ 3 คนจากครั้งที่ทำของบอทเลขที่ 21 (ตัดแต่งเฉพาะผล) — ให้ครอบคลุม ค่าว่าง/ไม่เสร็จ/ทำซ้ำ/สอบไม่ครบ */
 async function injectSpecials(page, rid) {
   await page.evaluate(
-    ({ k, rid }) => {
+    ({ rid }) => {
       const db = window.__chemcraftMock.mockInternals.readDb();
       const room = db.rooms[rid];
       const tpl = (m) => Object.values(db.attempts).find((a) => a.roomId === rid && a.player.studentNumber === 21 && a.mission === m);
@@ -94,7 +94,7 @@ async function injectSpecials(page, rid) {
 /** ห้องสังเคราะห์: 3 คน ทุกด่านพลาดรหัสเดียว (สำหรับตรวจคำแนะนำของแต่ละรหัสโดยตรง) */
 async function injectCodeRooms(page, srcRid, codes) {
   await page.evaluate(
-    ({ k, srcRid, codes }) => {
+    ({ srcRid, codes }) => {
       const db = window.__chemcraftMock.mockInternals.readDb();
       const tpl = (m) => Object.values(db.attempts).find((a) => a.roomId === srcRid && a.player.studentNumber === 21 && a.mission === m);
       codes.forEach((code, idx) => {
@@ -462,7 +462,7 @@ try {
     await live.botsFinish(1);
     // ผู้เล่นเลขที่ 3 เริ่มด่าน 1 แล้วยังไม่จบ (ครั้งที่ค้าง)
     await live.page.evaluate(
-      ({ k, rid }) => {
+      ({ rid }) => {
         const db = window.__chemcraftMock.mockInternals.readDb();
         const room = db.rooms[rid];
         const t = structuredClone(Object.values(db.attempts).find((a) => a.roomId === rid && a.player.studentNumber === 21));

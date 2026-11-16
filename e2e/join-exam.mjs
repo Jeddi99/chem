@@ -31,7 +31,6 @@ const check = async (page, label) => {
 const setExamElapsed = async (page, numberMarker, elapsedSec) => {
   await page.evaluate(
     ([marker, sec]) => {
-      const k = "chemcraft:mock:v1";
       const db = window.__chemcraftMock.mockInternals.readDb();
       for (const [key, e] of Object.entries(db.exams)) if (key.includes(marker) && e.startedAtMs && !e.submittedAtMs) e.startedAtMs = Date.now() - sec * 1000;
       window.__chemcraftMock.mockInternals.writeDb(db);

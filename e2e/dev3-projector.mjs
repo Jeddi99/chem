@@ -30,7 +30,7 @@ await dev.reset();
 // ───────── ตัวช่วย ─────────
 async function roomIdByPin(pin) {
   return dev.page.evaluate(
-    ([k, p]) => Object.values(window.__chemcraftMock.mockInternals.readDb().rooms).find((r) => r.pin === p)?.id,
+    ([, p]) => Object.values(window.__chemcraftMock.mockInternals.readDb().rooms).find((r) => r.pin === p)?.id,
     [DB_KEY, pin],
   );
 }
@@ -44,7 +44,7 @@ async function takeNumbers(from, to) {
 /** ครูสั่งจอโปรเจกเตอร์ — เขียน room.projector ตรง ๆ (เหมือน setProjectorView ใน mock-store) */
 async function setView(roomId, view) {
   await dev.page.evaluate(
-    ([k, id, v]) => {
+    ([, id, v]) => {
       const db = window.__chemcraftMock.mockInternals.readDb();
       db.rooms[id].projector = v;
       window.__chemcraftMock.mockInternals.writeDb(db);
@@ -99,7 +99,7 @@ const tubeCounts = (page) =>
 /** ผลจัดอันดับที่คำนวณอิสระจากข้อมูลดิบใน localStorage (คะแนนมากก่อน เสมอ = เวลาน้อยก่อน) — ใช้เทียบกับแท่นรางวัลที่จอแสดง */
 async function expectedPodium(roomId, scope) {
   return dev.page.evaluate(
-    ([k, id, sc]) => {
+    ([, id, sc]) => {
       const db = window.__chemcraftMock.mockInternals.readDb();
       const att = Object.values(db.attempts).filter((a) => a.roomId === id && a.status === "completed" && a.result && a.result.accuracyPct != null);
       const byPlayer = new Map();

@@ -45,14 +45,14 @@ class TabStorage {
 
 let back: Backend;
 let tabs: TabStorage[];
-const useTab = (i: number) => {
+const switchTab = (i: number) => {
   (globalThis as unknown as { window: unknown }).window = { localStorage: tabs[i], addEventListener() {}, setInterval, clearInterval };
 };
 
 beforeEach(() => {
   back = new Backend();
   tabs = [new TabStorage(back), new TabStorage(back), new TabStorage(back)];
-  useTab(0);
+  switchTab(0);
 });
 
 const att = (s: PlayerSession, id: string, extra: Partial<StoredAttempt> = {}) =>
@@ -79,7 +79,7 @@ describe("หลายแท็บเขียนพร้อมกัน — �
     // ผู้เล่นเข้าห้องจากคนละแท็บ โดยไม่มีใคร sync (แต่ละแท็บเห็นห้องแต่ไม่เห็นผู้เล่นของแท็บอื่น)
     const sessions: PlayerSession[] = [];
     for (let k = 0; k < 3; k++) {
-      useTab(k);
+      switchTab(k);
       const r = await store.joinRoom({ pin: room.pin, studentNumber: k + 1, deviceToken: `dev-${k}` });
       expect(r.ok).toBe(true);
       if (r.ok) sessions.push(r.session);
@@ -87,13 +87,13 @@ describe("หลายแท็บเขียนพร้อมกัน — �
     const N = 200;
     for (let i = 0; i < N; i++) {
       for (let k = 0; k < 3; k++) {
-        useTab(k); // แท็บ k ไม่เคย sync หลังเข้าห้อง → อ่านฐานเก่ามาก
+        switchTab(k); // แท็บ k ไม่เคย sync หลังเข้าห้อง → อ่านฐานเก่ามาก
         await store.saveAttempt(sessions[k], att(sessions[k], `a-${k}-${i}`));
         await store.saveExamDraft(sessions[k], "pre", { startedAtMs: 1, cursor: i, answers: [{ itemId: i, optionId: "a" }] });
       }
     }
     for (const t of tabs) t.sync();
-    useTab(0);
+    switchTab(0);
     const db = mockInternals.readDb();
     expect(Object.keys(db.attempts)).toHaveLength(600);
     for (let k = 0; k < 3; k++) for (let i = 0; i < N; i++) expect(db.attempts[`a-${k}-${i}`], `a-${k}-${i}`).toBeDefined();
@@ -125,18 +125,18 @@ describe("หลายแท็บเขียนพร้อมกัน — �
     for (const t of tabs) t.sync();
     const [s0, s1] = await Promise.all(
       [0, 1].map(async (k) => {
-        useTab(k);
+        switchTab(k);
         const r = await store.joinRoom({ pin: room.pin, studentNumber: k + 1, deviceToken: `d${k}` });
         if (!r.ok) throw new Error("join");
         return r.session;
       }),
     );
-    useTab(0);
+    switchTab(0);
     await store.saveAttempt(s0, att(s0, "only-a", { inProgress: false, status: "completed" } as Partial<StoredAttempt>));
-    useTab(1); // ยังไม่ sync: ไม่เห็น only-a และไม่เห็นผู้เล่น 1
+    switchTab(1); // ยังไม่ sync: ไม่เห็น only-a และไม่เห็นผู้เล่น 1
     await store.saveAttempt(s1, att(s1, "only-b"));
     for (const t of tabs) t.sync();
-    useTab(2);
+    switchTab(2);
     const db = mockInternals.readDb();
     expect(Object.keys(db.attempts).sort()).toEqual(["only-a", "only-b"]);
     expect(db.attempts["only-a"].status).toBe("completed");
