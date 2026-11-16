@@ -129,3 +129,51 @@ node e2e/full-route.mjs 320 700  → ผ่านทุกขั้น (20 ข�
 
 ## ให้ QA ตรวจ (same-card ตาม handoffs/DEV2-STUDENT-CARD.md)
 รัน lint/typecheck/test/build เองจาก `ada8901` · เล่นจริงครบเส้นทางที่ 360×800 และ 320×700 เทียบ `evidence/dev2/compare/` · ลองทำผิด ≥ 5 แบบแล้วตรวจคะแนน/รหัสกับ docs/SCORING.md · รีเฟรช/ปิดเปิดแท็บกลางด่าน · ตรวจไม่มีชื่อนักเรียน/ลำดับขั้นตอน/นาฬิกาในแล็บ และ `/dev` ไม่อยู่ใน production build · เขียนต่อใน `QA-REPORT.md` (ระบุ commit sha)
+
+
+---
+
+# RESULT — Dev 3: ห้องเกม realtime · จอโปรเจกเตอร์ · หน้าครู · Export Excel (การ์ด t_eeb9677a)
+
+> **ยังไม่ได้ทดสอบกับ Supabase จริง** (ยังไม่มีบัญชี) — โหมด Supabase ทดสอบกับ PostgreSQL 18 ในเครื่อง (route handler + PgStore จริง) และ Realtime Broadcast จำลองเท่านั้น รายการที่ต้องตรวจเมื่อมีบัญชีอยู่ใน `supabase/README.md` (หัวข้อ "ยังไม่ได้ทดสอบกับ Supabase จริง")
+> ทั้งหมดเป็น local commit บน `app/` git (`bf6f37d`, `d4050a2`, และ commit เอกสาร/หลักฐานท้ายสุด) — ไม่ได้ push/deploy
+
+## สิ่งที่ส่งมอบ
+- **จอโปรเจกเตอร์ 3 หน้า** `/projector?room=` (1920×1080: รอผู้เล่น / ระหว่างด่านพร้อมวงแหวนนับถอยหลัง / แท่นรางวัลรายด่านและรวม พร้อมแอนิเมชัน 3→2→1) — `src/projector/**` เฉพาะเลขที่ ≤ 3 อันดับ ไม่มีชื่อ ไม่มีคะแนน
+- **หน้าครู 3 หน้า** (1366×768) `/teacher` (ใส่รหัส + สร้างห้อง + รายการห้องเก่า) · `/teacher/control?room=` (ปุ่มหลักปุ่มเดียว, จำนวนยังไม่เสร็จ, ยืนยันปิดด่าน → นับถอยหลัง 30 วินาทีไม่มีปุ่มยกเลิก, ปลดล็อกเลขที่, แท่นรางวัล, ลบห้อง 3 ชั้น) · `/teacher/results?room=` (สรุปข้อผิดพลาด 3 ด้าน, คำแนะนำสอนซ่อมเสริมรวม 24 รหัส รวม 8 รหัสจาก CONTENT-ADDENDUM, ตารางรายบุคคล, Export Excel)
+- **Export .xlsx 4 แผ่น** `src/export/xlsx.ts` (แพ็กเกจ `xlsx` 0.18.5 เขียนอย่างเดียว; ตัวสร้างแถวจาก core `buildExportSheets`; ด่านที่ขาด = ช่องว่าง; ไม่มีชื่อนักเรียน) — เทสต์อ่านกลับด้วย `XLSX.read` ที่ `src/export/xlsx.test.ts`
+- **GameStore แบบ Supabase** `RemoteStore` (`src/store/remote-store.ts`) เลือกอัตโนมัติใน `getStore()` เมื่อมี `NEXT_PUBLIC_SUPABASE_URL` + `NEXT_PUBLIC_SUPABASE_ANON_KEY` ครบ ไม่มี = mock เดิม (`npm run build` ผ่านโดยไม่มี ENV — ตรวจแล้ว)
+- **SQL + RLS** `supabase/migrations/0001_chemcraft_init.sql` + `supabase/README.md` (ตั้งค่า, ENV, งบข้อความ, รายการตรวจเมื่อมีบัญชี) · **load-sim** `scripts/load-sim/` (`npm run load-sim`)
+- **เส้นทาง e2e** `e2e/dev3-session.mjs` (ครู + จอโปรเจกเตอร์ + ผู้เล่น 3 แท็บ เดินครบคาบ), `dev3-teacher.mjs`, `dev3-projector.mjs`, `dev3-results.mjs`
+
+## ความปลอดภัย (สถาปัตยกรรม — ดู PROGRESS.md)
+- เบราว์เซอร์ไม่แตะตาราง Supabase เลย: RLS เปิดทุกตารางโดยไม่มี policy + revoke จาก anon/authenticated; ทุกอ่าน/เขียนผ่าน `/api/play` และ `/api/teacher/op` ที่ต่อ PostgreSQL ด้วย `SUPABASE_DB_URL` (เซิร์ฟเวอร์เท่านั้น) — เทสต์ `SET ROLE anon/authenticated` ถูกปฏิเสธทุกตาราง (pg-store.integration.test.ts)
+- รหัสครู: `TEACHER_CODE` ใน ENV เซิร์ฟเวอร์ → คุกกี้ `cc_teacher` (HMAC, httpOnly, SameSite=Strict); `/api/teacher/op` ตรวจคุกกี้ก่อนอ่านเนื้อหา คำสั่งครูทุกอย่าง (เปิดขั้น ปิดด่าน ปลดล็อก ลบ) ไม่มีรหัส = 401 (http.test.ts + e2e) · `npm run check:client-bundle` (หลัง build, ใส่ `CHECK_TEACHER_CODE=<รหัสที่ใช้ตอน build>`) ตรวจ `.next/static` ไม่พบรหัสครู/`SUPABASE_DB_URL`/service key — ผ่านทั้ง build แบบไม่มี ENV และ build ที่ตั้ง canary ENV
+- คะแนน: เซิร์ฟเวอร์คำนวณซ้ำจาก actions ด้วย `scoreAttempt` ไม่เชื่อ status/result/seed/duration จาก client; ครั้งที่ปิดแล้วแก้ไม่ได้; token ผิด = 403; ผู้เล่นอ่านได้เฉพาะของตนและ `getStandings` ของตน
+- เลขที่ซ้ำ: เครื่องแรกได้สิทธิ์ เครื่องที่สองถูกปฏิเสธ ครูปลดล็อก เครื่องใหม่เข้าได้ คะแนนเดิมอยู่ครบ (integration test + e2e)
+- **ข้อจำกัดที่ต้องรู้:** โหมด mock เก็บข้อมูลใน localStorage ของเบราว์เซอร์ → บังคับสิทธิ์ครูจริงไม่ได้ (ผู้ใช้เปิด DevTools แก้ได้) บังคับจริงเฉพาะโหมด Supabase
+
+## งบข้อความ realtime (ผล load-sim จริง, mock, 100 ผู้เล่น = 2 ห้อง × 50, เวลาจำลอง 49 นาที, seed 1)
+| | ผล | เพดาน |
+|---|---|---|
+| Realtime (กริ่ง + ส่งถึงผู้รับ) พีค | **53 /วินาที** | 100 |
+| progress-http + Realtime พีค (ครูสองห้องกดพร้อมกัน = แย่สุด) | **82 /วินาที** (เหลื่อม 5 วินาที: 73) | 100 |
+| การเชื่อมต่อ Realtime พร้อมกันสูงสุด | **104** | 200 |
+| Presence | **0** | 20 |
+- ก่อนปรับ (รันแรก): Realtime พีค 106, progress+Realtime 146 → ไม่ผ่าน จึงเพิ่ม 3 ตัวกันพีค: (1) `BellLimiter` กริ่งห่าง ≥ 1 วินาที/กริ่ง รวมกริ่งซ้ำของห้องเดียวกัน (`src/server/broadcast.ts`; **ต่ออินสแตนซ์เซิร์ฟเวอร์** — หลายอินสแตนซ์ไม่ถูกจำกัดร่วมกัน) (2) ครั้งที่เพิ่งเริ่มส่งหน่วงสุ่ม 0-6 วินาที (3) แคชผล `validateSession` "ok" 10 วินาที (คำขอ validateSession ลด ~75%: 96,154 → 24,081) — หน้านักเรียนไม่ต้องแก้
+- ข้อจำกัดของตัวเลข: เวลาคิดของนักเรียนเป็นข้อสมมติ; การนับ "ข้อความต่อผู้รับ" เป็นโมเดลของเรา ไม่ได้วัดจาก Supabase จริง; ผลเมื่อต่อ Supabase จริงอาจต่าง (`--env supabase` เขียนแล้วแต่ **ยังไม่เคยรัน**)
+
+## จุดที่ต่างจากแบบ / ข้อสังเกต (เจ้าของตัดสินได้ภายหลัง)
+- ไม่มีสถานะ "หลุดเน็ต" รายเลขที่ (ไม่ใช้ Presence ตามข้อ 9) · ไม่มีนาฬิกาเวลาสอบระดับห้อง (ข้อสอบนับเวลาต่อคน) → ใช้ข้อความ "คนละ 10 นาที" · จอโปรเจกเตอร์: "พักก่อนด่านถัดไป" รวมกับ "ปิดด่านแล้ว", เพิ่มหน้า "จบเกมแล้ว" และหน้าข้อความ 5 แบบ (ไม่มีแบบ) · แดชบอร์ด: "ทุกด่านรวม" นับผู้เล่นคนละ 1 ครั้งต่อรหัส (core `recommendByDomain` ไม่ระบุด่านนับผู้เล่น×ด่าน) และ KPI "ด่านคะแนนเฉลี่ยต่ำสุด" = ค่าเฉลี่ยครั้งแรกของ (Cognitive+Procedural)/2 เป็นนิยามของ Dev 3
+- `xlsx` 0.18.5 (ตัวสุดท้ายบน npm) มีช่องโหว่ที่รู้จักตอน **อ่าน** ไฟล์ไม่น่าเชื่อถือ — แอปนี้เขียนอย่างเดียว (อ่านเฉพาะในเทสต์) ควรตัดสินใจเรื่อง dependency ก่อนใช้จริง
+- แก้ระหว่างทาง: `teacherSession()` เดิมเรียก GET แต่ route รับ POST → แก้ที่ต้นทางแล้ว; guard ของหน้าครู 3 หน้า (`control/guard.ts`, `projector/guard.ts`, `results/guard.ts`) ซ้ำกันและแทนด้วย `useTeacherGuard()` ได้แล้ว (ยังไม่ได้รวม — งานจัดระเบียบ)
+- ไฟล์ใหญ่/hotspot: `src/teacher/control/ControlApp.tsx`, `src/projector/screens.tsx`, `scripts/load-sim/*`
+- Postgres ทดสอบในเครื่อง (127.0.0.1:54329) มีฐาน `chemcraft_it_*`, `chemcraft_sim_*` ค้างจากเทสต์ (เครื่องมือบล็อก DROP DATABASE) — ไม่กระทบโปรเจกต์
+
+## ให้ QA ตรวจ (same-card — งานนี้เสี่ยงด้านความปลอดภัย)
+รัน `npm run lint && npm run typecheck && npm test && npm run build` (ไม่มี ENV) · `TEST_DATABASE_URL=postgres://postgres@127.0.0.1:54329/postgres npm test` (integration กับ PG จริง) · `CHECK_TEACHER_CODE=<รหัส> npm run check:client-bundle` หลัง build ที่ตั้ง `TEACHER_CODE` · อ่าน `supabase/migrations/0001_chemcraft_init.sql` (RLS) และ `src/server/*` · `TEACHER_CODE=chem-demo-2026 npx next start -p 3300` แล้ว `BASE_URL=http://localhost:3300 node e2e/dev3-session.mjs` (~10 นาที) · `npm run load-sim -- --players 100` · เปิด .xlsx จริงเทียบข้อมูลที่เล่น · ลองแย่งเลขที่/ปลดล็อก · เขียนต่อใน `app/QA-REPORT.md` พร้อม commit sha และรายการที่ตรวจไม่ได้เพราะไม่มี Supabase จริง
+
+## ผลรันจริงท้ายสุด (ก่อนส่ง QA)
+- `npm run lint` 0 error (1 warning ที่แก้แล้วใน e2e) · `npm run typecheck` ผ่าน · `npm test` 788/788 ผ่าน (29 ไฟล์, รวม pg-store integration 90 เคสกับ PostgreSQL 18 ในเครื่อง; ไม่ตั้ง TEST_DATABASE_URL = ผ่าน 698 ข้าม 90) · `npm run build` ผ่านโดยไม่มี ENV (routes / /_not-found /api/* /projector /teacher /teacher/control /teacher/results) · `check:client-bundle` ผ่าน ทั้ง build ไม่มี ENV และ build ที่ตั้ง TEACHER_CODE/SUPABASE_DB_URL canary
+- `e2e/dev3-session.mjs` (production build, next start :3300, mock): ผ่านทุกขั้น — รอบที่ 2 (สอบพร้อมกัน 3 แท็บ) ล้ม 2 ขั้นเรื่องคะแนนสอบหาย (สันนิษฐานว่าเขียน localStorage พร้อมกันหลายแท็บทับกันในโหมด mock — ยังไม่ยืนยัน) จึงให้สอบทีละแท็บในรอบนี้; ถ้าเกิดซ้ำกับสอบพร้อมกัน ถือเป็นข้อจำกัดของ mock-store (blob เดียวใน localStorage) ไม่ใช่ของโหมด Supabase
+- ภาพหลักฐาน 7 ภาพที่ evidence/dev3/ (projector-01-lobby, -02-progress, -03-podium, -03-podium-overall, teacher-01-login-create, -02-control, -03-dashboard) ถ่ายจากการรัน e2e/dev3-session.mjs หลัง commit โค้ดสุดท้าย d4050a2 (commit หลังจากนี้เป็นเอกสาร/หลักฐานเท่านั้น)

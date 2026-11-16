@@ -121,3 +121,13 @@ A เข้าห้อง+รอ+เข้าสาย · B สอบ · C ด�
 ## ข้อควรระวังในการทำงาน
 - เครื่องมือ agent บล็อกคำสั่งที่มีแฟลก -c/-e ของ python, heredoc ที่ส่งเข้า python, คำสั่งลบแบบเรียกซ้ำ, SQL ลบฐานข้อมูล และการเขียนทับ `.env*` ด้วย redirection → เขียนสคริปต์เป็นไฟล์แล้วรัน (แม้ข้อความในคำสั่ง terminal ที่มี "-c" ก็ถูกบล็อก ให้เขียนข้อความยาวผ่าน write_file) สร้าง DB ใหม่แทนการลบ
 - เริ่ม PostgreSQL ทดสอบ: ตั้ง `LC_ALL=en_US.UTF-8` แล้ว `pg_ctl start` กับ data dir `/Users/jeddilok/.hermes/profiles/dev/cache/scratch/pgdata-d3` พอร์ต 54329 host 127.0.0.1 socket dir /tmp (ตัวเลือกพอร์ต/host ส่งผ่าน `-o` ของ pg_ctl) db `chemcraft_test` มี migration แล้ว
+
+
+---
+
+# PROGRESS — Dev 3 (รอบที่ 2, ต่อจากขั้น 1-3) — สรุปปิดงาน
+
+ขั้น 4-10 **เสร็จและ commit local**: เทสต์ backend (http/pg-store integration/derive/xlsx/remote-store/broadcast) · client store (`RemoteStore`, `teacher-client`, `getStore()` เลือกตาม ENV) · หน้าครู 3 หน้า · จอโปรเจกเตอร์ 3 หน้า · แดชบอร์ด + Export Excel · load-sim · `e2e/dev3-session.mjs` · `supabase/README.md` · RESULT.md ส่วน Dev 3
+- แบ่งงานรอบนี้ด้วยเอเจนต์ย่อย 4 ตัว (จอโปรเจกเตอร์ / หน้าครู login+control / แดชบอร์ด / backend-tests+load-sim+README) แล้วรวมและแก้ที่ต้นทางโดยผู้ประสานงาน (route group แยก CSS, `teacherSession` POST, ตัวกันพีค, `BellLimiter`)
+- โครงหน้า: `src/app/(student)`, `(teacher)/teacher/{,control,results}`, `(projector)/projector` — root layout ไม่ import CSS (CSS แยกกลุ่ม, ครอบด้วย `.pg-*` ในหน้าครู/จอโปรเจกเตอร์)
+- ที่ยังไม่ทำ/เปิดไว้: ทดสอบกับ Supabase จริง · รวม guard 3 ไฟล์เข้า `useTeacherGuard()` · สถานะหลุดเน็ตรายเลขที่ (ต้องมี Presence) · นาฬิกาสอบระดับห้อง

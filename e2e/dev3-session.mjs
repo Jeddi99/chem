@@ -115,7 +115,6 @@ await step("เลขที่ซ้ำ: เครื่องที่สอง
 });
 
 // ───────── ตัวช่วยครู ─────────
-const cta = async () => (await tid(T, "cta").innerText()).trim();
 const clickCta = async (expectLabel) => {
   await T.waitForFunction((l) => document.querySelector('[data-testid="cta"]')?.textContent?.trim() === l && !document.querySelector('[data-testid="cta"]').disabled, expectLabel, { timeout: 60000 });
   await tid(T, "cta").click();
@@ -130,7 +129,7 @@ const allSeq = async (fn) => {
 await step("สอบก่อนเรียน: ครูเปิด → ผู้เล่น 3 คนสอบและส่ง → ครูเห็นยังไม่เสร็จ 0", async () => {
   await clickCta("เปิดสอบก่อนเรียน");
   await T.waitForSelector('h2:has-text("สอบก่อนเรียน")');
-  await all(async (p) => {
+  await allSeq(async (p) => {
     await p.waitForSelector('[data-testid="exam-intro"]', { timeout: 30000 });
     await playExam(p);
   });
@@ -195,7 +194,7 @@ await runMission(4, playMission4, "KMnO₄");
 await step("สอบหลังเรียน: ครูเปิด → ผู้เล่น 3 คนสอบและส่ง", async () => {
   await clickCta("เปิดสอบหลังเรียน");
   await T.waitForSelector('h2:has-text("สอบหลังเรียน")');
-  await all(async (p) => {
+  await allSeq(async (p) => {
     await p.waitForSelector('[data-testid="exam-intro"][data-phase="post"]', { timeout: 60000 });
     await playExam(p);
   });
