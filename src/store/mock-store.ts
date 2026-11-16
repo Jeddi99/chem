@@ -4,7 +4,7 @@
  * - ผู้เล่นแต่ละ "เครื่อง" แยกด้วย deviceToken ที่เก็บในเครื่อง (ดู client-session.ts) ไม่เกี่ยวกับข้อมูลชุดนี้
  * - ไม่มี Supabase ไม่มีเครือข่าย
  */
-import { playerKey, rankMission, rankOf, rankOverall, MISSION_IDS } from "@/core";
+// (การจัดอันดับย้ายไป derive.ts)
 import type { Attempt, MissionId, PlayerRef, RoomPhase } from "@/core";
 import {
   CLOSING_COUNTDOWN_MS,
@@ -12,17 +12,20 @@ import {
   ROOM_CAPACITY,
   missionOfPhase,
 } from "./types";
+import { computeProjectorState, computeStandings } from "./derive";
 import type {
   ExamPhaseId,
   ExamState,
   GameStore,
   JoinResult,
   PlayerSession,
+  ProjectorView,
   RoomPreview,
   RoomState,
   Standings,
   StoredAttempt,
   TeacherOps,
+  TeacherSnapshot,
   Unsubscribe,
 } from "./types";
 
@@ -37,6 +40,7 @@ interface MockRoom {
   closedMissions: MissionId[];
   closing: { mission: MissionId; endsAtMs: number } | null;
   createdAtMs: number;
+  projector?: ProjectorView;
 }
 interface MockPlayer {
   roomId: string;
@@ -137,6 +141,8 @@ function toRoomState(db: MockDb, r: MockRoom): RoomState {
     joinedCount,
     full: joinedCount >= ROOM_CAPACITY,
     serverNowMs: Date.now(),
+    projector: r.projector ? { ...r.projector } : { mode: "auto" },
+    createdAtMs: r.createdAtMs,
   };
 }
 
@@ -155,36 +161,7 @@ export function attemptsOfRoom(db: MockDb, roomId: string): Attempt[] {
 }
 
 function standingsFor(db: MockDb, roomId: string, player: PlayerRef): Standings {
-  const attempts = attemptsOfRoom(db, roomId);
-  const byMission = {} as Standings["byMission"];
-  for (const m of MISSION_IDS) {
-    const ranking = rankMission(attempts, m);
-    const mine = rankOf(ranking, player);
-    const entry = ranking.entries.find((e) => playerKey(e.player) === playerKey(player));
-    const best = entry ? attempts.filter((a) => playerKey(a.player) === playerKey(player) && a.mission === m && a.result?.accuracyPct != null) : [];
-    byMission[m] =
-      mine && entry
-        ? {
-            rank: mine.rank,
-            of: mine.of,
-            // ครั้งที่ดีที่สุด = ครั้งที่ความแม่นยำสูงสุด (เสมอ → เวลาน้อยกว่า → ครั้งก่อน) ตรงกับ core bestAttempt
-            bestAttemptNo:
-              [...best].sort(
-                (x, y) =>
-                  (y.result!.accuracyPct as number) - (x.result!.accuracyPct as number) ||
-                  (x.durationSec ?? Infinity) - (y.durationSec ?? Infinity) ||
-                  x.attemptNo - y.attemptNo,
-              )[0]?.attemptNo ?? 1,
-            accuracyPct: entry.score,
-            durationSec: entry.durationSec,
-          }
-        : null;
-  }
-  const overallRanking = rankOverall(attempts);
-  const oMine = rankOf(overallRanking, player);
-  const oEntry = overallRanking.entries.find((e) => playerKey(e.player) === playerKey(player));
-  const overall = oMine && oEntry ? { rank: oMine.rank, of: oMine.of, totalAccuracy: oEntry.score, totalDurationSec: oEntry.durationSec, onPodium: oMine.rank <= 3 } : null;
-  return { byMission, overall };
+  return computeStandings(attemptsOfRoom(db, roomId), player);
 }
 
 function defaultExam(phase: ExamPhaseId): ExamState {
@@ -226,9 +203,13 @@ const teacher: TeacherOps = {
     return mutate((db) => {
       const room = db.rooms[roomId];
       if (!room) throw new Error("ไม่พบห้องเกม");
+      // ข้ามไปขั้นถัดไปโดยด่านเดิมยังไม่ปิด → ปิดด่านให้ก่อน (ครั้งที่ค้างเป็น "ไม่เสร็จ") ไม่ให้ข้อมูลค้างกึ่งกลาง
+      const cur = missionOfPhase(room.phase);
+      if (cur && !room.closedMissions.includes(cur)) closeMissionInDb(db, room, cur, Date.now());
       const i = PHASE_ORDER.indexOf(room.phase);
       if (i >= 0 && i < PHASE_ORDER.length - 1) room.phase = PHASE_ORDER[i + 1];
       room.closing = null;
+      room.projector = { mode: "auto" };
       return toRoomState(db, room);
     });
   },
@@ -277,7 +258,48 @@ const teacher: TeacherOps = {
       .sort((a, b) => a.studentNumber - b.studentNumber)
       .map((p) => ({ classroom: p.classroom, studentNumber: p.studentNumber, deviceLocked: p.token !== "" }));
   },
+  async getSnapshot(roomId) {
+    return snapshotOf(readDb(), roomId);
+  },
+  async getProjectorState(roomId) {
+    const snap = snapshotOf(readDb(), roomId);
+    if (!snap) return null;
+    return computeProjectorState({
+      room: snap.room,
+      players: snap.players,
+      attempts: snap.attempts,
+      exams: [...snap.exams.map((e) => ({ studentNumber: e.player.studentNumber, phase: e.phase, submitted: true })), ...snap.examDrafts.map((e) => ({ ...e, submitted: false }))],
+    });
+  },
+  async setProjectorView(roomId, view) {
+    return mutate((db) => {
+      const room = db.rooms[roomId];
+      if (!room) throw new Error("ไม่พบห้องเกม");
+      room.projector = view;
+      return toRoomState(db, room);
+    });
+  },
 };
+
+/** ข้อมูลทั้งห้องสำหรับหน้าครู (ครั้งที่ทำตัดเหลือผลคะแนน ไม่มี actions/calc) */
+function snapshotOf(db: MockDb, roomId: string): TeacherSnapshot | null {
+  const room = db.rooms[roomId];
+  if (!room) return null;
+  const players = Object.values(db.players)
+    .filter((p) => p.roomId === roomId)
+    .sort((a, b) => a.studentNumber - b.studentNumber)
+    .map((p) => ({ classroom: p.classroom, studentNumber: p.studentNumber, deviceLocked: p.token !== "", joinedPhase: p.joinedPhase }));
+  const attempts = attemptsOfRoom(db, roomId).map((a) => ({ ...structuredClone(a), actions: [], calc: null }));
+  const exams: TeacherSnapshot["exams"] = [];
+  const examDrafts: TeacherSnapshot["examDrafts"] = [];
+  for (const [k, e] of Object.entries(db.exams)) {
+    if (!k.startsWith(`${roomId}|`)) continue;
+    const n = Number(k.split("|")[1]);
+    if (e.submittedAtMs !== null) exams.push({ player: { classroom: room.classroom, studentNumber: n }, phase: e.phase, answers: structuredClone(e.answers) });
+    else if (e.startedAtMs !== null) examDrafts.push({ studentNumber: n, phase: e.phase });
+  }
+  return { room: toRoomState(db, room), players, attempts, exams, examDrafts };
+}
 
 export const mockStore: GameStore = {
   kind: "mock-local",

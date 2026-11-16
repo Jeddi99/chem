@@ -1,0 +1,613 @@
+/**
+ * GameStore ฝั่งเซิร์ฟเวอร์ที่ใช้ PostgreSQL (Supabase) — ทุกการอ่าน/เขียนของผู้เล่นและครูผ่านที่นี่เท่านั้น
+ *  - เบราว์เซอร์ไม่แตะตาราง (RLS ปฏิเสธ anon ทั้งหมด ดู supabase/migrations/0001)
+ *  - ผู้เล่น: ยืนยันด้วย token เครื่อง (เก็บ sha256) → เขียนได้เฉพาะครั้งที่ทำ/คำตอบสอบของเลขที่ตนเอง
+ *  - คะแนนคำนวณซ้ำจากบันทึกการกระทำด้วย core `scoreAttempt` (seed และเวลา = ของเซิร์ฟเวอร์) ไม่เชื่อค่าที่ client ส่ง
+ *  - ครู: เมธอดใน `teacher` เรียกได้จาก route handler ที่ตรวจคุกกี้รหัสครูแล้วเท่านั้น (ดู dispatch.ts)
+ * ยังไม่ได้ทดสอบกับ Supabase จริง — ทดสอบกับ PostgreSQL ในเครื่อง (src/server/pg-store.integration.test.ts)
+ */
+import { createHash } from "node:crypto";
+import { scoreAttempt } from "@/core";
+import type { Attempt, AttemptResult, AttemptStatus, MissionId, PlayerRef, RoomPhase } from "@/core";
+import { computeProjectorState, computeStandings } from "@/store/derive";
+import { CLOSING_COUNTDOWN_MS, PHASE_ORDER, ROOM_CAPACITY, missionOfPhase } from "@/store/types";
+import type {
+  ExamPhaseId,
+  ExamState,
+  JoinResult,
+  PlayerSession,
+  ProjectorState,
+  ProjectorView,
+  RoomPreview,
+  RoomState,
+  Standings,
+  StoredAttempt,
+  TeacherSnapshot,
+} from "@/store/types";
+import { BadRequestError, cleanAttemptInput, cleanClassroom, cleanDeviceToken, cleanExamAnswers, cleanRoomId, cleanStudentNumber } from "./validate";
+
+// ───────── ชนิดของ pool (ตรงกับ pg.Pool เท่าที่ใช้) ─────────
+export interface QueryResult<T> {
+  rows: T[];
+  rowCount: number | null;
+}
+export interface Queryable {
+  query<T = Record<string, unknown>>(text: string, params?: unknown[]): Promise<QueryResult<T>>;
+}
+export interface PoolLike extends Queryable {
+  connect(): Promise<Queryable & { release(): void }>;
+}
+
+export class ForbiddenError extends Error {
+  readonly status = 403;
+  constructor(message = "ไม่มีสิทธิ์") {
+    super(message);
+    this.name = "ForbiddenError";
+  }
+}
+
+export interface PgStoreOptions {
+  /** เรียกหลังครูเปลี่ยนสถานะห้อง (หรือปิดด่านอัตโนมัติ) — ใช้ส่งกริ่ง Broadcast ให้เครื่องอื่นไปอ่านใหม่ ห้ามโยนข้อผิดพลาด */
+  onRoomChanged?: (roomId: string, rev: number) => void;
+}
+
+export const hashToken = (token: string): string => createHash("sha256").update(token).digest("hex");
+
+// ───────── แถวฐานข้อมูล ─────────
+interface RoomRow {
+  id: string;
+  pin: string;
+  classroom: string;
+  phase: RoomPhase;
+  closed_missions: number[];
+  closing_mission: number | null;
+  closing_ends_ms: number | null;
+  projector: ProjectorView;
+  rev: string | number;
+  created_ms: number;
+  joined_count: number;
+  now_ms: number;
+}
+
+const ROOM_SELECT = `
+  select r.id, r.pin, r.classroom, r.phase, r.closed_missions, r.closing_mission,
+         (extract(epoch from r.closing_ends_at) * 1000)::float8 as closing_ends_ms,
+         r.projector, r.rev, (extract(epoch from r.created_at) * 1000)::float8 as created_ms,
+         (select count(*) from public.players p where p.room_id = r.id)::int as joined_count,
+         (extract(epoch from clock_timestamp()) * 1000)::float8 as now_ms
+    from public.rooms r`;
+
+function toRoomState(r: RoomRow): RoomState {
+  return {
+    id: r.id,
+    pin: r.pin,
+    classroom: r.classroom,
+    phase: r.phase,
+    closedMissions: [...r.closed_missions].sort((a, b) => a - b) as MissionId[],
+    closing: r.closing_mission !== null && r.closing_ends_ms !== null ? { mission: r.closing_mission as MissionId, endsAtMs: Math.round(r.closing_ends_ms) } : null,
+    joinedCount: r.joined_count,
+    full: r.joined_count >= ROOM_CAPACITY,
+    serverNowMs: Math.round(r.now_ms),
+    projector: r.projector ?? { mode: "auto" },
+    createdAtMs: Math.round(r.created_ms),
+    rev: Number(r.rev),
+  };
+}
+
+interface AttemptRow {
+  id: string;
+  student_number: number;
+  mission: number;
+  attempt_no: number;
+  seed: string;
+  calc: unknown;
+  actions: unknown;
+  started_at_ms: string | number;
+  ended_at_ms: string | number | null;
+  duration_sec: string | number | null;
+  status: AttemptStatus;
+  in_progress: boolean;
+  ui: Record<string, unknown> | null;
+  result: AttemptResult | null;
+}
+
+const num = (x: string | number | null): number | null => (x === null ? null : Number(x));
+/** ค่า JSON → พารามิเตอร์ jsonb (null = SQL NULL ไม่ใช่ JSON null) */
+const j = (x: unknown): string | null => (x === null || x === undefined ? null : JSON.stringify(x));
+
+function toCoreAttempt(r: AttemptRow, roomId: string, classroom: string, full: boolean): Attempt {
+  return {
+    id: r.id,
+    roomId,
+    player: { classroom, studentNumber: r.student_number },
+    mission: r.mission as MissionId,
+    attemptNo: r.attempt_no,
+    seed: r.seed,
+    calc: full ? (r.calc as Attempt["calc"]) : null,
+    actions: full ? (r.actions as Attempt["actions"]) : [],
+    startedAtMs: Number(r.started_at_ms),
+    endedAtMs: num(r.ended_at_ms),
+    durationSec: num(r.duration_sec),
+    status: r.status,
+    result: r.result,
+  };
+}
+
+const LIGHT_ATTEMPT_COLS = "id, student_number, mission, attempt_no, seed, started_at_ms, ended_at_ms, duration_sec, status, in_progress, result";
+
+interface ExamRow {
+  student_number: number;
+  phase: ExamPhaseId;
+  started_at_ms: string | number | null;
+  answers: ExamState["answers"];
+  cursor: number;
+  submitted_at_ms: string | number | null;
+  submitted_by: "player" | "timeout" | null;
+}
+
+function toExamState(phase: ExamPhaseId, r: ExamRow | undefined): ExamState {
+  if (!r) return { phase, startedAtMs: null, answers: [], cursor: 0, submittedAtMs: null, submittedBy: null };
+  return { phase, startedAtMs: num(r.started_at_ms), answers: r.answers ?? [], cursor: r.cursor, submittedAtMs: num(r.submitted_at_ms), submittedBy: r.submitted_by };
+}
+
+const phaseIdx = (p: RoomPhase) => PHASE_ORDER.indexOf(p);
+const seedOf = (roomId: string, n: number, mission: number, no: number) => `${roomId}:${n}:${mission}:${no}`;
+const idOf = (roomId: string, n: number, mission: number, no: number) => `${roomId}:${n}:m${mission}:a${no}`;
+
+export class PgStore {
+  readonly kind = "supabase";
+  constructor(
+    private readonly pool: PoolLike,
+    private readonly opts: PgStoreOptions = {},
+  ) {}
+
+  // ───────── ตัวช่วย ─────────
+  private async tx<T>(fn: (c: Queryable) => Promise<T>): Promise<T> {
+    const c = await this.pool.connect();
+    try {
+      await c.query("begin");
+      const out = await fn(c);
+      await c.query("commit");
+      return out;
+    } catch (e) {
+      try {
+        await c.query("rollback");
+      } catch {
+        /* ปล่อยข้อผิดพลาดเดิม */
+      }
+      throw e;
+    } finally {
+      c.release();
+    }
+  }
+
+  private ring(roomId: string, rev: number): void {
+    try {
+      this.opts.onRoomChanged?.(roomId, rev);
+    } catch {
+      /* กริ่งเป็นแค่คำใบ้ ห้ามทำให้งานจริงล้ม */
+    }
+  }
+
+  private async roomRow(q: Queryable, roomId: string, lock = false): Promise<RoomRow | null> {
+    // lock: ล็อกแถวห้องก่อน (select ... for update แยกจาก subquery นับผู้เล่น) เพื่อให้ธุรกรรมของครู/การเข้าห้องเรียงคิวกัน
+    if (lock) await q.query("select 1 from public.rooms where id = $1 for update", [roomId]);
+    const { rows } = await q.query<RoomRow>(`${ROOM_SELECT} where r.id = $1`, [roomId]);
+    return rows[0] ?? null;
+  }
+
+  /** ปิดด่านจริง: บันทึกว่าปิดแล้ว ครั้งที่ค้างของด่านนั้นเป็น "ไม่เสร็จ" ไม่มีผล (ธุรกรรมต้องล็อกห้องไว้แล้ว) */
+  private async closeMissionTx(q: Queryable, roomId: string, mission: MissionId): Promise<void> {
+    await q.query(
+      `update public.rooms
+          set closed_missions = (select coalesce(array_agg(distinct x order by x), '{}') from unnest(closed_missions || $2::smallint) as x),
+              closing_mission = null, closing_ends_at = null, rev = rev + 1
+        where id = $1`,
+      [roomId, mission],
+    );
+    await q.query(
+      `update public.attempts
+          set in_progress = false, status = 'incomplete', result = null,
+              ended_at_ms = (extract(epoch from clock_timestamp()) * 1000)::bigint,
+              duration_sec = null, finished_at = now(), updated_at = now()
+        where room_id = $1 and mission = $2 and in_progress`,
+      [roomId, mission],
+    );
+  }
+
+  /** ครบเวลานับถอยหลัง 30 วินาทีแล้ว → ปิดด่านจริง (idempotent; ใครอ่านห้องก่อนก็ทำให้) */
+  private async finalizeIfDue(roomId: string): Promise<void> {
+    const { rows } = await this.pool.query<{ due: boolean }>("select (closing_ends_at is not null and closing_ends_at <= clock_timestamp()) as due from public.rooms where id = $1", [roomId]);
+    if (!rows[0]?.due) return;
+    const rev = await this.tx(async (q) => {
+      await q.query("select 1 from public.rooms where id = $1 for update", [roomId]);
+      const { rows: cur } = await q.query<{ closing_mission: number | null; due: boolean }>(
+        "select closing_mission, (closing_ends_at is not null and closing_ends_at <= clock_timestamp()) as due from public.rooms where id = $1",
+        [roomId],
+      );
+      if (!cur[0]?.due || cur[0].closing_mission === null) return null;
+      await this.closeMissionTx(q, roomId, cur[0].closing_mission as MissionId);
+      const r = await this.roomRow(q, roomId);
+      return r ? Number(r.rev) : null;
+    });
+    if (rev !== null) this.ring(roomId, rev);
+  }
+
+  /** ยืนยันผู้เล่นจาก token เครื่อง — เขียน/อ่านข้อมูลของเลขที่นี้ได้เมื่อ token ตรงเท่านั้น */
+  private async authPlayer(q: Queryable, session: PlayerSession): Promise<{ room: RoomRow; joinedPhase: RoomPhase }> {
+    const roomId = cleanRoomId(session.roomId);
+    const n = cleanStudentNumber(session.studentNumber);
+    const token = cleanDeviceToken(session.deviceToken);
+    const { rows } = await q.query<{ device_hash: string; joined_phase: RoomPhase }>("select device_hash, joined_phase from public.players where room_id = $1 and student_number = $2", [roomId, n]);
+    const p = rows[0];
+    // เทียบแบบเวลาคงที่ไม่จำเป็น (เทียบ sha256 ของ token สุ่ม 122 บิต) แต่ไม่เปิดเผยว่าผิดเพราะอะไร
+    if (!p || p.device_hash === "" || p.device_hash !== hashToken(token)) throw new ForbiddenError("เครื่องนี้ไม่มีสิทธิ์ในเลขที่นี้");
+    const room = await this.roomRow(q, roomId);
+    if (!room) throw new ForbiddenError("ไม่พบห้องเกม");
+    return { room, joinedPhase: p.joined_phase };
+  }
+
+  // ───────── อ่านห้อง ─────────
+  async findRoomByPin(pin: string): Promise<RoomPreview | null> {
+    if (typeof pin !== "string" || !/^[0-9]{6}$/.test(pin.trim())) return null;
+    const { rows } = await this.pool.query<RoomRow>(`${ROOM_SELECT} where r.pin = $1`, [pin.trim()]);
+    const r = rows[0];
+    return r ? { id: r.id, classroom: r.classroom, phase: r.phase, full: r.joined_count >= ROOM_CAPACITY } : null;
+  }
+
+  async getRoom(roomId: string): Promise<RoomState | null> {
+    const id = cleanRoomId(roomId);
+    await this.finalizeIfDue(id);
+    const { rows } = await this.pool.query<RoomRow>(`${ROOM_SELECT} where r.id = $1`, [id]);
+    return rows[0] ? toRoomState(rows[0]) : null;
+  }
+
+  // ───────── ผู้เล่น ─────────
+  async joinRoom(input: { pin: string; studentNumber: number; deviceToken: string }): Promise<JoinResult> {
+    let n: number;
+    try {
+      n = cleanStudentNumber(input.studentNumber);
+    } catch {
+      return { ok: false, reason: "bad-number" };
+    }
+    const token = cleanDeviceToken(input.deviceToken);
+    const pin = String(input.pin ?? "").trim();
+    if (!/^[0-9]{6}$/.test(pin)) return { ok: false, reason: "no-room" };
+    const hash = hashToken(token);
+    return this.tx(async (q): Promise<JoinResult> => {
+      const { rows: found } = await q.query<{ id: string }>("select id from public.rooms where pin = $1 for update", [pin]);
+      if (!found[0]) return { ok: false, reason: "no-room" };
+      const room = await this.roomRow(q, found[0].id);
+      if (!room) return { ok: false, reason: "no-room" };
+      if (room.phase === "closed") return { ok: false, reason: "room-closed" };
+      const mk = (joinedPhase: RoomPhase, joinedAtMs: number): PlayerSession => ({
+        roomId: room.id,
+        pin: room.pin,
+        classroom: room.classroom,
+        studentNumber: n,
+        deviceToken: token,
+        joinedPhase,
+        joinedAtMs,
+      });
+      const { rows: ex } = await q.query<{ device_hash: string; joined_phase: RoomPhase; joined_ms: number }>(
+        "select device_hash, joined_phase, (extract(epoch from joined_at) * 1000)::float8 as joined_ms from public.players where room_id = $1 and student_number = $2",
+        [room.id, n],
+      );
+      const p = ex[0];
+      if (p) {
+        if (p.device_hash === "") {
+          // ครูปลดล็อกแล้ว: เครื่องแรกที่เข้ามาได้สิทธิ์ใหม่ คะแนนเดิมอยู่ครบ
+          await q.query("update public.players set device_hash = $3 where room_id = $1 and student_number = $2", [room.id, n, hash]);
+          return { ok: true, session: mk(p.joined_phase, Math.round(p.joined_ms)), resumed: true };
+        }
+        if (p.device_hash === hash) return { ok: true, session: mk(p.joined_phase, Math.round(p.joined_ms)), resumed: true };
+        return { ok: false, reason: "number-taken" };
+      }
+      if (room.joined_count >= ROOM_CAPACITY) return { ok: false, reason: "room-full" };
+      await q.query("insert into public.players (room_id, student_number, device_hash, joined_phase) values ($1, $2, $3, $4)", [room.id, n, hash, room.phase]);
+      return { ok: true, session: mk(room.phase, Math.round(room.now_ms)), resumed: false };
+    });
+  }
+
+  async validateSession(session: PlayerSession): Promise<"ok" | "unlocked" | "room-gone"> {
+    const roomId = cleanRoomId(session.roomId);
+    const n = cleanStudentNumber(session.studentNumber);
+    const token = cleanDeviceToken(session.deviceToken);
+    const { rows } = await this.pool.query<{ device_hash: string }>("select device_hash from public.players where room_id = $1 and student_number = $2", [roomId, n]);
+    if (!rows[0]) return "room-gone";
+    return rows[0].device_hash === hashToken(token) ? "ok" : "unlocked";
+  }
+
+  // ───────── ครั้งที่ทำ ─────────
+  async listMyAttempts(session: PlayerSession): Promise<StoredAttempt[]> {
+    const { room } = await this.authPlayer(this.pool, session);
+    const { rows } = await this.pool.query<AttemptRow>(
+      `select ${LIGHT_ATTEMPT_COLS}, calc, actions, ui from public.attempts where room_id = $1 and student_number = $2 order by mission, attempt_no`,
+      [room.id, session.studentNumber],
+    );
+    return rows.map((r) => ({ ...toCoreAttempt(r, room.id, room.classroom, true), inProgress: r.in_progress, ui: r.ui ?? undefined }));
+  }
+
+  /**
+   * บันทึกครั้งที่ทำ — ไม่เชื่อ status/result/seed/durationSec ที่ client ส่ง:
+   *  - id, seed ถูกกำหนดโดยเซิร์ฟเวอร์จาก (ห้อง, เลขที่, ด่าน, ครั้งที่) (ตาราง attempts มี CHECK ผูก id กับค่าเหล่านี้)
+   *  - ปิดครั้งนี้ (inProgress = false) ก็ต่อเมื่อ client อ้างว่าปิด; คะแนน/สถานะมาจาก core scoreAttempt เท่านั้น
+   *  - ระยะเวลา = เวลาที่เซิร์ฟเวอร์เห็นครั้งแรก → เวลาปิด (ปลอมให้สั้นกว่าจริงไม่ได้)
+   *  - ครั้งที่ปิดแล้วแก้ไม่ได้ (ยกเว้นสถานะหน้าจอ ui); ด่านที่ครูปิดแล้ว/ยังไม่เปิด ห้ามเขียน
+   */
+  async saveAttempt(session: PlayerSession, attempt: StoredAttempt): Promise<void> {
+    const clean = cleanAttemptInput(attempt);
+    const n = cleanStudentNumber(session.studentNumber);
+    const roomIdForLock = cleanRoomId(session.roomId);
+    await this.tx(async (q) => {
+      // ล็อกร่วม (for share) แถวห้อง: ผู้เล่นหลายคนเขียนพร้อมกันได้ แต่ครูปิดด่าน (for update) ต้องรอจนเขียนเสร็จ → ไม่มีครั้งที่ค้างหลุดรอดหลังปิดด่าน
+      await q.query("select 1 from public.rooms where id = $1 for share", [roomIdForLock]);
+      const { room } = await this.authPlayer(q, session);
+      const id = idOf(room.id, n, clean.mission, clean.attemptNo);
+      const { rows: prevRows } = await q.query<{ in_progress: boolean; seed: string }>("select in_progress, seed from public.attempts where id = $1 for update", [id]);
+      const prev = prevRows[0];
+      const missionPhase = `mission-${clean.mission}` as RoomPhase;
+      const closed = room.closed_missions.includes(clean.mission);
+      if (phaseIdx(room.phase) < phaseIdx(missionPhase)) return; // ด่านยังไม่เปิด
+      if (prev && !prev.in_progress) {
+        // ปิดแล้ว: แก้ได้เฉพาะ ui (สถานะหน้าจอ ไม่ใช่ข้อมูลวิจัย)
+        await q.query("update public.attempts set ui = $2::jsonb, updated_at = now() where id = $1", [id, j(clean.ui)]);
+        return;
+      }
+      if (closed) return; // ครูปิดด่านแล้ว (ครั้งที่ค้างถูกปิดเป็น "ไม่เสร็จ" ไปแล้ว) สร้างหรือแก้ไม่ได้
+      const seed = seedOf(room.id, n, clean.mission, clean.attemptNo);
+      let status: AttemptStatus = "incomplete";
+      let result: AttemptResult | null = null;
+      let inProgress = true;
+      if (clean.claimsClosed) {
+        const scored = scoreAttempt({ mission: clean.mission, calc: clean.calc, actions: clean.actions, seed });
+        status = scored.status;
+        result = scored.result;
+        inProgress = false;
+      }
+      await q.query(
+        `insert into public.attempts
+           (id, room_id, student_number, mission, attempt_no, seed, calc, actions, started_at_ms, status, in_progress, ui, result)
+         values ($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9,$10,$11,$12::jsonb,$13::jsonb)
+         on conflict (id) do update set
+           calc = excluded.calc, actions = excluded.actions, status = excluded.status, in_progress = excluded.in_progress,
+           ui = excluded.ui, result = excluded.result, updated_at = now()
+         where public.attempts.in_progress`,
+        [id, room.id, n, clean.mission, clean.attemptNo, seed, j(clean.calc), JSON.stringify(clean.actions), clean.startedAtMs || Math.round(room.now_ms), status, inProgress, j(clean.ui), j(result)],
+      );
+      if (!inProgress) {
+        // ระยะเวลา = เวลาของเซิร์ฟเวอร์ตั้งแต่เห็นครั้งนี้ครั้งแรกจนปิด (ปลอมให้สั้นลงไม่ได้ถ้าส่งระหว่างทาง)
+        // ถ้าเพิ่งเห็นครั้งนี้เป็นครั้งแรกและมาปิดเลย ใช้ค่าที่ client อ้าง แต่ไม่ต่ำกว่า 1 วินาทีต่อการกระทำ (ใช้ตัดสินเฉพาะเมื่อความแม่นยำเสมอกัน)
+        const claimed = prev ? 0 : Math.max(0, Math.round((room.now_ms - (clean.startedAtMs || room.now_ms)) / 1000));
+        const minDur = Math.max(clean.actions.length, Math.min(claimed, 6 * 3600));
+        await q.query(
+          `update public.attempts
+              set ended_at_ms = (extract(epoch from clock_timestamp()) * 1000)::bigint, finished_at = now(),
+                  duration_sec = greatest(round(extract(epoch from (clock_timestamp() - first_seen_at))), $2::numeric)
+            where id = $1`,
+          [id, minDur],
+        );
+      }
+    });
+  }
+
+  async getStandings(session: PlayerSession): Promise<Standings> {
+    const { room } = await this.authPlayer(this.pool, session);
+    const { rows } = await this.pool.query<AttemptRow>(`select ${LIGHT_ATTEMPT_COLS} from public.attempts where room_id = $1`, [room.id]);
+    const attempts = rows.map((r) => toCoreAttempt(r, room.id, room.classroom, false));
+    return computeStandings(attempts, { classroom: room.classroom, studentNumber: session.studentNumber } as PlayerRef);
+  }
+
+  // ───────── ข้อสอบ ─────────
+  private examGate(room: RoomRow, phase: ExamPhaseId): void {
+    if (phase !== "pre" && phase !== "post") throw new BadRequestError("ชุดข้อสอบไม่ถูกต้อง");
+    if (phaseIdx(room.phase) < phaseIdx(phase === "pre" ? "pretest" : "posttest")) throw new ForbiddenError("ครูยังไม่เปิดข้อสอบ");
+  }
+
+  async getExamState(session: PlayerSession, phase: ExamPhaseId): Promise<ExamState> {
+    const { room } = await this.authPlayer(this.pool, session);
+    if (phase !== "pre" && phase !== "post") throw new BadRequestError("ชุดข้อสอบไม่ถูกต้อง");
+    const { rows } = await this.pool.query<ExamRow>("select student_number, phase, started_at_ms, answers, cursor, submitted_at_ms, submitted_by from public.exams where room_id = $1 and student_number = $2 and phase = $3", [
+      room.id,
+      session.studentNumber,
+      phase,
+    ]);
+    return toExamState(phase, rows[0]);
+  }
+
+  async saveExamDraft(session: PlayerSession, phase: ExamPhaseId, patch: Partial<Pick<ExamState, "startedAtMs" | "answers" | "cursor">>): Promise<ExamState> {
+    const answers = patch.answers !== undefined ? cleanExamAnswers(patch.answers) : null;
+    const cursor = patch.cursor !== undefined ? Math.min(9, Math.max(0, Math.round(Number(patch.cursor) || 0))) : null;
+    const wantsStart = patch.startedAtMs !== undefined && patch.startedAtMs !== null;
+    return this.tx(async (q) => {
+      const { room } = await this.authPlayer(q, session);
+      this.examGate(room, phase);
+      await q.query("insert into public.exams (room_id, student_number, phase) values ($1,$2,$3) on conflict do nothing", [room.id, session.studentNumber, phase]);
+      // ส่งแล้วห้ามแก้; เริ่มแล้วห้ามเริ่มใหม่ (เวลาเริ่ม = ของเซิร์ฟเวอร์)
+      await q.query(
+        `update public.exams set
+            answers = coalesce($4::jsonb, answers),
+            cursor = coalesce($5::smallint, cursor),
+            started_at_ms = case when $6::boolean and started_at_ms is null then (extract(epoch from clock_timestamp()) * 1000)::bigint else started_at_ms end
+          where room_id = $1 and student_number = $2 and phase = $3 and submitted_at_ms is null`,
+        [room.id, session.studentNumber, phase, answers === null ? null : JSON.stringify(answers), cursor, wantsStart],
+      );
+      const { rows } = await q.query<ExamRow>("select student_number, phase, started_at_ms, answers, cursor, submitted_at_ms, submitted_by from public.exams where room_id = $1 and student_number = $2 and phase = $3", [
+        room.id,
+        session.studentNumber,
+        phase,
+      ]);
+      return toExamState(phase, rows[0]);
+    });
+  }
+
+  async submitExam(session: PlayerSession, phase: ExamPhaseId, by: "player" | "timeout"): Promise<ExamState> {
+    if (by !== "player" && by !== "timeout") throw new BadRequestError("ผู้ส่งไม่ถูกต้อง");
+    return this.tx(async (q) => {
+      const { room } = await this.authPlayer(q, session);
+      this.examGate(room, phase);
+      await q.query("insert into public.exams (room_id, student_number, phase) values ($1,$2,$3) on conflict do nothing", [room.id, session.studentNumber, phase]);
+      await q.query(
+        "update public.exams set submitted_at_ms = (extract(epoch from clock_timestamp()) * 1000)::bigint, submitted_by = $4 where room_id = $1 and student_number = $2 and phase = $3 and submitted_at_ms is null",
+        [room.id, session.studentNumber, phase, by],
+      );
+      const { rows } = await q.query<ExamRow>("select student_number, phase, started_at_ms, answers, cursor, submitted_at_ms, submitted_by from public.exams where room_id = $1 and student_number = $2 and phase = $3", [
+        room.id,
+        session.studentNumber,
+        phase,
+      ]);
+      return toExamState(phase, rows[0]);
+    });
+  }
+
+  // ───────── ครู (เรียกผ่าน dispatch.ts หลังตรวจคุกกี้รหัสครูเท่านั้น) ─────────
+  readonly teacher = {
+    createRoom: async (classroom: string): Promise<RoomState> => {
+      const name = cleanClassroom(classroom);
+      for (let i = 0; i < 20; i++) {
+        const pin = String(100000 + Math.floor(Math.random() * 900000));
+        try {
+          const { rows } = await this.pool.query<{ id: string }>("insert into public.rooms (pin, classroom) values ($1, $2) returning id", [pin, name]);
+          const room = await this.roomRow(this.pool, rows[0].id);
+          if (room) return toRoomState(room);
+        } catch (e) {
+          if ((e as { code?: string }).code === "23505") continue; // PIN ซ้ำ ลองใหม่
+          throw e;
+        }
+      }
+      throw new Error("สร้าง PIN ไม่สำเร็จ ลองอีกครั้ง");
+    },
+
+    listRooms: async (): Promise<RoomState[]> => {
+      const { rows } = await this.pool.query<RoomRow>(`${ROOM_SELECT} order by r.created_at desc limit 200`);
+      return rows.map(toRoomState);
+    },
+
+    openNextPhase: async (roomId: string): Promise<RoomState> => {
+      const id = cleanRoomId(roomId);
+      const room = await this.tx(async (q) => {
+        const cur = await this.roomRow(q, id, true);
+        if (!cur) throw new BadRequestError("ไม่พบห้องเกม");
+        const m = missionOfPhase(cur.phase);
+        // ข้ามไปขั้นถัดไปโดยด่านเดิมยังไม่ปิด → ปิดด่านให้ก่อน (ครั้งที่ค้างเป็น "ไม่เสร็จ")
+        if (m && !cur.closed_missions.includes(m)) await this.closeMissionTx(q, id, m);
+        const i = phaseIdx(cur.phase);
+        const next = i >= 0 && i < PHASE_ORDER.length - 1 ? PHASE_ORDER[i + 1] : cur.phase;
+        await q.query(`update public.rooms set phase = $2, closing_mission = null, closing_ends_at = null, projector = '{"mode":"auto"}'::jsonb, rev = rev + 1 where id = $1`, [id, next]);
+        return (await this.roomRow(q, id))!;
+      });
+      this.ring(id, Number(room.rev));
+      return toRoomState(room);
+    },
+
+    startClosing: async (roomId: string, mission: MissionId): Promise<RoomState> => {
+      const id = cleanRoomId(roomId);
+      if (![1, 2, 3, 4].includes(mission)) throw new BadRequestError("ด่านไม่ถูกต้อง");
+      const room = await this.tx(async (q) => {
+        const cur = await this.roomRow(q, id, true);
+        if (!cur) throw new BadRequestError("ไม่พบห้องเกม");
+        if (cur.closing_mission === null && !cur.closed_missions.includes(mission) && cur.phase === `mission-${mission}`) {
+          await q.query(`update public.rooms set closing_mission = $2, closing_ends_at = now() + ($3::int * interval '1 millisecond'), rev = rev + 1 where id = $1`, [id, mission, CLOSING_COUNTDOWN_MS]);
+        }
+        return (await this.roomRow(q, id))!;
+      });
+      this.ring(id, Number(room.rev));
+      return toRoomState(room);
+    },
+
+    finalizeClosing: async (roomId: string): Promise<RoomState> => {
+      const id = cleanRoomId(roomId);
+      await this.finalizeIfDue(id);
+      const r = await this.roomRow(this.pool, id);
+      if (!r) throw new BadRequestError("ไม่พบห้องเกม");
+      return toRoomState(r);
+    },
+
+    closeNow: async (roomId: string, mission: MissionId): Promise<RoomState> => {
+      const id = cleanRoomId(roomId);
+      if (![1, 2, 3, 4].includes(mission)) throw new BadRequestError("ด่านไม่ถูกต้อง");
+      const room = await this.tx(async (q) => {
+        const cur = await this.roomRow(q, id, true);
+        if (!cur) throw new BadRequestError("ไม่พบห้องเกม");
+        await this.closeMissionTx(q, id, mission);
+        return (await this.roomRow(q, id))!;
+      });
+      this.ring(id, Number(room.rev));
+      return toRoomState(room);
+    },
+
+    unlockNumber: async (roomId: string, studentNumber: number): Promise<void> => {
+      const id = cleanRoomId(roomId);
+      const n = cleanStudentNumber(studentNumber);
+      // ปลดล็อก: เครื่องแรกที่เข้ามาทีหลังได้สิทธิ์ คะแนนเดิมอยู่ครบ (ไม่แตะ attempts/exams)
+      await this.pool.query("update public.players set device_hash = '' where room_id = $1 and student_number = $2", [id, n]);
+    },
+
+    deleteRoom: async (roomId: string): Promise<void> => {
+      const id = cleanRoomId(roomId);
+      await this.pool.query("delete from public.rooms where id = $1", [id]); // ลบต่อเนื่อง: players → attempts, exams
+      this.ring(id, -1);
+    },
+
+    listPlayers: async (roomId: string): Promise<Array<PlayerRef & { deviceLocked: boolean }>> => {
+      const id = cleanRoomId(roomId);
+      const room = await this.roomRow(this.pool, id);
+      if (!room) return [];
+      const { rows } = await this.pool.query<{ student_number: number; device_hash: string }>("select student_number, device_hash from public.players where room_id = $1 order by student_number", [id]);
+      return rows.map((r) => ({ classroom: room.classroom, studentNumber: r.student_number, deviceLocked: r.device_hash !== "" }));
+    },
+
+    getSnapshot: async (roomId: string): Promise<TeacherSnapshot | null> => {
+      const id = cleanRoomId(roomId);
+      await this.finalizeIfDue(id);
+      const room = await this.roomRow(this.pool, id);
+      if (!room) return null;
+      const [players, attempts, exams] = await Promise.all([
+        this.pool.query<{ student_number: number; device_hash: string; joined_phase: RoomPhase }>("select student_number, device_hash, joined_phase from public.players where room_id = $1 order by student_number", [id]),
+        this.pool.query<AttemptRow>(`select ${LIGHT_ATTEMPT_COLS} from public.attempts where room_id = $1 order by student_number, mission, attempt_no`, [id]),
+        this.pool.query<ExamRow>("select student_number, phase, started_at_ms, answers, cursor, submitted_at_ms, submitted_by from public.exams where room_id = $1", [id]),
+      ]);
+      const snap: TeacherSnapshot = {
+        room: toRoomState(room),
+        players: players.rows.map((p) => ({ classroom: room.classroom, studentNumber: p.student_number, deviceLocked: p.device_hash !== "", joinedPhase: p.joined_phase })),
+        attempts: attempts.rows.map((r) => toCoreAttempt(r, id, room.classroom, false)),
+        exams: [],
+        examDrafts: [],
+      };
+      for (const e of exams.rows) {
+        if (e.submitted_at_ms !== null) snap.exams.push({ player: { classroom: room.classroom, studentNumber: e.student_number }, phase: e.phase, answers: e.answers ?? [] });
+        else if (e.started_at_ms !== null) snap.examDrafts.push({ studentNumber: e.student_number, phase: e.phase });
+      }
+      return snap;
+    },
+
+    getProjectorState: async (roomId: string): Promise<ProjectorState | null> => {
+      const snap = await this.teacher.getSnapshot(roomId);
+      if (!snap) return null;
+      return computeProjectorState({
+        room: snap.room,
+        players: snap.players,
+        attempts: snap.attempts,
+        exams: [...snap.exams.map((e) => ({ studentNumber: e.player.studentNumber, phase: e.phase, submitted: true })), ...snap.examDrafts.map((e) => ({ ...e, submitted: false }))],
+      });
+    },
+
+    setProjectorView: async (roomId: string, view: ProjectorView): Promise<RoomState> => {
+      const id = cleanRoomId(roomId);
+      let clean: ProjectorView;
+      if (view && view.mode === "podium" && (view.scope === "overall" || [1, 2, 3, 4].includes(view.scope as number))) {
+        clean = { mode: "podium", scope: view.scope, startedAtMs: 0 }; // เวลาเริ่มแอนิเมชัน = เวลาเซิร์ฟเวอร์ (ตั้งในคำสั่ง SQL)
+      } else if (view && view.mode === "auto") clean = { mode: "auto" };
+      else throw new BadRequestError("มุมมองจอโปรเจกเตอร์ไม่ถูกต้อง");
+      const room = await this.tx(async (q) => {
+        const cur = await this.roomRow(q, id, true);
+        if (!cur) throw new BadRequestError("ไม่พบห้องเกม");
+        const json = clean.mode === "podium" ? JSON.stringify({ mode: "podium", scope: clean.scope, startedAtMs: Math.round(cur.now_ms) }) : JSON.stringify(clean);
+        await q.query("update public.rooms set projector = $2::jsonb, rev = rev + 1 where id = $1", [id, json]);
+        return (await this.roomRow(q, id))!;
+      });
+      this.ring(id, Number(room.rev));
+      return toRoomState(room);
+    },
+  };
+}

@@ -9,6 +9,7 @@
  * - ไม่มีชื่อนักเรียนในข้อมูลใดเลย (ADR 0001)
  */
 import type { Attempt, ExamAnswer, MissionId, PlayerRef, RoomPhase } from "@/core";
+// หมายเหตุ: ExamPhaseId ประกาศในไฟล์นี้ด้านล่าง
 
 export type Unsubscribe = () => void;
 
@@ -47,7 +48,19 @@ export interface RoomState {
   full: boolean;
   /** เวลาของเซิร์ฟเวอร์/ที่เก็บ ณ ตอนอ่าน — ใช้ปรับนาฬิกาเครื่อง (mock = Date.now()) */
   serverNowMs: number;
+  /** มุมมองจอโปรเจกเตอร์ที่ครูสั่ง (Dev 3) — ไม่ระบุ = auto ตามขั้น */
+  projector?: ProjectorView;
+  /** เวลาสร้างห้อง (Dev 3 รายการห้องเก่า) */
+  createdAtMs?: number;
+  /** เลขรุ่นของห้อง เพิ่มทุกครั้งที่ครูเปลี่ยนสถานะ (ใช้เป็นกริ่งบอกให้ไปอ่านใหม่) */
+  rev?: number;
 }
+
+/** แท่นรางวัลของด่านเดียว หรืออันดับรวม 4 ด่าน */
+export type PodiumScope = MissionId | "overall";
+
+/** จอโปรเจกเตอร์: auto = แสดงตามขั้นของห้อง, podium = ครูสั่งเปิดแท่นรางวัล (startedAtMs = เวลาเริ่มแอนิเมชัน) */
+export type ProjectorView = { mode: "auto" } | { mode: "podium"; scope: PodiumScope; startedAtMs: number };
 
 export const ROOM_CAPACITY = 60;
 
@@ -182,6 +195,46 @@ export interface TeacherOps {
   deleteRoom(roomId: string): Promise<void>;
   /** รายชื่อผู้เล่นในห้อง (เฉพาะครู) */
   listPlayers(roomId: string): Promise<Array<PlayerRef & { deviceLocked: boolean }>>;
+  // ───────── Dev 3: หน้าครู / จอโปรเจกเตอร์ ─────────
+  /** ข้อมูลทั้งห้องสำหรับแผงควบคุม แดชบอร์ด และ Export (ไม่มี actions/calc — ไม่จำเป็นกับหน้าครู) */
+  getSnapshot(roomId: string): Promise<TeacherSnapshot | null>;
+  /** ข้อมูลรวมสำหรับจอโปรเจกเตอร์ — มีเฉพาะจำนวนกับเลขที่ ไม่มีคะแนนรายคน ไม่มีอันดับนอกจาก 3 อันดับแรก */
+  getProjectorState(roomId: string): Promise<ProjectorState | null>;
+  /** ครูสั่งจอโปรเจกเตอร์: เปิดแท่นรางวัล (ด่านหรืออันดับรวม) หรือกลับไป auto */
+  setProjectorView(roomId: string, view: ProjectorView): Promise<RoomState>;
+}
+
+/** ข้อมูลที่ครูเห็นทั้งห้อง (คะแนนรายบุคคลอยู่ที่นี่เท่านั้น) */
+export interface TeacherSnapshot {
+  room: RoomState;
+  players: Array<PlayerRef & { deviceLocked: boolean; joinedPhase: RoomPhase }>;
+  /** ครั้งที่ทำทั้งหมด (actions = [] calc = null เพื่อไม่ส่งข้อมูลหนัก ผลคะแนนอยู่ใน result) */
+  attempts: Attempt[];
+  /** ข้อสอบที่ส่งแล้ว (ใช้ให้คะแนนและ Export) */
+  exams: Array<{ player: PlayerRef; phase: ExamPhaseId; answers: ExamAnswer[] }>;
+  /** ข้อสอบที่เริ่มแล้วแต่ยังไม่ส่ง (เลขที่) */
+  examDrafts: Array<{ studentNumber: number; phase: ExamPhaseId }>;
+}
+
+export interface MissionProgress {
+  /** ส่งผลแล้ว (มีครั้งที่จบมีผล) */
+  submitted: number;
+  /** ยังทำอยู่ (เข้าห้องก่อนด่านเปิดหรือตอนด่านเปิด ยังไม่มีผล ด่านยังไม่ปิด) */
+  working: number;
+  /** ไม่เสร็จ (ด่านปิดแล้ว เข้าห้องทันด่านนี้ แต่ไม่มีผล) */
+  incomplete: number;
+  /** ค่าว่าง (เข้าห้องหลังด่านนี้เริ่ม — ไม่ได้ทำ) */
+  blank: number;
+}
+
+export interface ProjectorState {
+  room: RoomState;
+  /** เลขที่ที่เข้าห้องแล้ว (น้อยไปมาก) */
+  joinedNumbers: number[];
+  exam: Record<ExamPhaseId, { submitted: number; total: number }>;
+  missions: Record<MissionId, MissionProgress>;
+  /** มีเมื่อครูสั่งเปิดแท่นรางวัลเท่านั้น: เลขที่อันดับ 1-3 (เสมอ = หลายเลขต่ออันดับ) ไม่มีคะแนน ไม่มีชื่อ */
+  podium: { scope: PodiumScope; entries: Array<{ rank: number; studentNumber: number }> } | null;
 }
 
 /** ผู้เล่นจำลอง (mock เท่านั้น ใช้หน้า /dev เพื่อให้มีอันดับและจำนวนคน) */
