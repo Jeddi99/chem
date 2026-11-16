@@ -20,13 +20,13 @@
 
 # PROGRESS — Dev 2 หน้าจอฝั่งนักเรียน (การ์ด t_de3c820c)
 
-สถานะ: **ทำถึงขั้น 1 จาก 10 แล้วหมดงบรอบ (60 iteration) — block รอต่อ** · baseline ตรวจครั้งเดียวที่ 69ca853: `npm test` 336/336, typecheck, lint ผ่าน (ไม่ต้องตรวจ baseline ซ้ำ)
+สถานะ: **ขั้น 1-3 เสร็จ (การ์ด Dev 2a = ขั้น 2-3 ปิดแล้ว) — ขั้น 4-10 อยู่ในการ์ด 2b/2c/2d** · baseline ตรวจครั้งเดียวที่ 69ca853: `npm test` 336/336, typecheck, lint ผ่าน (ไม่ต้องตรวจ baseline ซ้ำ)
 
 | ขั้น | งาน | สถานะ | commit |
 |---|---|---|---|
 | 1 | ชั้นข้อมูล `GameStore` + mock localStorage + เปลือกแอป/ตัวเลือกหน้า + หน้า `/dev` + CSS/ฟอนต์จากแบบ + สัญญา props ของทุกหน้าจอ (stub) | เสร็จ (typecheck ผ่าน, build ยังไม่ได้รัน) | 6cb90aa |
-| 2 | เข้าห้อง: `JoinFlow`, `WaitingScreen`, `LateJoinScreen` (แบบ student/01-join สถานะ 1-7) | ยังไม่ทำ | |
-| 3 | สอบก่อน/หลัง `ExamScreen` (student/02-test สถานะ 1-8, สลับข้อด้วย `buildExamForm`, ตัวนับ 10 นาทีจาก `startedAtMs` ที่เก็บในที่เก็บ) | ยังไม่ทำ | |
+| 2 | เข้าห้อง: `JoinFlow`, `WaitingScreen`, `LateJoinScreen` (แบบ student/01-join สถานะ 1-7) | เสร็จ (เทสต์ + e2e 360×800 และ 320×700 ผ่าน, ภาพเทียบแบบแล้ว) | 86e3931, b2fb361 |
+| 3 | สอบก่อน/หลัง `ExamScreen` (student/02-test สถานะ 1-8, สลับข้อด้วย `buildExamForm`, ตัวนับ 10 นาทีจาก `startedAtMs` ที่เก็บในที่เก็บ) | เสร็จ (เทสต์ + e2e ผ่าน, ภาพเทียบแบบแล้ว) | 86e3931, b2fb361 |
 | 4 | ด่าน 2 (ตัวแทน): `FactorLabBuilder` + `LabBench` + `LabMissionScreen` (student/04) ชั่ง 2.338 g → 0.4001 mol/L, ไม่ชะ → คำใบ้ Procedural, เกินขีด → เททิ้งทำใหม่ | ยังไม่ทำ | |
 | 5 | ด่าน 1 `Mission1Screen` + `ResultScreen` ทุกด่าน (student/03, หน้าผลของ 04-06) | ยังไม่ทำ | |
 | 6 | ด่าน 3 (student/05) | ยังไม่ทำ | |
@@ -34,6 +34,15 @@
 | 8 | `BetweenScreen` (07), `AnswersScreen` (08), `FinishScreen` (09: ด่านที่ขาดนับ 0 + ข้อความบอก) | ยังไม่ทำ | |
 | 9 | สคริปต์ Playwright เส้นทางเต็ม `app/e2e/` (channel chrome, 360×800 และ 320×700, เช็กไม่ล้นข้าง/เป้าแตะ ≥ 44 px) | ยังไม่ทำ | |
 | 10 | รัน lint/typecheck/test/build, ภาพหลักฐาน 10 ภาพที่ `app/evidence/dev2/` หลัง commit สุดท้าย, เขียน RESULT.md ส่วน Dev 2, `kanban_request_review(reviewer="qa")` | ยังไม่ทำ | |
+
+## สรุปการ์ด Dev 2a (ขั้น 2-3: เข้าห้อง + สอบ) — เสร็จ
+- ไฟล์: `screens/JoinFlow.tsx` (PIN → เลขที่ → เข้าห้อง, มาจาก QR `?pin=`, เลขที่ซ้ำ, ห้องเต็ม/ปิด/เน็ตขัดข้องตอนเข้า), `screens/WaitingScreen.tsx` (รอครู เน็ตหลุด กลับเข้าเอง + `LateJoinScreen` เข้าสาย), `screens/ExamScreen.tsx` (อธิบาย → 10 ข้อ → สรุปก่อนส่ง → ยืนยัน → ส่งแล้ว/หมดเวลา; ก่อนและหลังเรียนใช้ส่วนประกอบเดียว), `join-logic.ts`, `exam-logic.ts` (ฟังก์ชันบริสุทธิ์), `ui.tsx` (Brand/RoomChip/NetBanner ใช้ซ้ำ), `hooks.ts` (`useNetStatus`, `useRemainingSec`), `src/ui/wait-art.tsx` (ภาพโต๊ะแล็บว่างจากแบบ), `context.tsx` เพิ่ม `net`, `StudentApp.tsx` ใช้ `NetBanner` (ไม่แสดงซ้ำบนหน้ารอครู)
+- พฤติกรรมสำคัญ: ตัวนับสอบเริ่มเมื่อกดเริ่ม (เก็บ `startedAtMs` ในที่เก็บ รีเฟรชแล้วไม่เริ่มใหม่) หมดเวลาส่งให้เอง (`submittedBy: "timeout"`) ทุกการเลือกคำตอบ/เลื่อนข้อบันทึกลงที่เก็บทันที ลำดับข้อและตัวเลือกมาจาก core `buildExamForm` ด้วย seed `ห้อง:เลขที่:pre|post` ไม่แสดงคะแนน/เฉลย
+- เทสต์ใหม่ 23 ข้อ (`src/student/*.test.ts`, `src/store/mock-store.test.ts`) รวม 359/359 · `e2e/join-exam.mjs` ผ่านทุกขั้นที่ 360×800 และ 320×700 (ไม่ล้นด้านข้าง เป้าแตะ ≥ 44 px ทุกหน้า) · ภาพเทียบแบบทั้ง 19 สถานะ (01-join 1,1b,2,2q,3,4,5,6,7 · 02-test 1,1p,2,3,4,5,5b,6,7,8) ตรงแบบ ต่างเฉพาะข้อมูลที่เปลี่ยนตามผู้เล่น (ลำดับข้อสลับ จำนวนข้อที่ตอบ) และกรอบโฟกัสของช่องที่โฟกัสอัตโนมัติ
+- `npm run build` ผ่าน: route มีเฉพาะ `/` และ `/_not-found`; `next start` → `/dev` ตอบ 404, `/` ตอบ 200; ไม่พบโค้ด DevPanel ใน `.next/server` และ `.next/static` (พบเฉพาะใน `.next/dev` ซึ่งเป็นแคชของ `next dev`)
+- วิธีรัน e2e: `npm run dev -- -p 3100` ค้างไว้ แล้ว `node e2e/join-exam.mjs 360 800` (หรือ `320 700`; ตั้ง `SHOTS_DIR=<โฟลเดอร์>` เพื่อบันทึกภาพตามชื่อภาพในแบบ) ตัวช่วยใช้ซ้ำอยู่ใน `e2e/helpers.mjs` (`Dev` ควบคุมหน้า /dev, `layoutProblems`, `shot`, `step`) การ์ด 2d ต่อเส้นทางด่าน 1-4/เฉลย/จบเกมจากไฟล์นี้ได้ (เลขที่ 21 ขึ้นไปเป็นผู้เล่นจำลอง ใช้เลขที่อื่นเมื่อสร้างผู้เล่นเพิ่ม)
+- ข้อสังเกตสำหรับการ์ดถัดไป: Router (`StudentApp.tsx`) ส่ง `closing` ให้ Mission1Screen/LabMissionScreen อยู่แล้ว หน้าด่านต้องแสดงแถบนับถอยหลังเอง; `useRemainingSec(endsAtMs, now)` ใช้กับนับถอยหลัง 30 วินาทีได้ · คำถามเปิดใหม่ Q19-Q24 ใน OPEN-QUESTIONS.md (เฉลยข้อสอบอยู่ในบันเดิลฝั่งผู้เล่น = ควรตัดสินก่อนใช้จริง)
+- ยังเหลือ lint warning 5 รายการ (`props` ไม่ได้ใช้) ใน stub ของขั้น 4-8 ซึ่งหายเมื่อแทนที่ stub
 
 ## สิ่งที่ขั้น 1 วางไว้ (อ่านก่อนทำต่อ)
 - `src/store/types.ts` — interface `GameStore` (+ `TeacherOps`, `MockSimulation`), `RoomState`, `PlayerSession`, `StoredAttempt` (= core `Attempt` + `inProgress` + `ui`), `ExamState`, `Standings` · `src/store/mock-store.ts` — implementation localStorage คีย์ `chemcraft:mock:v1` (หลายแท็บซิงก์ด้วย storage/BroadcastChannel) · `src/store/client-session.ts` — token เครื่อง + เซสชันผู้เล่น (`?device=b` = เครื่องอื่น) · `src/store/index.ts` — `getStore()` (การ์ด Dev 3 เพิ่ม Supabase ที่นี่)
