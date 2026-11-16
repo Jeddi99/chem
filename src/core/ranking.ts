@@ -6,9 +6,10 @@
  *  - ลำดับที่เท่ากันทั้งความแม่นยำและเวลา ได้อันดับเดียวกัน (1,2,2,4)
  */
 import { MISSION_IDS, playerKey, type Attempt, type MissionId, type PlayerRef } from "./types";
+import { RANKING } from "./scoring-config";
 
-/** ความแม่นยำเทียบกันที่ทศนิยม 6 ตำแหน่ง เพื่อกันเลขลอยตัวทำให้ "เสมอ" กลายเป็นไม่เสมอ */
-const ACC_DIGITS = 1e6;
+/** ความแม่นยำเทียบกันที่ RANKING.accuracyTieDigits ตำแหน่ง เพื่อกันเลขลอยตัวทำให้ "เสมอ" กลายเป็นไม่เสมอ */
+const ACC_DIGITS = Math.pow(10, RANKING.accuracyTieDigits);
 const normAcc = (x: number): number => Math.round(x * ACC_DIGITS) / ACC_DIGITS;
 
 export function isRankable(a: Attempt): boolean {

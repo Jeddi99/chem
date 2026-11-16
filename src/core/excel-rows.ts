@@ -7,6 +7,7 @@ import { ERROR_CODE_INFO } from "./error-codes";
 import { summarizeErrors } from "./error-summary";
 import { gradeExam, OPTION_IDS, OPTION_LABEL_TH, TEST_ITEMS, type ExamAnswer } from "./exam";
 import { bestAttempt, firstAttempt, groupAttempts } from "./ranking";
+import { EXPORT } from "./scoring-config";
 import { MISSION_IDS, playerKey, type Attempt, type AttemptStatus, type ErrorDomain, type MissionId, type PlayerRef } from "./types";
 
 export type Cell = string | number | null;
@@ -79,8 +80,9 @@ export const ERROR_COLUMNS: string[] = ["ด่าน", "รหัส", "ด้�
 // ───────── ตัวช่วย ─────────
 const round = (x: number | null | undefined, digits: number): number | null =>
   x === null || x === undefined || !Number.isFinite(x) ? null : Math.round(x * 10 ** digits) / 10 ** digits;
-const sig = (x: number | null | undefined, digits = 6): number | null =>
+const sig = (x: number | null | undefined, digits: number = EXPORT.valueSigFigs): number | null =>
   x === null || x === undefined || !Number.isFinite(x) ? null : Number(x.toPrecision(digits));
+const acc = (x: number | null | undefined): number | null => round(x, EXPORT.accuracyDecimals);
 
 const DOMAIN_TH: Record<ErrorDomain, string> = { calculation: "Calculation", equipment: "Equipment", procedural: "Procedural" };
 const STATUS_TH: Record<AttemptStatus, string> = { completed: "เสร็จ", redo: "ทำใหม่ (เกินขีด)", incomplete: "ไม่เสร็จ" };
@@ -122,10 +124,10 @@ export function buildIndividualRows(input: ExportInput): Row[] {
       const status = best ? "เสร็จ" : list.length > 0 ? "ไม่เสร็จ" : "ไม่ได้ทำ";
       row[`ด่าน ${m} Cognitive ครั้งแรก`] = first?.result ? first.result.cognitive : null;
       row[`ด่าน ${m} Procedural ครั้งแรก`] = first?.result ? first.result.procedural : null;
-      row[`ด่าน ${m} ความแม่นยำครั้งแรก`] = round(first?.result?.accuracyPct, 4);
+      row[`ด่าน ${m} ความแม่นยำครั้งแรก`] = acc(first?.result?.accuracyPct);
       row[`ด่าน ${m} Cognitive ครั้งดีสุด`] = best?.result ? best.result.cognitive : null;
       row[`ด่าน ${m} Procedural ครั้งดีสุด`] = best?.result ? best.result.procedural : null;
-      row[`ด่าน ${m} ความแม่นยำครั้งดีสุด`] = round(best?.result?.accuracyPct, 4);
+      row[`ด่าน ${m} ความแม่นยำครั้งดีสุด`] = acc(best?.result?.accuracyPct);
       row[`ด่าน ${m} จำนวนครั้งที่ทำ`] = list.length;
       row[`ด่าน ${m} เวลาครั้งแรก (วินาที)`] = first?.result && first.durationSec !== null ? first.durationSec : null;
       row[`ด่าน ${m} สถานะ`] = status;
@@ -154,7 +156,7 @@ export function buildAttemptRows(input: ExportInput): Row[] {
       ความเข้มข้นที่ได้: sig(r?.concentrationMolL),
       Cognitive: r ? r.cognitive : null,
       Procedural: r ? r.procedural : null,
-      ความแม่นยำ: round(r?.accuracyPct, 4),
+      ความแม่นยำ: acc(r?.accuracyPct),
       รหัสข้อผิดพลาด: r ? r.errors.map((e) => e.code).join(", ") : "",
       "เวลา (วินาที)": a.durationSec,
       สถานะ: STATUS_TH[a.status],

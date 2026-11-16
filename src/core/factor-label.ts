@@ -9,7 +9,7 @@
  * Factor-Label Builder ไม่มีเครื่องหมายถูกผิดระหว่างต่อ (SCORING.md ข้อ 9): ฟังก์ชัน describeChain
  * คืนเฉพาะ "หน่วยที่ยังเหลือ" และ "ผลคูณตอนนี้" เป็นข้อเท็จจริง ไม่บอกว่าถูก/ผิด
  */
-import { ASSUMPTION } from "./scoring-config";
+import { ASSUMPTION, TOLERANCE } from "./scoring-config";
 import type { FactorBlock, Quantity, UnitDimension, UnitSymbol } from "./types";
 
 // ───────── หน่วย ─────────
@@ -167,7 +167,7 @@ export function unitsCancelTo(chain: readonly FactorBlock[], targetKey: string):
 // ───────── ตรวจคำตอบ ─────────
 function approxEqual(a: number, b: number): boolean {
   if (a === b) return true;
-  return Math.abs(a - b) <= 1e-9 * Math.max(Math.abs(a), Math.abs(b));
+  return Math.abs(a - b) <= TOLERANCE.floatEpsilon * Math.max(Math.abs(a), Math.abs(b));
 }
 
 /** ปัดเป็นเลขนัยสำคัญ n ตัว (ปัดครึ่งขึ้น) โดยกันเลขทศนิยมลอยตัว */
