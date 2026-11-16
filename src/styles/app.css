@@ -1,0 +1,8 @@
+/* โครงหน้าของแอปจริง: แบบที่อนุมัติวาดเป็นเฟรมมือถือในหน้าดูแบบ (.viewer/.phone) แอปจริงใช้ .phone เป็นพื้นที่เต็มจอ (ตรงกับโหมดถ่ายภาพ body.shot ของแบบ)
+   ไม่แก้ student.css (คัดจากแบบ) — ปรับที่ไฟล์นี้ */
+.viewer { display: block; padding: 0; background: var(--paper); min-height: 100dvh; }
+.phone { position: relative; width: 100%; max-width: 480px; height: 100dvh; min-height: 0; margin: 0 auto; border-radius: 0; box-shadow: none; overflow: hidden; background: var(--paper); }
+@media (min-width: 481px) {
+  .viewer { background: var(--paper-3); }
+  .phone { box-shadow: 0 0 0 1px var(--rule); }
+}

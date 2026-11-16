@@ -1,0 +1,5 @@
+Fonts embedded (subset to Thai + Latin + a few symbols, WOFF2) in A/B/C index.html. All SIL Open Font License 1.1, from github.com/google/fonts:
+- IBM Plex Sans Thai (Regular, SemiBold), IBM Plex Mono (Regular, SemiBold): IBM Corp.
+- Sarabun (Regular, SemiBold): Cadson Demak
+- Mitr (SemiBold): Cadson Demak
+All illustrations are drawn in SVG by the design team for this mockup (no stock images, no third-party artwork).
