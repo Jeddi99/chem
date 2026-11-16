@@ -165,7 +165,8 @@ await step("ชั่งสาร: กดค้างแล้วปรับล
   const box = await A.locator('[data-hold="1"]').boundingBox();
   await A.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await A.mouse.down();
-  await A.waitForTimeout(1800);
+  // กดค้างจนค่าเกิน 0.5 g (ไม่ผูกเวลาตายตัว: เครื่องโหลดสูงทำให้ตัวตั้งเวลาช้า ได้ไม่ถึง 500 mg ใน 1.8 วินาที)
+  await A.waitForFunction(() => parseFloat(document.querySelector('[data-testid="scale-reading"]')?.textContent ?? "0") > 0.5, null, { timeout: 15000 });
   await A.mouse.up();
   const read = async () => Math.round(parseFloat(await rid(A, "scale-reading").innerText()) * 1000);
   const first = await read();
@@ -278,7 +279,8 @@ await step("ครั้งที่ 3: ไม่ชะบีกเกอร์/
   const box = await A.locator('[data-hold="1"]').boundingBox();
   await A.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await A.mouse.down();
-  await A.waitForTimeout(1800);
+  // กดค้างจนค่าเกิน 0.5 g (ไม่ผูกเวลาตายตัว: เครื่องโหลดสูงทำให้ตัวตั้งเวลาช้า ได้ไม่ถึง 500 mg ใน 1.8 วินาที)
+  await A.waitForFunction(() => parseFloat(document.querySelector('[data-testid="scale-reading"]')?.textContent ?? "0") > 0.5, null, { timeout: 15000 });
   await A.mouse.up();
   for (let i = 0; i < 400; i++) {
     const cur = Math.round(parseFloat(await rid(A, "scale-reading").innerText()) * 1000);

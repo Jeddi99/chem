@@ -208,7 +208,7 @@ export function sheetActs(mission: 2 | 3 | 4, obj: ObjKey): SheetAct[] {
         { id: "flask-drip", label: "หยดด้วยหลอดหยด", ui: { view: "drip", selected: null } },
       );
       if (mission === 2) acts.push({ id: "flask-unfunnel", label: "ถอดกรวยออก", ui: { funnelOn: false } });
-      if (mission === 4) acts.push({ id: "flask-split", label: `แบ่งใช้ ${STAGE4_SPLIT_VOLUME_ML} mL`, intent: { kind: "split" } });
+      if (mission === 4) acts.push({ id: "flask-split", label: `แบ่งใช้ ${STAGE4_SPLIT_VOLUME_ML} mL`, intent: { kind: "split" }, after: { selected: null } });
       break;
     case "funnel":
       acts.push({ id: "funnel-on", label: "วางกรวยบนขวดกำหนดปริมาตร", ui: { funnelOn: true, selected: null } });

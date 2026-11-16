@@ -152,6 +152,12 @@ describe("ด่าน 3: เล่นแล็บตามที่ผู้เ
     const m4 = sheetActs(4, "flask");
     expect(m4.map((a) => a.label)).toEqual(["ดูดออกด้วยปิเปตต์", "เติมน้ำกลั่น", "เทสารละลายทิ้ง", "แบ่งใช้ 75 mL", "หมุนวนขวด", "หยดด้วยหลอดหยด"]);
   });
+
+  it("กด แบ่งใช้ → ปิดแผ่นของขวด (after.selected = null) เพื่อให้หน้าแบ่งใช้ขึ้นแทนแผ่นเดิม", () => {
+    const split = sheetActs(4, "flask").find((a) => a.id === "flask-split");
+    expect(split && "intent" in split ? split.intent : null).toEqual({ kind: "split" });
+    expect(split && "after" in split ? split.after : null).toEqual({ selected: null });
+  });
 });
 
 describe("ด่าน 4: แผน ภาชนะ และแบ่งใช้ 75 mL", () => {

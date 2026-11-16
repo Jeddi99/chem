@@ -162,7 +162,7 @@ function BenchSheetView({
     if ("ui" in a) return patchUi({ ...a.ui, note: null });
     const intent: Intent = a.intent.kind === "pour" ? { kind: "pour", funnelOn: ui.funnelOn } : a.intent;
     run(intent);
-    patchUi({ note: a.note ?? null });
+    patchUi({ note: a.note ?? null, ...(a.after ?? {}) });
   };
 
   const acts = ui.selected ? sheetActs(mission, ui.selected) : [];
