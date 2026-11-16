@@ -6,7 +6,7 @@
 import { useMemo, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { Icon } from "@/ui/icons";
-import { BackToBench, SceneView, useHold } from "./parts";
+import { BackToBench, SceneView, Sub, useHold } from "./parts";
 import { stepPip } from "./lab-logic";
 import { TUBE_MARK_Y, TUBE_PX_PER_ML, tubeScene } from "./svg-kit";
 
@@ -79,7 +79,9 @@ export function PipetteView({
       </SceneView>
       <div className="a-sheet" style={{ gap: 6 }}>
         <div className="sheet-h">
-          <h2>{heading}</h2>
+          <h2>
+            <Sub text={heading} />
+          </h2>
           <small>{small}</small>
         </div>
         <div className="acts">

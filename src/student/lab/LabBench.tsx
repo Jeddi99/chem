@@ -12,9 +12,10 @@ import type { LabAction, LabState } from "@/core";
 import { Icon } from "@/ui/icons";
 import { PipetteView } from "./PipetteView";
 import { BackToBench, GoalStrip, LabHeader, SceneView, Sub, useHold, useOverlayLock } from "./parts";
-import { OBJECT_NAMES, WATER_STEPS_ML, actionsFor, alphaItems, dripView, fmtMass, holdStepMg, objectTarget, readBenchUi, sheetActs, startPip, stepMass } from "./lab-logic";
+import { OBJECT_NAMES, WATER_STEPS_ML, actionsFor, alphaItems, dripView, fmtMass, holdStepMg, objectTarget, pipetteCopy, readBenchUi, sheetActs, startPip, stepMass, vesselTitle } from "./lab-logic";
 import type { BenchUi, Intent, ObjKey, SheetAct } from "./lab-logic";
-import { NECK_MARK_Y, S_PERM, benchScene, flaskSurfY, neckScene, weighScene } from "./svg-kit";
+import { splitSummary } from "./mission4";
+import { NECK_MARK_Y, S_PERM, benchScene, flaskSurfY, neckScene, splitScene, weighScene } from "./svg-kit";
 
 export interface LabBenchProps {
   mission: 2 | 3 | 4;
@@ -73,6 +74,7 @@ export function LabBench(props: LabBenchProps) {
     body = <DripScreen key="drip" {...{ header, banner, goalStrip, lab, over, drip, ui, run, patchUi, onDiscard, mission }} />;
   } else if (view === "pipette") {
     const base = ownValue ?? 10;
+    const copy = pipetteCopy(mission === 4 ? 4 : 3, base, lab.vessel);
     body = (
       <PipetteView
         key="pip"
@@ -80,12 +82,12 @@ export function LabBench(props: LabBenchProps) {
         banner={banner}
         goal={goalStrip}
         base={base}
-        markLabel={`ขีด<br>${base.toFixed(2)} mL`}
+        markLabel={copy.markLabel}
         value={ui.pipMl ?? startPip(base)}
         onValue={(v) => patchUi({ pipMl: v })}
-        heading="ปิเปตต์ ดูดสารละลายเข้มข้น"
-        small="ปิเปตต์แบบใช้ตวง 10 mL"
-        confirmLabel="ยืนยันปริมาตรที่ตวงได้"
+        heading={copy.heading}
+        small={copy.small}
+        confirmLabel={copy.confirmLabel}
         onConfirm={(v) => {
           run({ kind: "pipette-transfer", ml: v });
           patchUi({ view: "bench", pipMl: null, selected: null });
@@ -95,7 +97,7 @@ export function LabBench(props: LabBenchProps) {
       />
     );
   } else {
-    body = <BenchSheetView key="bench" {...{ header, banner, goalStrip, mission, lab, ui, run, patchUi, onDiscard, note }} />;
+    body = <BenchSheetView key="bench" {...{ header, banner, goalStrip, mission, lab, ui, run, patchUi, onDiscard, note, onSubmitRequest }} />;
   }
 
   return (
@@ -118,6 +120,7 @@ function BenchSheetView({
   patchUi,
   onDiscard,
   note,
+  onSubmitRequest,
 }: {
   header: ReactNode;
   banner?: ReactNode;
@@ -129,18 +132,22 @@ function BenchSheetView({
   patchUi: (p: Partial<BenchUi>) => void;
   onDiscard: () => void;
   note: string | null;
+  onSubmitRequest: () => void;
 }) {
+  const split = useMemo(() => (mission === 4 ? splitSummary(lab) : null), [mission, lab]);
   const scene = useMemo(
     () =>
-      benchScene({
-        mission,
-        selected: ui.selected,
-        flaskSurf: flaskSurfY(lab.flask.levelMl, markOf(lab)),
-        funnelOn: ui.funnelOn,
-        beakerLevel: Math.max(0, Math.min(1, lab.beaker.liquidMl / 100)),
-        beakerCrystals: lab.beaker.soluteG > 0 && !lab.beaker.dissolved,
-      }),
-    [mission, ui.selected, ui.funnelOn, lab],
+      split
+        ? splitScene({ flaskSurf: flaskSurfY(split.leftMl, markOf(lab)), beakerLevel: Math.min(1, split.usedMl / 120) })
+        : benchScene({
+            mission,
+            selected: ui.selected,
+            flaskSurf: flaskSurfY(lab.flask.levelMl, markOf(lab)),
+            funnelOn: ui.funnelOn,
+            beakerLevel: Math.max(0, Math.min(1, lab.beaker.liquidMl / 100)),
+            beakerCrystals: lab.beaker.soluteG > 0 && !lab.beaker.dissolved,
+          }),
+    [mission, ui.selected, ui.funnelOn, lab, split],
   );
 
   const pick = (key: string) => {
@@ -159,7 +166,7 @@ function BenchSheetView({
   };
 
   const acts = ui.selected ? sheetActs(mission, ui.selected) : [];
-  const flaskTitle = ui.selected === "flask" ? "ขวดกำหนดปริมาตร 100 mL" : ui.selected ? OBJECT_NAMES[ui.selected] : "";
+  const flaskTitle = ui.selected === "flask" ? vesselTitle(lab) : ui.selected ? OBJECT_NAMES[ui.selected] : "";
 
   return (
     <>
@@ -217,6 +224,27 @@ function BenchSheetView({
             ))}
             <button className="act wide" type="button" data-testid="close-sheet" onClick={() => patchUi({ selected: null, note: null })} style={{ justifyContent: "center" }}>
               กลับไปดูโต๊ะ
+            </button>
+          </div>
+        </div>
+      ) : split ? (
+        <div className="a-sheet" style={{ gap: 8 }} data-testid="split-sheet">
+          <div className="sheet-h">
+            <h2>แบ่งใช้ {split.usedMl} mL แล้ว</h2>
+            <small>ความเข้มข้นเท่าเดิมทั้งสองส่วน</small>
+          </div>
+          <dl className="facts-row">
+            <dt>ส่วนที่แบ่งใช้ (บีกเกอร์)</dt>
+            <dd>{split.usedMl} mL</dd>
+            <dt>ที่เหลือในขวด</dt>
+            <dd>{split.leftMl} mL</dd>
+          </dl>
+          <div className="acts">
+            <button className="act" type="button" data-testid="split-back" onClick={() => patchUi({ selected: "flask", note: null })} style={{ justifyContent: "center" }}>
+              กลับไปที่ขวด
+            </button>
+            <button className="act primary" type="button" data-testid="split-submit" onClick={onSubmitRequest} style={{ justifyContent: "center" }}>
+              ส่งผลด่านนี้
             </button>
           </div>
         </div>

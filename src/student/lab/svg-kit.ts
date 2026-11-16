@@ -510,3 +510,23 @@ export function tubeScene(base: number, tint?: string): SceneData {
   sc.raw(g.join(""));
   return sc.data();
 }
+
+// ───────── ฉากหลังแบ่งใช้ 75 mL (ด่าน 4 — แบบ student/06 สถานะ 8b) ─────────
+/** ฉากย่อ 5 ชิ้น: ขวดน้ำกลั่น ขวดกำหนดปริมาตร (เหลือส่วนที่ไม่ได้แบ่ง) บีกเกอร์รับ สารละลาย KMnO4 ปิเปตต์ */
+export function splitScene(inp: { flaskSurf: number | null; beakerLevel: number }): SceneData {
+  const sc = new Scene(360, 420);
+  sc.raw(benchBg());
+  sc.item("wash", 22, 127, 1.1, { label: "ขวดน้ำกลั่น", key: "wash", piece: { level: 0.72 } });
+  sc.item("flask", 125, 46, 1.38, { label: "ขวดกำหนดปริมาตร", key: "flask", style: S_PERM, piece: { surf: inp.flaskSurf, funnel: false } });
+  sc.item("beaker", 262, 160, 1.5, { label: "บีกเกอร์รับ", key: "beaker", style: S_PERM, piece: { level: inp.beakerLevel } });
+  sc.item("reagent", 22, 262, 1.1, {
+    label: "สารละลาย KMnO4 0.050 mol/L",
+    key: "reagent",
+    two: true,
+    caption: "KMnO<sub>4</sub> 0.050<br>mol/L",
+    style: S_PERM,
+    piece: { level: 0.4, tint: "#B48ACB" },
+  });
+  sc.item("pipette", 150, 366, 0.72, { label: "ปิเปตต์", key: "pipette", rot: 90, labDy: 0 });
+  return sc.data();
+}

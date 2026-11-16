@@ -4,14 +4,18 @@
  * ข้อมูลของด่านอยู่ใน builder-data.ts / MISSION_UI — ด่าน 3-4 (การ์ด Dev 2c) เพิ่มข้อมูลโดยไม่แก้ไฟล์นี้มาก
  * ทุกการกระทำและสถานะหน้าจอบันทึกลงครั้งที่ทำทันที (attempt.ui.view/builder/bench) → รีเฟรชแล้วทำต่อจากจุดเดิม
  */
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { createRng, shuffle } from "@/core";
+import { STAGE4_PLANS } from "@/content/addendum";
 import { useStudent } from "../context";
-import { finishAttempt, labOf, recordAction } from "../attempts";
+import { finishAttempt, labOf, recordAction, recordActions } from "../attempts";
 import { FactorLabBuilder } from "../lab/FactorLabBuilder";
 import { LabBench } from "../lab/LabBench";
+import { PlanView } from "../lab/PlanView";
 import { BUILDER_DATA } from "../lab/builder-data";
 import { buildCalcSubmission, fmtOwn, ownValueOf, restoreBuilderState } from "../lab/builder-logic";
-import { ClosingBanner, ConfirmSheet, LabHeader } from "../lab/parts";
+import { planActions, readPlan } from "../lab/mission4";
+import { ClosingBanner, ConfirmSheet, GoalStrip, LabHeader } from "../lab/parts";
 import { useMissionAttempts } from "../lab/use-attempts";
 import { ResultScreen } from "./ResultScreen";
 import { withCalc, withUi } from "../attempts";
@@ -48,9 +52,12 @@ function LabMission({ mission, closing }: { mission: 2 | 3 | 4; closing: { endsA
   const { session, room, now } = ctx;
   const data = BUILDER_DATA[mission]!;
   const mui = MISSION_UI[mission];
-  const at = useMissionAttempts(mission, { view: "builder" });
+  const at = useMissionAttempts(mission, { view: mission === 4 ? "plan" : "builder" });
   const [confirming, setConfirming] = useState(false);
   const { current, result, commit, patchUi, latest, startNew } = at;
+  // ด่าน 4: ตัวเลือกแผนสลับต่อผู้เล่นด้วย seed (ไม่เน้นข้อใด) — hook ต้องอยู่ก่อน early return
+  const planOptions = useMemo(() => shuffle(STAGE4_PLANS, createRng(`${session.roomId}:${session.studentNumber}:m4:plans`)).map((p) => ({ id: p.id, textTh: p.textTh })), [session.roomId, session.studentNumber]);
+  const firstView = mission === 4 ? "plan" : "builder";
 
   const banner = closing ? <ClosingBanner mission={mission} endsAtMs={closing.endsAtMs} /> : null;
 
@@ -60,7 +67,7 @@ function LabMission({ mission, closing }: { mission: 2 | 3 | 4; closing: { endsA
       <ResultScreen
         attempt={result}
         canRepeat={!closing && !room.closedMissions.includes(mission)}
-        onRepeat={() => startNew({ ui: { view: "builder" } })}
+        onRepeat={() => startNew({ ui: { view: firstView } })}
       />
     );
   }
@@ -78,9 +85,31 @@ function LabMission({ mission, closing }: { mission: 2 | 3 | 4; closing: { endsA
   const bstate = restoreBuilderState(data, uiBag.builder);
   const over = at.redo !== null; // เกินขีดแล้ว รอเททิ้งทำใหม่
   const rawView = uiBag.view;
-  const view: "builder" | "bench" | "review" = over ? "bench" : rawView === "bench" || rawView === "review" ? rawView : "builder";
+  const view: "plan" | "builder" | "bench" | "review" = over ? "bench" : mission === 4 && rawView === "plan" ? "plan" : rawView === "bench" || rawView === "review" ? rawView : "builder";
   const player = `เลขที่ ${session.studentNumber}`;
   const ownValue = ownValueOf(data, bstate);
+  const plan = readPlan(uiBag.plan);
+
+  if (view === "plan") {
+    return (
+      <section className="screen" data-active aria-label={`${mui.title} วางแผน`} data-testid="mission-plan">
+        <PlanView
+          header={<LabHeader title={mui.title} line={`${player} วางแผนก่อนคำนวณ`} />}
+          banner={banner}
+          goalStrip={<GoalStrip goal={mui.goal} />}
+          options={planOptions}
+          value={plan}
+          onChange={(id) => patchUi({ plan: id })}
+          onConfirm={() => {
+            const c = latest();
+            if (!c || !plan) return;
+            // แผน → ภาชนะสุดท้ายตัวแรกของครั้งที่ทำ (ดู lab/mission4.ts)
+            commit(recordActions(withUi(c, { view: "builder", plan }), planActions(plan), now()));
+          }}
+        />
+      </section>
+    );
+  }
 
   if (view === "builder" || view === "review") {
     const review = view === "review";
@@ -129,7 +158,7 @@ function LabMission({ mission, closing }: { mission: 2 | 3 | 4; closing: { endsA
       ownValue={ownValue}
       banner={banner}
       onSubmitRequest={() => setConfirming(true)}
-      onDiscard={() => startNew({ keepCalc: true, ui: { view: "bench", builder: uiBag.builder } })}
+      onDiscard={() => startNew({ keepCalc: true, ui: { view: "bench", builder: uiBag.builder, plan: uiBag.plan }, actions: planActions(plan) })}
       onExit={() => patchUi({ view: "review" })}
       overlay={
         confirming && !over ? (

@@ -2,7 +2,7 @@
  * ตรรกะบริสุทธิ์ของโต๊ะแล็บ (ใช้ร่วมด่าน 2-4): สถานะหน้าจอที่ต้องกู้คืนหลังรีเฟรช, รายการการกระทำของแต่ละอุปกรณ์,
  * การแปลง "ความตั้งใจของผู้เล่น" เป็น LabAction ของ core, ค่าท้องน้ำ/เครื่องชั่ง — ไม่มีสูตรคะแนน (ให้ core `scoreAttempt` ตัดสิน)
  */
-import { CORRECT_VESSEL, markOf } from "@/core";
+import { CORRECT_VESSEL, STAGE4_SPLIT_VOLUME_ML, markOf } from "@/core";
 import type { LabAction, LabState, MissionId } from "@/core";
 import { NECK_PX_PER_ML } from "./svg-kit";
 
@@ -104,7 +104,9 @@ export type Intent =
   | { kind: "add-water"; ml: number }
   | { kind: "drops"; n: number }
   | { kind: "pipette-transfer"; ml: number }
-  | { kind: "pipette-idle" };
+  | { kind: "pipette-idle" }
+  /** ด่าน 4: แบ่งใช้ 75 mL (ปุ่มเดียว ไม่ให้เลือกอุปกรณ์ที่แบ่ง ตาม SCORING ข้อ 5) */
+  | { kind: "split" };
 
 /**
  * การกระทำที่ต้องบันทึก: ขวดกำหนดปริมาตร 100 mL มีใบเดียวบนโต๊ะ — ถ้ายังไม่ได้เลือกภาชนะ การใช้ขวดครั้งแรกบันทึก select-vessel ก่อน
@@ -129,8 +131,27 @@ export function actionsFor(lab: LabState, intent: Intent): LabAction[] {
     case "pipette-transfer":
       return [...ensureVessel(lab), { type: "measure-liquid", with: "pipette", volumeMl: intent.ml, into: "flask" }];
     case "pipette-idle":
-      return [{ type: "measure-liquid", with: "pipette", volumeMl: 1 }];
+      // "ดูดออกด้วยปิเปตต์" ไม่มีการกระทำตรงกันใน core: ด่าน 2 ส่ง measure-liquid ที่ core ปัดทิ้งเป็น not-applicable,
+      // ด่าน 3-4 ต้องไม่เติมสารลงขวด (measure-liquid ปริมาตรจริงจะเติมสารเข้มข้นเข้าขวด) → ส่งปริมาตร 0 ที่ core ปัดทิ้งเป็น invalid-value
+      return [{ type: "measure-liquid", with: "pipette", volumeMl: lab.mission === 2 ? 1 : 0 }];
+    case "split":
+      return [{ type: "split-off", volumeMl: STAGE4_SPLIT_VOLUME_ML }];
   }
+}
+
+/** ชื่อภาชนะสุดท้ายบนแผ่นการกระทำ: แผนด่าน 4 ที่เลือกบีกเกอร์ทำให้ภาชนะนี้เป็นบีกเกอร์ขีด 75 mL (ดู mission4.ts) */
+export function vesselTitle(lab: LabState): string {
+  return lab.vessel === "beaker" ? `บีกเกอร์ ขีด ${markOf(lab)} mL` : "ขวดกำหนดปริมาตร 100 mL";
+}
+
+/** ข้อความหน้าปิเปตต์ของด่าน 3-4 (ตามแบบ student/05 สถานะ 4 และ student/06 สถานะ 5) */
+export function pipetteCopy(mission: 3 | 4, base: number, vessel: LabState["vessel"]) {
+  return {
+    heading: mission === 3 ? "ปิเปตต์ ดูดสารละลาย NaCl" : "ปิเปตต์ ดูดสารละลาย KMnO4",
+    markLabel: `ขีด ${Number(base.toFixed(2))} mL<br>ที่เธอคำนวณ`,
+    small: "ปิเปตต์แบบใช้ตวง 10 mL",
+    confirmLabel: vessel === "beaker" ? "ปล่อยสารลงบีกเกอร์" : "ปล่อยสารลงขวดกำหนดปริมาตร",
+  };
 }
 
 /** ปริมาตรน้ำกลั่นที่เติมได้ต่อการแตะ (mL) */
@@ -187,6 +208,7 @@ export function sheetActs(mission: 2 | 3 | 4, obj: ObjKey): SheetAct[] {
         { id: "flask-drip", label: "หยดด้วยหลอดหยด", ui: { view: "drip", selected: null } },
       );
       if (mission === 2) acts.push({ id: "flask-unfunnel", label: "ถอดกรวยออก", ui: { funnelOn: false } });
+      if (mission === 4) acts.push({ id: "flask-split", label: `แบ่งใช้ ${STAGE4_SPLIT_VOLUME_ML} mL`, intent: { kind: "split" } });
       break;
     case "funnel":
       acts.push({ id: "funnel-on", label: "วางกรวยบนขวดกำหนดปริมาตร", ui: { funnelOn: true, selected: null } });

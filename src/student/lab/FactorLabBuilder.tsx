@@ -131,10 +131,14 @@ export function FactorLabBuilder({
         ) : null}
         <div className="prob">
           <span className="lbl">{step.problemLabel}</span>
-          <p>{step.problem}</p>
+          <p>
+            <Sub text={step.problem} />
+          </p>
         </div>
         <div className="nb" aria-label="สมุดคำนวณ">
-          <h3>{step.title}</h3>
+          <h3>
+            <Sub text={step.title} />
+          </h3>
           <div className="chain" data-testid="chain">
             {shown.map((it, i) => {
               const b = res[i];

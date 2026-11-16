@@ -29,8 +29,8 @@
 | 3 | สอบก่อน/หลัง `ExamScreen` (student/02-test สถานะ 1-8, สลับข้อด้วย `buildExamForm`, ตัวนับ 10 นาทีจาก `startedAtMs` ที่เก็บในที่เก็บ) | เสร็จ (เทสต์ + e2e ผ่าน, ภาพเทียบแบบแล้ว) | 86e3931, b2fb361 |
 | 4 | ด่าน 2 (ตัวแทน): `FactorLabBuilder` + `LabBench` + `LabMissionScreen` (student/04) ชั่ง 2.338 g → 0.4001 mol/L, ไม่ชะ → คำใบ้ Procedural, เกินขีด → เททิ้งทำใหม่ | เสร็จ (เทสต์ 20 + e2e `missions-1-2.mjs` 360×800 และ 320×700 ผ่าน, ภาพเทียบแบบแล้ว) — การ์ด Dev 2b | ดู git log (feat(student): FactorLabBuilder…) |
 | 5 | ด่าน 1 `Mission1Screen` + `ResultScreen` ทุกด่าน (student/03, หน้าผลของ 04-06) | เสร็จ (เทสต์ 5 + e2e ผ่าน) — การ์ด Dev 2b | ดู git log |
-| 6 | ด่าน 3 (student/05) | ยังไม่ทำ | |
-| 7 | ด่าน 4 + แผนด่าน 4 + แบ่งใช้ 75 mL (student/06) | ยังไม่ทำ | |
+| 6 | ด่าน 3 (student/05): Builder 2 ขั้น (`BUILDER_M3`), ปิเปตต์ 10 mL ได้ 0.04001 mol/L, ข้อความหน้าปิเปตต์ตามแบบ, แก้ "ดูดออกด้วยปิเปตต์" ไม่เติมสารลงขวด (Q32) | โค้ด+เทสต์เสร็จ (เทสต์ `mission34.test.ts` 18 ข้อผ่าน, typecheck/lint ผ่าน) · e2e เบราว์เซอร์ดูหมายเหตุ 2c ด้านล่าง — การ์ด Dev 2c | ดู git log (feat(student): ด่าน 3 และ 4) |
+| 7 | ด่าน 4 (student/06): หน้าแผน `PlanView` (3 ตัวเลือกสลับด้วย seed, Q30-31), `BUILDER_M4`, แบ่งใช้ 75 mL (`split-off`) + ฉากหลังแบ่ง, ภาชนะตามแผน | โค้ด+เทสต์เสร็จ (ดูขั้น 6) — การ์ด Dev 2c | ดู git log (feat(student): ด่าน 3 และ 4) |
 | 8 | `BetweenScreen` (07), `AnswersScreen` (08), `FinishScreen` (09: ด่านที่ขาดนับ 0 + ข้อความบอก) | ยังไม่ทำ | |
 | 9 | สคริปต์ Playwright เส้นทางเต็ม `app/e2e/` (channel chrome, 360×800 และ 320×700, เช็กไม่ล้นข้าง/เป้าแตะ ≥ 44 px) | ยังไม่ทำ | |
 | 10 | รัน lint/typecheck/test/build, ภาพหลักฐาน 10 ภาพที่ `app/evidence/dev2/` หลัง commit สุดท้าย, เขียน RESULT.md ส่วน Dev 2, `kanban_request_review(reviewer="qa")` | ยังไม่ทำ | |

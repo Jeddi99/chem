@@ -4,10 +4,10 @@
  * (รีเฟรชแล้วทำต่อได้) ใช้ ref เก็บค่าล่าสุดเพื่อให้เรียกต่อเนื่องในเหตุการณ์เดียวกัน (select-vessel + เท) เห็นผลก่อนหน้า
  */
 import { useCallback, useEffect, useRef } from "react";
-import type { MissionId } from "@/core";
+import type { LabAction, MissionId } from "@/core";
 import type { StoredAttempt } from "@/store";
 import { useStudent } from "../context";
-import { abandonAttempt, createAttempt, lastResult, nextAttemptNo, openAttempt, pendingRedo, withCalc, withUi } from "../attempts";
+import { abandonAttempt, createAttempt, lastResult, nextAttemptNo, openAttempt, pendingRedo, recordActions, withCalc, withUi } from "../attempts";
 
 export interface MissionAttempts {
   /** ครั้งที่กำลังทำ (ยังไม่ส่งผล) */
@@ -24,7 +24,7 @@ export interface MissionAttempts {
   /** ค่าล่าสุดแบบ synchronous (ใช้ใน event handler) */
   latest: () => StoredAttempt | null;
   /** เริ่มครั้งใหม่ (ปิดครั้งที่ค้างเป็น "ไม่เสร็จ" ถ้ามี) */
-  startNew: (init: { keepCalc?: boolean; ui?: Record<string, unknown> }) => void;
+  startNew: (init: { keepCalc?: boolean; ui?: Record<string, unknown>; actions?: LabAction[] }) => void;
   withCalc: typeof withCalc;
 }
 
@@ -81,12 +81,14 @@ export function useMissionAttempts(mission: MissionId, firstUi: Record<string, u
   );
 
   const startNew = useCallback(
-    (init: { keepCalc?: boolean; ui?: Record<string, unknown> }) => {
+    (init: { keepCalc?: boolean; ui?: Record<string, unknown>; actions?: LabAction[] }) => {
       const c = cur.current;
       const t = now();
       if (c && c.inProgress) void saveAttempt(abandonAttempt(c, t));
       const no = nextAttemptNo(attempts, mission);
-      const next = createAttempt(session, mission, no, t, { calc: init.keepCalc && c ? c.calc : null, ui: init.ui });
+      const created = createAttempt(session, mission, no, t, { calc: init.keepCalc && c ? c.calc : null, ui: init.ui });
+      // การกระทำเริ่มต้น (เช่น ด่าน 4: ภาชนะตามแผนที่เลือก) บันทึกลงครั้งใหม่ทันที
+      const next = init.actions && init.actions.length ? recordActions(created, init.actions, t) : created;
       cur.current = next;
       void saveAttempt(next);
     },
