@@ -6,7 +6,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ReactNode } from "react";
 import type { GameStore, PlayerSession, RoomState, Standings, StoredAttempt } from "@/store";
 import { clearSession } from "@/store";
-import { useOnline } from "./hooks";
+import { useNetStatus } from "./hooks";
+import type { NetStatus } from "./hooks";
 
 export interface StudentCtx {
   store: GameStore;
@@ -14,6 +15,8 @@ export interface StudentCtx {
   room: RoomState;
   /** เบราว์เซอร์รายงานว่ามีเน็ต (false = แสดงแถบ "เน็ตหลุด กำลังต่อใหม่" ข้อมูลยังอยู่ในเครื่อง) */
   online: boolean;
+  /** สถานะเน็ตละเอียด (ลองต่อครั้งที่ N, กลับเข้าห้องแล้ว) ใช้กับแถบเน็ตหลุด/กลับเข้าเอง — ตัวเดียวต่อแอป */
+  net: NetStatus;
   /** เวลาปัจจุบันปรับตามนาฬิกาฝั่งเก็บข้อมูล (ใช้กับนับถอยหลังปิดด่านและตัวนับเวลาข้อสอบ) */
   now: () => number;
   /** ครั้งที่ทำทั้งหมดของผู้เล่นคนนี้ (รวมที่ยังไม่จบ) อัปเดตทันทีที่ saveAttempt */
@@ -37,7 +40,8 @@ export function useStudent(): StudentCtx {
 }
 
 export function StudentProvider({ store, session, room, onLeave, children }: { store: GameStore; session: PlayerSession; room: RoomState; onLeave: () => void; children: ReactNode }) {
-  const online = useOnline();
+  const net = useNetStatus();
+  const online = net.online;
   const [attempts, setAttempts] = useState<StoredAttempt[]>([]);
   const [standings, setStandings] = useState<Standings | null>(null);
   const offsetRef = useRef(0);
@@ -89,6 +93,7 @@ export function StudentProvider({ store, session, room, onLeave, children }: { s
       session,
       room,
       online,
+      net,
       now: () => Date.now() + offsetRef.current,
       attempts,
       saveAttempt,
@@ -100,7 +105,7 @@ export function StudentProvider({ store, session, room, onLeave, children }: { s
         onLeave();
       },
     }),
-    [store, session, room, online, attempts, saveAttempt, reloadAttempts, standings, reloadStandings, onLeave],
+    [store, session, room, online, net, attempts, saveAttempt, reloadAttempts, standings, reloadStandings, onLeave],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

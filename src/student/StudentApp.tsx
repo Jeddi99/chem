@@ -8,7 +8,7 @@ import type { MissionId } from "@/core";
 import { clearSession, getDeviceToken, getFlag, getStore, loadSession, missionOfPhase, saveSession, setFlag } from "@/store";
 import type { PlayerSession, RoomState } from "@/store";
 import { StudentProvider, useStudent } from "./context";
-import { useOnline } from "./hooks";
+import { NetBanner } from "./ui";
 import { Icon } from "@/ui/icons";
 import { AnswersScreen } from "./screens/AnswersScreen";
 import { BetweenScreen } from "./screens/BetweenScreen";
@@ -119,20 +119,11 @@ function Play({ session, onLeave }: { session: PlayerSession; onLeave: () => voi
   );
 }
 
-/** แถบเน็ตหลุด (R-12) แสดงทุกหน้าหลังเข้าห้อง: บอกว่าต่อใหม่เองและข้อมูลยังอยู่ */
+/** แถบเน็ตหลุด/กลับเข้าห้องแล้ว (R-12) ลอยบนทุกหน้าหลังเข้าห้อง ยกเว้นหน้ารอครูที่แสดงแถบในหน้าเอง (ตามแบบ student/01-join 5-6) */
 function NetBar() {
-  const online = useOnline();
-  const { session } = useStudent();
-  if (online) return null;
-  return (
-    <div className="net off" role="alert" data-testid="net-off" style={{ position: "absolute", left: 8, right: 8, top: 8, zIndex: 60 }}>
-      <Icon name="wifiOff" size={22} />
-      <div>
-        <b>เน็ตหลุด กำลังต่อใหม่</b>
-        <span>เลขที่ {session.studentNumber} ยังจองไว้ให้เครื่องนี้ สิ่งที่ทำไว้ยังอยู่ในเครื่อง ไม่ต้องกรอกใหม่</span>
-      </div>
-    </div>
-  );
+  const { net, session, room } = useStudent();
+  if (room.phase === "lobby") return null;
+  return <NetBanner net={net} studentNumber={session.studentNumber} classroom={session.classroom} inGame style={{ position: "absolute", left: 8, right: 8, top: 8, zIndex: 60 }} />;
 }
 
 type View = { kind: "main" } | { kind: "answers"; mission: MissionId };
