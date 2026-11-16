@@ -1,0 +1,44 @@
+
+ RUN  v3.2.7 /Users/jeddilok/c/allproject/เคมี/app
+
+ ✓ src/core/exam.test.ts (17 tests) 23ms
+ ✓ src/core/scoring.test.ts (115 tests) 27ms
+ ✓ src/student/screens-step8.test.ts (20 tests) 32ms
+ ✓ src/export/xlsx.test.ts (21 tests) 65ms
+ ✓ src/student/lab/lab-logic.test.ts (15 tests) 17ms
+ ✓ src/projector/logic.test.ts (47 tests) 13ms
+ ✓ src/core/lab-sim.test.ts (36 tests) 247ms
+ ✓ src/student/result-logic.test.ts (5 tests) 6ms
+ ✓ src/student/lab/mission34.test.ts (19 tests) 17ms
+ ✓ scripts/check-client-bundle.test.ts (27 tests) 452ms
+ ✓ src/core/factor-label.test.ts (21 tests) 13ms
+ ✓ scripts/load-sim/rate.test.ts (20 tests) 7ms
+ ✓ src/store/derive.test.ts (31 tests) 10ms
+ ✓ src/student/exam-logic.test.ts (9 tests) 5ms
+ ✓ src/core/integration.test.ts (9 tests) 21ms
+ ✓ src/teacher/control/logic.test.ts (34 tests) 16ms
+ ✓ src/store/mock-store.test.ts (8 tests) 6ms
+ ✓ src/student/join-logic.test.ts (6 tests) 4ms
+ ✓ src/core/error-summary.test.ts (11 tests) 6ms
+ ✓ src/server/broadcast.test.ts (4 tests) 6ms
+ ✓ src/teacher/results/model.test.ts (24 tests) 12ms
+ ✓ src/teacher/login/logic.test.ts (9 tests) 3ms
+ ✓ src/core/ranking.test.ts (16 tests) 4ms
+ ✓ src/core/excel-rows.test.ts (15 tests) 6ms
+ ✓ src/core/config.test.ts (7 tests) 3ms
+ ✓ src/store/remote-store.test.ts (23 tests) 875ms
+   ✓ saveAttempt: ≤ 1 คำขอ/5 วินาที/ครั้งที่ทำ > ผู้เล่น 100 คน (RemoteStore คนละตัว) บันทึกทุก 200 ms เป็นเวลา 60 วินาที: ค่าเฉลี่ยรวม ≤ 100/5 = 20 คำขอ/วินาที และรายคน ≤ 1/5 วินาที  726ms
+ ↓ src/server/pg-store.integration.test.ts (90 tests | 90 skipped)
+ ✓ src/core/qa-edge.test.ts (89 tests) 1265ms
+   ✓ QA: ข้อมูลเสีย/สุดโต่ง ไม่โยน exception > ลำดับยาว 2,100 action ไม่ล้ม และ actionCount ถูก  1228ms
+ ✓ src/server/http.test.ts (40 tests) 6881ms
+   ✓ ล็อกอินครู: รหัสผิด / ถูกบล็อก / ไม่ตั้งค่า > รหัสผิด → 401 ไม่ออกคุกกี้ (รหัสว่าง/ชนิดผิด/ยาวเกิน ก็ 401)  2409ms
+   ✓ ล็อกอินครู: รหัสผิด / ถูกบล็อก / ไม่ตั้งค่า > รหัสผิดซ้ำหลายครั้งจาก IP เดียวกัน → 429 (แม้ครั้งต่อไปใส่รหัสถูกก็ยังถูกบล็อก) IP อื่นไม่ถูกกระทบ  401ms
+   ✓ ล็อกอินครู: รหัสผิด / ถูกบล็อก / ไม่ตั้งค่า > ลองผิดจริงผ่าน HTTP 10 ครั้งติด → ครั้งที่ 11 = 429  4019ms
+
+ Test Files  28 passed | 1 skipped (29)
+      Tests  698 passed | 90 skipped (788)
+   Start at  01:55:24
+   Duration  7.26s (transform 627ms, setup 0ms, collect 1.92s, tests 10.04s, environment 6ms, prepare 1.23s)
+
+test exit 0

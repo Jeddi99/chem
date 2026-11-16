@@ -1,0 +1,3 @@
+expected { a: 200, b: 200, c: 200 } got { a: 119, b: 135, c: 143 } lost 203
+expected { a: 200, b: 200, c: 200 } got { a: 114, b: 140, c: 144 } lost 202
+expected { a: 200, b: 200, c: 200 } got { a: 95, b: 135, c: 165 } lost 205

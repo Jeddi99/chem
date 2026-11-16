@@ -1,0 +1,31 @@
+PASS  teacher op without cookie → 401
+PASS  teacher login wrong code → 401
+PASS  teacher login right code → 200 + httpOnly cookie
+PASS  forged cookie → 401
+PASS  cross-origin with valid cookie → 403
+PASS  createRoom via teacher op
+PASS  A joins #7, B joins #9
+PASS  second device on #7 → number-taken  — {"ok":false,"reason":"number-taken"}
+PASS  phase is mission-1  — mission-1
+PASS  A saveAttempt accepted (200)  — {"ok":true,"result":null}
+PASS  stored result == server scoreAttempt (not forged 100)  — stored={"errors":[{"code":"E-BEAKER","domain":"equipment"},{"code":"P-READ","domain":"procedural"}],"breakdown":[{"id":"s1.instrument","part":"cognitive","codes":["E-BEAKER"],"awarded":0,"maxPoints":60},{"id":"s1.reason","part":"cognitive","codes":[],"awarded":40,"maxPoints":40},{"id":"s1.read","part":"procedural","codes":["P-READ"],"awarded":0,"maxPoints":100}],"cognitive":40,"soluteMol":null,"procedural":0,"accuracyPct":90.5156,"ownCalcValue":null,"finalVolumeMl":9.05156,"measuredValue":9.05156,"concentrationMolL":null} expected={"cognitive":40,"procedural":0,"accuracyPct":90.5156,"errors":[{"code":"E-BEAKER","domain":"equipment"},{"code":"P-READ","domain":"procedural"}],"concentrationMolL":null,"finalVolumeMl":9.05156,"soluteMol":null,"ownCalcValue":null,"measuredValue":9.05156,"breakdown":[{"id":"s1.instrument","part":"cognitive","maxPoints":60,"awarded":0,"codes":["E-BEAKER"]},{"id":"s1.reason","part":"cognitive","maxPoints":40,"awarded":40,"codes":[]},{"id":"s1.read","part":"procedural","maxPoints":100,"awarded":0,"codes":["P-READ"]}]}
+PASS  stored seed is server seed, not 'hacker'  — 5f3927a3-0676-47ce-95a9-3d90290b794e:7:1:1
+PASS  durationSec not the forged 1s (>= actions.length)  — 60
+PASS  B writes attempt for #7 with B's token → 403  — 403
+PASS  B reads #7 attempts with B's token → 403  — 403
+PASS  B getStandings exposes no other player's number/score  — {"byMission":{"1":null,"2":null,"3":null,"4":null},"overall":null}
+PASS  B saves exam draft for #7 → 403  — 403
+PASS  write to unopened mission 3 → no row  — status 200 rows 0
+PASS  after unlock: old device validateSession = unlocked  — unlocked
+PASS  after unlock: new device joins #7 (resumed)  — {"ok":true,"session":{"roomId":"5f3927a3-0676-47ce-95a9-3d90290b794e","pin":"724484","classroom":"ม.
+PASS  new device sees previous attempt (score preserved)
+PASS  old device write after unlock → 403  — 403
+PASS  old device re-join after takeover → number-taken  — {"ok":false,"reason":"number-taken"}
+PASS  anon select rooms → permission denied
+PASS  anon select players → permission denied
+PASS  anon select attempts → permission denied
+PASS  anon select exams → permission denied
+PASS  no tables in supabase_realtime publication (local emu: publication absent or empty)
+PASS  deleteRoom without cookie → 401 and room still exists
+
+ALL PASS  (db chemcraft_qa_mwjmo59m_cf68)

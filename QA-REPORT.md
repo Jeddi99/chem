@@ -137,3 +137,69 @@
 
 ## ไฟล์ที่ QA เพิ่ม
 - `evidence/qa-dev2/wrong-steps.mjs`, `probe2.mjs` (สคริปต์ Playwright ของ QA; รัน `node evidence/qa-dev2/<ไฟล์>` ขณะ `npm run dev -- -p 3100`), `wrong-steps.log`, `probe2.log`, `fr360.log`, `fr320.log`, `qa-320x700-07-between-2.png`, `qa-320x700-09-finish-2.png`
+
+---
+
+# QA-REPORT — ChemCraft Dev 3 ห้องเกม realtime · จอโปรเจกเตอร์ · หน้าครู · Export Excel (same-card QA ที่ t_eeb9677a)
+
+- ผู้ตรวจ: มะลิ·QA · วันที่ 2026-11-17 · รอบ 1 (lens: artifact + execution, เน้นความปลอดภัย)
+- candidate: โค้ด `d4050a2`, HEAD `013627a` (app/ git, local เท่านั้น) · ตรวจในเครื่องเท่านั้น ไม่ใช่สิทธิ์ push/deploy · **QA ไม่ได้แก้โค้ด** (เพิ่มเฉพาะ `evidence/qa-dev3/` + รายงานนี้)
+- หลักฐานทั้งหมดอยู่ใน `evidence/qa-dev3/` (log ทุกคำสั่ง, สคริปต์ probe, ภาพหน้าจอที่ถ่ายเอง, ไฟล์ .xlsx ที่ส่งออกจริง)
+
+## ผลตัดสิน: ❌ ยังไม่ผ่าน — ส่งกลับ Dev (1 🟠 High, 1 🟡 Medium) · ส่วนความปลอดภัยฝั่งเซิร์ฟเวอร์/SQL/RLS ไม่พบข้อบกพร่อง
+
+## คำสั่งที่รันเองและผลจริง (HEAD 013627a, Node v26.12.0, PostgreSQL 18 ในเครื่อง 127.0.0.1:54329)
+| คำสั่ง | ผล | log |
+|---|---|---|
+| `npm run lint` | 0 error 0 warning | `lint.log` |
+| `npm run typecheck` | ผ่าน | `typecheck.log` |
+| `npx vitest run` (ไม่มี TEST_DATABASE_URL) | 698 ผ่าน / 90 ข้าม | `test-nopg.log` |
+| `TEST_DATABASE_URL=… npx vitest run` | 29 ไฟล์ **788/788** ผ่าน (รวม pg-store.integration 90 เคส) | `test-pg.log` |
+| `npm run build` (ไม่มี ENV ใด ๆ) | ผ่าน; routes `/ /_not-found /api/play /api/teacher/{login,logout,op,session} /projector /teacher /teacher/control /teacher/results` | `build.log` |
+| `TEACHER_CODE=<canary> TEACHER_SESSION_SECRET=<canary> npm run build` → `CHECK_TEACHER_CODE=<canary> CHECK_SECRETS=<canary> node scripts/check-client-bundle.mjs` | ผ่าน 66 ไฟล์; grep ตรงๆ ใน `.next/static` + `.next/server` ก็ไม่พบ canary / `cc_teacher` | `build-canary.log`, `client-bundle-canary.log` |
+| `npm run load-sim -- --players 100` (mock, seed 1) | **Realtime พีค 53/วินาที**, progress-http+Realtime พีค **82** (เพดาน 100), การเชื่อมต่อสูงสุด **104** (เพดาน 200), Presence **0** → ผ่านทุกเกณฑ์ ตรงกับที่ Dev รายงาน | `load-sim-100.log/.json` |
+| `TEACHER_CODE=<canary> npx next start -p 3400` + `node e2e/dev3-session.mjs` (production build, mock, ครู+จอ+ผู้เล่น 3 แท็บ, นับถอยหลังจริง 4 ครั้ง) | **ล้ม 1 ขั้น** (ด่าน 1 "ครูเห็นยังไม่เสร็จ 0" timeout 90 วินาที) ขั้นอื่นผ่านทั้งหมด — ดู 🟠 H1 | `e2e-session.log`, `shots/` |
+| `node e2e/dev3-results.mjs` (next dev :3100 ของ Dev ที่ยังรันอยู่, บอท 38 คน + ผู้เล่นพิเศษ 3) | ผ่านทุกขั้น 25/25 (สรุป 3 ด้าน, คำแนะนำครบ 24 รหัส เทียบเอกสารจริง, ตารางรายบุคคล, Export อ่านกลับ, ไม่มีสกรอลล์แนวนอน, guard ครู) | `e2e-results.log`, `shots-results/` |
+| `evidence/qa-dev3/probe-http-pg.ts` (ของ QA: ยิงผ่าน `handlePlayerOp/handleTeacherOp` จริง + PgStore + PG ฐานใหม่) | **30/30 PASS** (รายละเอียดข้อ 1) | `probe-http-pg.log` |
+| `evidence/qa-dev3/probe-localstorage-race.mjs` (ของ QA: 3 แท็บ Chrome อ่าน-แก้-เขียน localStorage คีย์เดียว 200 รอบ/แท็บ) | เขียนหาย **203 / 202 / 205 จาก 600** (~34%) ทั้ง 3 รอบ — ยืนยันสาเหตุ H1 | `probe-localstorage-race.log` |
+
+## 1. ความปลอดภัย (SQL/RLS, รหัสครู, คะแนน, เลขที่ซ้ำ) — ✅ ไม่พบข้อบกพร่อง
+อ่าน `supabase/migrations/0001_chemcraft_init.sql`, `src/server/{http,dispatch,pg-store,teacher-auth,env,validate,broadcast}.ts`, `src/store/teacher-client.ts` แล้วยิงจริง (`probe-http-pg.ts`):
+- เรียก `/api/teacher/op` โดยไม่มีคุกกี้ → 401 (createRoom, deleteRoom ห้องยังอยู่), คุกกี้ปลอม HMAC → 401, คุกกี้จริงแต่ `Origin` ต่างโฮสต์ → 403, รหัสผิด → 401 (+ throttle 10 ครั้ง/5 นาที/IP มีเทสต์), ไม่ตั้ง `TEACHER_CODE` → 503 fail-closed
+- รหัสครู/secret ไม่อยู่ใน bundle (canary build + grep เอง) และ `src/server/*` ไม่ถูก import จากฝั่ง client (ตรวจด้วย needle `cc_teacher`/`teacher.v1.`)
+- **client ปลอมคะแนนไม่ได้**: ส่ง attempt ที่ actions ผิด (ใช้บีกเกอร์แทนปิเปตต์) แต่อ้าง `result accuracy 100 / seed "hacker" / durationSec 1 / status completed` → เซิร์ฟเวอร์เก็บผลจาก `scoreAttempt` เอง (E-BEAKER, P-READ), seed = ของเซิร์ฟเวอร์, duration ≥ จำนวนการกระทำ
+- **อ่าน/เขียนของคนอื่นไม่ได้**: token ของ B + เลขที่ของ A → saveAttempt 403, listMyAttempts 403, saveExamDraft 403; `getStandings` คืนเฉพาะ rank/of ของตัวเอง ไม่มีเลขที่/คะแนนคนอื่น; เขียนด่านที่ยังไม่เปิด → ไม่สร้างแถว
+- **เลขที่ซ้ำ**: เครื่องที่ 2 → `number-taken`; ครู `unlockNumber` → เครื่องเก่า `validateSession = unlocked` และเขียนต่อได้ 403, เครื่องใหม่เข้าได้ (`resumed`) เห็นครั้งที่ทำเดิมครบ, เครื่องเก่ากลับมาเข้าซ้ำ → `number-taken`
+- **RLS**: `set role anon` select ทั้ง 4 ตาราง → permission denied; ไม่มีตารางใน publication `supabase_realtime`; ไม่มีคอลัมน์ชื่อ (เทสต์ Dev ตรวจ) ; `attempts_id_shape` CHECK ผูก id กับ (ห้อง, เลขที่, ด่าน, ครั้งที่) กันเขียนทับ id คนอื่น
+- Broadcast = กริ่ง rev เท่านั้น ผู้รับไปอ่านจากเซิร์ฟเวอร์เสมอ (ปลอมกริ่งได้แค่ทำให้อ่านซ้ำ) ; anon key ใช้ subscribe/broadcast ช่องสาธารณะเท่านั้น
+
+## 2. 🟠 High — H1: โหมด mock หลายแท็บ "เขียนทับกัน" ทำให้ครั้งที่ทำ/คำตอบที่ส่งแล้วหายเงียบ ๆ (เกณฑ์ผ่านข้อ "เดินครบคาบ 3 แท็บ มีสคริปต์ Playwright" ยังไม่ผ่านแบบทำซ้ำได้)
+- **อาการที่เห็นจริง (รอบนี้)**: `e2e/dev3-session.mjs` ด่าน 1 (3 แท็บเล่นพร้อมกัน `all(play)`) → ครูเห็น "ยังไม่เสร็จ" ไม่ลงเป็น 0 จน timeout; จอโพเดียมด่าน 1 มีแค่เลขที่ 5, 12 (`shots/projector-03-podium.png`); ไฟล์ Export จริง `export-session.xlsx` แถวเลขที่ 21 ด่าน 1 = ค่าว่าง + "ไม่เสร็จ" ทั้งที่แท็บนั้นเล่นจนส่งผลแล้ว (ด่าน 2-4 ที่เล่นทีละแท็บครบทุกคน) — Dev เองก็เจอใน run 2 (คะแนนสอบหาย) และเลี่ยงด้วยการสอบทีละแท็บ (RESULT.md บรรทัด "สันนิษฐาน… ยังไม่ยืนยัน")
+- **สาเหตุ (ยืนยันแล้ว)**: `src/store/mock-store.ts` `mutate()` = `readDb()` → แก้ → `writeDb()` ทั้งก้อนในคีย์เดียว `chemcraft:mock:v1`; Chromium ไม่รับประกันว่า localStorage ของแท็บอื่นอัปเดตแบบ synchronous → การอ่าน-แก้-เขียนจากหลายแท็บทับกัน (`probe-localstorage-race.mjs`: 3 แท็บ เขียนหาย ~34% ทุกรอบ) ไม่ใช่ความบังเอิญของเทสต์
+- **ผลกระทบ**: โหมด mock = โหมด zero-config ที่ใช้เดโม/ทดลองในเครื่องเดียว เมื่อผู้เล่น ≥ 2 แท็บส่งผลใกล้เวลากัน ผลที่ส่งแล้วหาย ครูปิดด่านไม่ได้ตามจำนวน และ Export ผิดจากที่เล่น · **โหมด Supabase ไม่กระทบ** (PgStore ใช้ธุรกรรม + `for share`/advisory lock ตรวจแล้วในข้อ 1 และ integration test "บันทึกพร้อมกัน 30 คน")
+- **ที่ต้องแก้ (ขั้นต่ำ)**: ทำให้การเขียน mock-store ข้ามแท็บไม่ทับกัน เช่น ห่อ `mutate` ด้วย Web Locks API (`navigator.locks.request("chemcraft:mock", …)` แล้วอ่านสดในล็อกก่อนแก้ — `GameStore` เป็น async อยู่แล้ว) หรือแยกคีย์ต่อระเบียน (attempt/exam ต่อคน) ให้แต่ละแท็บเขียนเฉพาะของตัวเอง; เพิ่มเทสต์/probe ที่ 3 แท็บเขียนพร้อมกันแล้วไม่มีระเบียนหาย; **ห้ามแก้ด้วยการทำให้ e2e เล่นทีละแท็บ** (นั่นคือซ่อนบั๊ก) — `dev3-session.mjs` ต้องผ่านครบทุกขั้นโดยด่าน 1 และสอบยังเล่นพร้อมกันได้ และแนบ log รันผ่าน ≥ 2 รอบติด
+
+## 3. 🟡 Medium — M1: README สองไฟล์ยังรายงานตัวเลขงบ realtime "ไม่ผ่าน" ของรอบก่อนปรับ ขัดกับโค้ด/RESULT.md/ผลที่ QA วัดได้
+- `supabase/README.md` §"ตัวเลขจริงจาก load-sim" ตาราง + bullet: "2 ห้อง × 50 กดพร้อมกัน … Realtime รวม **106** (เกิน 100 ✗)", "เกณฑ์ … ไม่ผ่านที่ 100 คนทั้งสองแบบ (207 / 110) และไม่ผ่านที่ห้องเดียว 50 คน (103)", "BELL_JITTER_MS … ตอนนี้ 1 วินาที", "validateSession ทุก 3 วินาที … ~65% ของคำขอ HTTP"
+- `scripts/load-sim/README.md` §"ผลที่วัดได้จริง" ตารางเดียวกัน (106 ✗ / 207 ✗ / 110 ✗ / 103 ✗) และ "ทางลดที่ยังไม่ได้ทำ … BELL_JITTER_MS จาก 1 → ~3 วินาที"
+- ความจริงที่ HEAD: `remote-store.ts` `BELL_JITTER_MS = 3000`, `NEW_ATTEMPT_JITTER_MS = 6000`, `VALIDATE_TTL_MS = 10000`, `BellLimiter` 1 วินาที; `last-run.json` และการรันของ QA = 53 / 82 / 104 / 0 ผ่านทุกเกณฑ์; RESULT.md ก็รายงานค่าใหม่ — การ์ดกำหนดให้ "เขียนการคำนวณงบไว้ใน README" จึงต้องให้ README ตรงกับของที่ส่งจริง (ตารางฉากเหลื่อม 5 วินาที/1 ห้อง 50/1 ห้อง 32 ก็ต้องวัดใหม่หลังปรับ ไม่ใช่คัดค่าเดิม) และระบุว่ายังไม่ได้เทียบกับตัวนับของ Supabase จริง
+
+## 4. สิ่งที่ตรวจแล้วผ่าน (นอกเหนือจากข้อ 1)
+- Export .xlsx อ่านกลับจากไฟล์จริง (`export-session.xlsx`): 4 แผ่น `รายบุคคล | ทุกครั้งที่ทำ | ข้อสอบ | สรุปข้อผิดพลาด`; คอลัมน์รายบุคคลตรง docs/SCORING.md ข้อ 7 ทุกคอลัมน์ (ห้องเรียน, เลขที่, สอบก่อน/หลัง, ด่าน 1-4 × {Cognitive/Procedural/ความแม่นยำ ครั้งแรก, ครั้งดีสุด, จำนวนครั้ง, เวลาครั้งแรก, สถานะ}); แผ่นครั้งที่ทำ/ข้อสอบ/สรุปข้อผิดพลาดตรงข้อ 7; ด่านที่ขาด = เซลล์ว่าง (null) ตัวเลขเป็น number; ไม่มีคอลัมน์ชื่อ; ค่าแถว 5/12 ตรงกับที่เล่น (ด่าน 2 ชั่ง 2.338 g → 99.9829%, ด่าน 3 99.975%)
+- จอโปรเจกเตอร์: โพเดียมรายด่าน/รวม ≤ 3 ช่อง เฉพาะเลขที่ ไม่มี % ไม่มีชื่อ (e2e assert + ภาพ `shots/projector-03-podium*.png`), 1920×1080 ไม่มีสกรอลล์แนวนอน; เทียบแบบ `design/r2-full/shots/projector/01-lobby-1`, `03-podium-1` และ `teacher/02-control-1`, `03-dashboard-1` โครง/ข้อความ/สีตรง (ต่างเฉพาะข้อมูลจริง)
+- หน้าครู: ไม่มีคุกกี้ → `/projector`, `/teacher/control`, `/teacher/results` เด้งให้ใส่รหัส; ปิดด่านมียืนยัน → นับถอยหลังจริง 30.2-30.4 วินาที ไม่มีปุ่มยกเลิก; ปลดล็อกเลขที่ผ่าน UI; ลบห้องมียืนยัน (dev3-teacher/results e2e ของ Dev + เดินเอง)
+- build ไม่มี ENV = mock (`/api/teacher/session` → mode mock); `handlePlayerOp` ไม่มี store → 503 ชัดเจน
+
+## 5. ⚪ Low / ข้อสังเกต (ไม่ขวาง — ส่ง CTO/เจ้าของ)
+- L1 `sameOrigin()` เชื่อ `x-forwarded-host` ก่อน `host` — บน Vercel แพลตฟอร์มตั้งให้ ยอมรับได้ แต่ถ้าย้ายไป reverse proxy อื่นต้องแน่ใจว่าทับค่าจาก client
+- L2 throttle ล็อกอินครู/ค้น PIN และ `BellLimiter` อยู่ในหน่วยความจำต่ออินสแตนซ์ (Dev ระบุแล้ว) — บน serverless หลายอินสแตนซ์ไม่จำกัดร่วมกัน
+- L3 `getRoom(roomId)` อ่านสถานะห้อง (PIN, ชื่อห้องเรียน, ขั้น) ได้โดยไม่ต้องยืนยัน ถ้ารู้ uuid — uuid ได้จาก PIN อยู่แล้ว และไม่มีคะแนน/เลขที่ จึงยอมรับได้
+- L4 ภาพ `evidence/dev3/teacher-03-dashboard.png` ของ Dev เป็นสถานะว่าง (ผู้เล่นเล่นถูกหมด) — สถานะมีข้อมูลดูได้จาก `evidence/qa-dev3/shots-results/` (dev3-results.mjs) ; "หลุดเน็ต" ในแบบไม่มี (ต้องใช้ Presence — เจ้าของตัดสิน ตาม RESULT.md)
+- L5 มี `next-server` ค้าง 2 ตัวจากรอบ Dev (พอร์ต 3100 `next dev`, 3300 `next start`) และฐาน `chemcraft_it_*`/`chemcraft_sim_*`/`chemcraft_qa_*` ใน PG ทดสอบ — ไม่กระทบโค้ด ควรเก็บกวาด
+- L6 `xlsx` 0.18.5 มี advisory ฝั่งอ่าน (แอปเขียนอย่างเดียว) — ค้างให้เจ้าของตัดสินตาม RESULT.md
+
+## 6. ยังตรวจไม่ได้เพราะไม่มี Supabase จริง (ต้องตรวจเมื่อมีบัญชี — ตรงกับรายการใน `supabase/README.md`)
+- เชื่อม pooler จริง (SSL `no-verify` ค่าเริ่มต้น, advisory lock ผ่าน pooler โหมด transaction), REST broadcast ด้วย anon key บนช่องสาธารณะได้ 202 และ supabase-js ฝั่งผู้เล่นได้รับกริ่งจริง, การนับข้อความของ Supabase เทียบ load-sim, PostgREST ปฏิเสธ anon ทุกตาราง (เคยยืนยันแค่ `set role anon` ใน PG ในเครื่อง), ตารางไม่อยู่ใน publication บนโครงการจริง, `--env supabase` ของ load-sim, cold start/จำนวนการเชื่อมต่อของ pooler, โทรศัพท์จริง/หลายเครื่องจริง
+
+## ไฟล์ที่ QA เพิ่ม (`evidence/qa-dev3/`)
+- `probe-http-pg.ts` (รัน `TEST_DATABASE_URL=… TEACHER_CODE=… npx tsx evidence/qa-dev3/probe-http-pg.ts` จาก `app/`), `probe-localstorage-race.mjs` (รัน `BASE_URL=… node …` ขณะมีเซิร์ฟเวอร์), log ทุกคำสั่งข้างต้น, `shots/` (e2e session ของ QA), `shots-results/` (dev3-results), `export-session.xlsx`, `load-sim-100.json`
