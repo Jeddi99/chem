@@ -16,7 +16,6 @@ import type {
   VesselId,
 } from "./types";
 
-const NACL = "NaCl";
 const KMNO4 = "KMnO4";
 const SOL = "sol";
 

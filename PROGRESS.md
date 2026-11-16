@@ -10,8 +10,8 @@
 | 3 | ตัวจำลองแล็บ lab-sim.ts (+ lab-sim.test.ts, fuzz) | เสร็จ | (ดู git log) |
 | 4 | ตัวให้คะแนน scoring.ts (+ scoring.test.ts ครบทุกแถวตาราง/ทุกรหัส) | เสร็จ | (ดู git log) |
 | 5 | ranking.ts + error-summary.ts (+ tests) | เสร็จ | (ดู git log) |
-| 6 | ข้อสอบ (ข้อมูล, สลับ seed, ตรวจ) | ยังไม่เริ่ม | |
-| 7 | แถว Excel 4 แผ่น | ยังไม่เริ่ม | |
+| 6 | exam.ts + test-items.data.ts (สร้างจาก docs/TEST-ITEMS.md ด้วย scripts/gen-test-items.mjs) (+ exam.test.ts) | เสร็จ | (ดู git log) |
+| 7 | excel-rows.ts (+ test), index.ts, integration.test.ts | เสร็จ | (ดู git log) |
 | 8 | RESULT.md + ส่ง QA | ยังไม่เริ่ม | |
 
 หมายเหตุขั้น 0: แทนที่ฟอนต์ `next/font/google` (ดึงจากอินเทอร์เน็ตตอน build) ด้วยฟอนต์ระบบ เพื่อไม่ใช้บริการภายนอก

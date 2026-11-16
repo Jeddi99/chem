@@ -10,7 +10,6 @@ import type { ErrorCode, FactorBlock, MissionId } from "./types";
 const NACL = "NaCl";
 const SOL = "sol";
 
-const codesOf = (input: ScoreAttemptInput): ErrorCode[] => (scoreAttempt(input).result?.errors ?? []).map((e) => e.code);
 const rowOf = (input: ScoreAttemptInput, id: string) => {
   const r = scoreAttempt(input).result;
   const row = r?.breakdown.find((x) => x.id === id);
