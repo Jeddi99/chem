@@ -8,6 +8,8 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   devIndicators: false, // ป้าย "N" ของ next dev ไม่ติดภาพหน้าจอหลักฐาน
   partialPrefetching: true,
+  // ธง Molecular X-Ray: ฝังค่าตอน build เสมอ (ไม่ตั้ง = "") เพื่อให้ bundler ย่อ `FEATURE_FLAGS.xray` เป็นค่าคงที่แล้วตัดโค้ด X-Ray ออกเมื่อปิด — ดู src/content/feature-flags.ts
+  env: { NEXT_PUBLIC_FEATURE_XRAY: process.env.NEXT_PUBLIC_FEATURE_XRAY ?? "" },
   pageExtensions: isProd ? ["tsx", "ts", "jsx", "js"] : ["tsx", "ts", "jsx", "js", "dev.tsx"],
   turbopack: {
     rules: {

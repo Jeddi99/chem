@@ -42,6 +42,3 @@ export const ANSWER_NOTES: Record<1 | 2 | 3 | 4, string | null> = {
   3: null,
   4: "โจทย์นี้ใช้ฝึกการคำนวณ ในทางปฏิบัติจะไม่สามารถเตรียมสารละลาย KMnO4 ให้มีความเข้มข้นตามที่ต้องการได้ เนื่องจากเป็นสารที่ไม่บริสุทธิ์ (คู่มือหน้า 81)",
 };
-
-/** ปุ่ม Molecular X-Ray ซ่อนไว้หลัง flag ที่ปิดอยู่ (การ์ด Dev 2 ไม่ทำ X-Ray) */
-export const FEATURE_FLAGS = { xray: false } as const;

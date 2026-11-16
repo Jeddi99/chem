@@ -1,0 +1,12 @@
+=== A1 ธงเปิด: production build + ตรวจ bundle
+build-on exit=0
+bundle-on exit=0
+=== A2 ธงปิด (ค่าเริ่มต้น): production build + ตรวจ bundle
+build-off exit=0
+bundle-off exit=0
+=== B1 ธงเปิด: e2e บน next dev :3500
+e2e-on 360x800 exit=1
+e2e-on 320x700 exit=1
+=== B2 ธงปิด: e2e + เส้นทางเต็ม Dev 2 บน next dev :3510
+e2e-off 360x800 exit=0
+e2e-off 320x700 exit=0

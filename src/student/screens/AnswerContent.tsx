@@ -1,7 +1,7 @@
 "use client";
 /**
  * เนื้อหาเฉลยวิธีคิดรายด่าน (แบบ student/08-answers สถานะ 1-4) — ข้อความและตัวเลขตรงแบบที่อนุมัติ + หมายเหตุจาก docs/CONTENT-ADDENDUM.md ข้อ 4
- * ตัวเลขทุกค่าถูกตรวจกับ core (`referenceSolution`) ใน answers.test.ts · ปุ่ม Molecular X-Ray ซ่อนไว้หลัง FEATURE_FLAGS.xray (ปิดอยู่ ไม่มีในหน้านี้)
+ * ตัวเลขทุกค่าถูกตรวจกับ core (`referenceSolution`) ใน answers.test.ts · แถว Molecular X-Ray (ด่าน 3-4) มาจาก prop `xray` ที่ AnswersScreen ส่งให้เมื่อ FEATURE_FLAGS.xray เปิดเท่านั้น (ปิด = ไม่มีแถวนี้)
  */
 import { Fragment } from "react";
 import type { ReactNode } from "react";
@@ -203,7 +203,7 @@ function Mission2({ mine }: { mine: MineRow[] }) {
   );
 }
 
-function Mission3({ mine }: { mine: MineRow[] }) {
+function Mission3({ mine, xray }: { mine: MineRow[]; xray?: ReactNode }) {
   return (
     <>
       <ClosedBadge mission={3} />
@@ -229,6 +229,7 @@ function Mission3({ mine }: { mine: MineRow[] }) {
       </Sec>
       <Sec title="ทำไมความเข้มข้นลดลง">
         <P>การเจือจางทำให้จำนวนโมลตัวละลายคงที่ แต่เติมตัวทำละลายจนปริมาตรเพิ่มขึ้น ความเข้มข้นจึงลดลง</P>
+        {xray}
       </Sec>
       <Sec title="วิธีปฏิบัติ">
         <Steps
@@ -246,7 +247,7 @@ function Mission3({ mine }: { mine: MineRow[] }) {
   );
 }
 
-function Mission4({ mine }: { mine: MineRow[] }) {
+function Mission4({ mine, xray }: { mine: MineRow[]; xray?: ReactNode }) {
   return (
     <>
       <ClosedBadge mission={4} />
@@ -293,6 +294,7 @@ function Mission4({ mine }: { mine: MineRow[] }) {
         <P>
           อีกวิธี M<sub>1</sub>V<sub>1</sub> = M<sub>2</sub>V<sub>2</sub>: 0.050 × V<sub>1</sub> = 0.003 × 100 ได้ V<sub>1</sub> = 6 mL
         </P>
+        {xray}
       </Sec>
       <Note mission={4} />
       <Src t="คู่มือครู สสวท. เคมี เล่ม 2 หน้า 80 ถึง 81 ตรวจสอบความเข้าใจ ข้อ 3" />
@@ -300,15 +302,16 @@ function Mission4({ mine }: { mine: MineRow[] }) {
   );
 }
 
-export function AnswerContent({ mission, mine }: { mission: MissionId; mine: MineRow[] }) {
+/** `xray` = แถวเปิด Molecular X-Ray (ด่าน 3-4 เท่านั้น ผู้เรียกส่งมาเมื่อธงเปิด) แทรกในหัวข้อที่แบบกำหนด */
+export function AnswerContent({ mission, mine, xray }: { mission: MissionId; mine: MineRow[]; xray?: ReactNode }) {
   switch (mission) {
     case 1:
       return <Mission1 mine={mine} />;
     case 2:
       return <Mission2 mine={mine} />;
     case 3:
-      return <Mission3 mine={mine} />;
+      return <Mission3 mine={mine} xray={xray} />;
     case 4:
-      return <Mission4 mine={mine} />;
+      return <Mission4 mine={mine} xray={xray} />;
   }
 }

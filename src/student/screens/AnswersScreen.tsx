@@ -8,9 +8,11 @@ import { useState } from "react";
 import type { MissionId } from "@/core";
 import { MISSION_IDS } from "@/core";
 import { Icon } from "@/ui/icons";
+import { FEATURE_FLAGS } from "@/content/feature-flags";
 import { useStudent } from "../context";
 import { isAnswerUnlocked, mineRows, unlockedMissions } from "../answers-logic";
 import { PlainHeader } from "../ui";
+import { XrayEntry } from "../xray/xray-entry";
 import { AnswerContent } from "./AnswerContent";
 
 export function AnswersScreen(props: { initialMission: MissionId; onBack: () => void }) {
@@ -34,7 +36,7 @@ export function AnswersScreen(props: { initialMission: MissionId; onBack: () => 
       </nav>
       <div className="col">
         {unlocked ? (
-          <AnswerContent mission={cur} mine={mineRows(cur, attempts)} />
+          <AnswerContent mission={cur} mine={mineRows(cur, attempts)} xray={FEATURE_FLAGS.xray && (cur === 3 || cur === 4) ? <XrayEntry mission={cur} /> : undefined} />
         ) : (
           <>
             <div className="locked" data-testid="answers-locked" style={{ flexDirection: "column", alignItems: "flex-start", padding: 16, gap: 8 }}>

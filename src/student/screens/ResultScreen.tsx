@@ -4,11 +4,13 @@
  * ใบรายงานผล + เทียบเป้าหมาย + คำใบ้ 3 ด้าน (คำและไอคอน ยังไม่เฉลย) + ล็อกเฉลยจนครูปิดด่าน + ปุ่มทำซ้ำ (ซ่อนเมื่อครูปิด/กำลังปิดด่าน)
  */
 import { Icon } from "@/ui/icons";
+import { FEATURE_FLAGS } from "@/content/feature-flags";
 import { useStudent } from "../context";
 import { MISSION_TITLE, buildResultModel } from "../result-logic";
 import type { HintRow } from "../result-logic";
 import type { StoredAttempt } from "@/store";
 import { LabHeader, Sub } from "../lab/parts";
+import { XrayEntry } from "../xray/xray-entry";
 
 function Hint({ row }: { row: HintRow }) {
   return (
@@ -85,6 +87,7 @@ export function ResultScreen(props: {
             <Hint key={h.label} row={h} />
           ))}
         </div>
+        {FEATURE_FLAGS.xray && (attempt.mission === 3 || attempt.mission === 4) ? <XrayEntry mission={attempt.mission} /> : null}
         <div className="locked">
           <Icon name="lock" size={20} />
           <span>เฉลยเต็มจะเปิดเมื่อครูปิดด่าน</span>
