@@ -12,6 +12,6 @@
 | 5 | ranking.ts + error-summary.ts (+ tests) | เสร็จ | (ดู git log) |
 | 6 | exam.ts + test-items.data.ts (สร้างจาก docs/TEST-ITEMS.md ด้วย scripts/gen-test-items.mjs) (+ exam.test.ts) | เสร็จ | (ดู git log) |
 | 7 | excel-rows.ts (+ test), index.ts, integration.test.ts | เสร็จ | (ดู git log) |
-| 8 | ทนข้อมูลเสีย + RESULT.md + ส่ง QA | กำลังทำ | |
+| 8 | ทนข้อมูลเสีย + RESULT.md + ส่ง QA | เสร็จ (รอ QA) | e9eb040 (โค้ด) |
 
 หมายเหตุขั้น 0: แทนที่ฟอนต์ `next/font/google` (ดึงจากอินเทอร์เน็ตตอน build) ด้วยฟอนต์ระบบ เพื่อไม่ใช้บริการภายนอก
