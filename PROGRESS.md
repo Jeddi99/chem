@@ -7,8 +7,8 @@
 | 0 | scaffold Next.js (App Router) + TypeScript + Tailwind + Vitest, หน้าแรกว่าง, `npm run build` ผ่าน | เสร็จ | (ดู git log) |
 | 1 | types.ts, error-codes.ts, scoring-config.ts (+ config.test.ts) | เสร็จ | (ดู git log) |
 | 2 | factor-label.ts + missions.ts (นิยามด่าน/chain เฉลย) + rng.ts (+ factor-label.test.ts) | เสร็จ | (ดู git log) |
-| 3 | missions.ts + ตัวจำลองแล็บ | ยังไม่เริ่ม | |
-| 4 | ตัวให้คะแนนต่อครั้งที่ทำ | ยังไม่เริ่ม | |
+| 3 | ตัวจำลองแล็บ lab-sim.ts (+ lab-sim.test.ts, fuzz) | เสร็จ | (ดู git log) |
+| 4 | ตัวให้คะแนน scoring.ts (+ scoring.test.ts ครบทุกแถวตาราง/ทุกรหัส) | เสร็จ | (ดู git log) |
 | 5 | อันดับ + สรุปข้อผิดพลาดหน้าครู | ยังไม่เริ่ม | |
 | 6 | ข้อสอบ (ข้อมูล, สลับ seed, ตรวจ) | ยังไม่เริ่ม | |
 | 7 | แถว Excel 4 แผ่น | ยังไม่เริ่ม | |

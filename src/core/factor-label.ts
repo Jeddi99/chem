@@ -195,6 +195,41 @@ export function isAcceptedAnswer(value: number | null | undefined, accepted: rea
 }
 
 // ───────── ตรวจโครงสร้าง chain ─────────
+const VALID_UNITS = new Set<string>(Object.keys(UNIT_INFO));
+
+function isValidQuantity(q: unknown): q is Quantity {
+  if (!q || typeof q !== "object") return false;
+  const o = q as Record<string, unknown>;
+  return (
+    typeof o.value === "number" &&
+    Number.isFinite(o.value) &&
+    typeof o.unit === "string" &&
+    VALID_UNITS.has(o.unit) &&
+    typeof o.substance === "string" &&
+    o.substance.length > 0
+  );
+}
+
+/**
+ * กรองบล็อกที่ข้อมูลเสีย (หน่วยไม่รู้จัก ค่าไม่ใช่จำนวนจำกัด ฯลฯ) ออก — ข้อมูลจากไคลเอนต์ไม่น่าเชื่อถือ
+ * และการให้คะแนนต้องไม่ล้ม; บล็อกที่ถูกกรองถือว่าผู้เล่นไม่ได้ใส่
+ */
+export function sanitizeChain(chain: unknown): FactorBlock[] {
+  if (!Array.isArray(chain)) return [];
+  const out: FactorBlock[] = [];
+  for (const b of chain) {
+    if (!b || typeof b !== "object") continue;
+    const blk = b as { numerator?: unknown; denominator?: unknown };
+    if (!isValidQuantity(blk.numerator)) continue;
+    if (blk.denominator === undefined || blk.denominator === null) {
+      out.push({ numerator: blk.numerator });
+    } else if (isValidQuantity(blk.denominator)) {
+      out.push({ numerator: blk.numerator, denominator: blk.denominator });
+    }
+  }
+  return out;
+}
+
 export type BlockRole = "given" | "molar-mass" | "concentration" | "unit-conversion" | "unknown";
 
 /** บทบาทของบล็อกจากมิติหน่วย: มวล/โมล = มวลต่อโมล, โมล/ปริมาตร = ความเข้มข้น, มิติเดียวกัน = เปลี่ยนหน่วย */
