@@ -7,7 +7,7 @@
  * mock-store ต้องการ window.localStorage → polyfill ใน Node
  */
 import { mockStore } from "@/store/mock-store";
-import { BellLimiter } from "@/server/broadcast";
+import { BELL_SPACING_MS, BellLimiter } from "@/server/broadcast";
 import { RemoteStore } from "@/store/remote-store";
 import type { GameStore, ProjectorView, RoomState } from "@/store/types";
 import type { MissionId } from "@/core";
@@ -88,14 +88,14 @@ export interface MockEnv extends SimEnv {
   subscribersOf(roomId: string): number;
 }
 
-export function createMockEnv(): MockEnv {
+export function createMockEnv(opts: { bellSpacingMs?: number } = {}): MockEnv {
   const clock = new VirtualClock(SIM_START_MS);
   const meter = new Meter(SIM_START_MS);
   const connections = new ConnectionCounter();
   const bus = new Map<string, Set<() => void>>();
 
   /** เซิร์ฟเวอร์ส่งกริ่งหลังครูเปลี่ยนสถานะ (REST broadcast 1 ข้อความ → fan-out ถึงผู้รับทุกคนของช่อง) — ผ่านตัวจำกัดกริ่งตัวเดียวกับ src/server/broadcast.ts (ห่าง ≥ 1 วินาที/กริ่ง รวมกริ่งซ้ำของห้องเดียวกัน) */
-  const limiter = new BellLimiter();
+  const limiter = new BellLimiter(opts.bellSpacingMs ?? BELL_SPACING_MS);
   const waitingRooms = new Map<string, true>();
   function sendBell(roomId: string): void {
     const subs = bus.get(roomId);

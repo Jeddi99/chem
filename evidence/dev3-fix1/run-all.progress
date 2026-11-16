@@ -1,0 +1,21 @@
+[02:26:30] start
+[02:26:35] e2e run1 (pre-refactor build) finished
+[02:26:37] load-sim 1room-32 done
+[02:26:43] load-sim 1room-50 done
+[02:27:08] load-sim 2rooms-stagger5 done
+[02:27:09] load-sim 2rooms-simul done
+[02:27:14] build exit=0
+[02:27:28] probe locked exit=0
+[02:28:54] probe fallback exit=0
+[02:30:46] full-route exit=0
+[02:34:01] session A exit=0
+[02:34:26] join-exam exit=1
+[02:35:14] dev3-teacher exit=0
+[02:36:15] dev3-projector exit=0
+[02:36:41] dev3-results exit=0
+[02:39:11] session B exit=0
+[02:39:15] lint exit=1
+[02:39:16] typecheck exit=0
+[02:39:24] vitest+pg exit=0
+[02:39:32] vitest nopg exit=0
+[02:39:32] ALLDONE

@@ -1,0 +1,25 @@
+
+> app@0.1.0 lint
+> eslint
+
+
+/Users/jeddilok/c/allproject/เคมี/app/e2e/dev3-projector.mjs
+   33:7  warning  'k' is defined but never used  @typescript-eslint/no-unused-vars
+   47:7  warning  'k' is defined but never used  @typescript-eslint/no-unused-vars
+  102:7  warning  'k' is defined but never used  @typescript-eslint/no-unused-vars
+
+/Users/jeddilok/c/allproject/เคมี/app/e2e/dev3-results.mjs
+   43:41  warning  'k' is defined but never used  @typescript-eslint/no-unused-vars
+   54:8   warning  'k' is defined but never used  @typescript-eslint/no-unused-vars
+   97:8   warning  'k' is defined but never used  @typescript-eslint/no-unused-vars
+  465:10  warning  'k' is defined but never used  @typescript-eslint/no-unused-vars
+
+/Users/jeddilok/c/allproject/เคมี/app/e2e/join-exam.mjs
+  34:13  warning  'k' is assigned a value but never used  @typescript-eslint/no-unused-vars
+
+/Users/jeddilok/c/allproject/เคมี/app/src/store/mock-store-multitab.test.ts
+  82:7  error  React Hook "useTab" may be executed more than once. Possibly because it is called in a loop. React Hooks must be called in the exact same order in every component render  react-hooks/rules-of-hooks
+  90:9  error  React Hook "useTab" may be executed more than once. Possibly because it is called in a loop. React Hooks must be called in the exact same order in every component render  react-hooks/rules-of-hooks
+
+✖ 10 problems (2 errors, 8 warnings)
+

@@ -47,6 +47,8 @@ export interface SimOptions {
   validateEveryMs: number;
   /** ห้องหลังจากห้องแรกเริ่มช้ากว่ากันกี่วินาที (0 = ครูทุกห้องกดพร้อมกัน = กรณีแย่สุด) */
   staggerRoomsS: number;
+  /** (โหมด mock) ระยะห่างกริ่งของตัวจำกัดกริ่งบนเซิร์ฟเวอร์ (ms) — 1000 = ค่าที่โค้ดจริงใช้ (เซิร์ฟเวอร์ตัวเดียวรับคำสั่งครูทุกห้อง); 0 = ไม่มีตัวจำกัดร่วมกัน (กรณีแย่สุดบน serverless ที่คำสั่งครูสองห้องตกคนละอินสแตนซ์ — ตัวจำกัดอยู่ในหน่วยความจำของอินสแตนซ์เดียว) */
+  bellSpacingMs: number;
   /** ตัวคูณเวลาคิดของผู้เล่น (1 = ค่าตั้งต้น, 0.5 = เร็วขึ้นสองเท่า) */
   pace: number;
   /** หน่วงก่อนเริ่มทำหลังเห็นขั้นใหม่ (วินาที ช่วงต่ำสุด-สูงสุด) — 0,0 = ทันทีตามโค้ดจริง (effect เมื่อ mount) */
@@ -69,6 +71,7 @@ export const DEFAULT_OPTIONS: SimOptions = {
   seed: 1,
   validateEveryMs: 3000,
   staggerRoomsS: 0,
+  bellSpacingMs: 1000,
   pace: 1,
   startDelayS: [0, 0],
   lesson: { lobbyS: 150, joinWindowS: 100, preS: 510, missionS: [240, 540, 420, 420], postS: 510, afterCountdownS: 33 },

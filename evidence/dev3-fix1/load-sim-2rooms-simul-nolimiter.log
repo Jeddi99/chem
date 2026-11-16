@@ -1,0 +1,43 @@
+══ load-sim (mock (เวลาจำลอง · RemoteStore จริง + mock-store แทนเซิร์ฟเวอร์)) ══
+ผู้เล่น 100/100 คน ใน 2 ห้อง (ห้องละ ≤ 50) · คาบ 2,945 วินาที (49.1 นาที) (เวลาจำลอง) · รันจริง 69.7 วินาที · เหตุการณ์ 142,078
+พฤติกรรม: บันทึกความคืบหน้าด่าน 8,068 ครั้ง (ก่อน throttle) · ส่งสอบ 200 · ครั้งที่จบมีผล 445 · เกินขีด 82
+
+ประเภท                  รวม  เฉลี่ย/วิ  สูงสุด/วิ ที่วินาที  p99/วิ
+progress-http        12,227       4.15         40       660      16
+read-http            61,322      20.82        215       660     120
+teacher-http          3,046       1.03          7       660       4
+doorbell-send            32       0.01          2       150       0
+doorbell-fanout       1,664       0.57        104       150       0
+presence                  0       0.00          0         0       0
+
+กลุ่ม                                                            รวม  เฉลี่ย/วิ  สูงสุด/วิ   p99  วินาทีที่ ≥100
+Realtime จริง (กริ่งที่เซิร์ฟเวอร์ส่ง + กริ่งที่ส่งถึงผู้รับ + Presence)     1,696       0.58        106     0              16
+งบตามโจทย์ (progress-http + Realtime)                         13,923       4.73        146    18              16
+HTTP ทั้งหมดจากเบราว์เซอร์ (ผู้เล่น + หน้าครู + จอโปรเจกเตอร์)    76,595      26.01        262   123               -
+ทุกอย่างรวมกัน                                                78,291      26.58        368   135               -
+
+การเชื่อมต่อ Realtime พร้อมกันสูงสุด: 104 (ผู้เล่น 100 + หน้าครู/จอโปรเจกเตอร์ 4) · Presence: 0 ข้อความ
+
+วินาทีที่หนักที่สุด (ทุกประเภทรวมกัน):
+  วินาทีที่   660:  368 = progress-http 40, read-http 215, teacher-http 7, doorbell-send 2, doorbell-fanout 104  ← เปิดด่าน 1 (ห้อง 1) @660s; เปิดด่าน 1 (ห้อง 2) @660s
+  วินาทีที่ 2,942:  304 = read-http 194, teacher-http 4, doorbell-send 2, doorbell-fanout 104  ← ปิดห้อง (ห้อง 1) @2942s; ปิดห้อง (ห้อง 2) @2942s
+  วินาทีที่ 1,956:  276 = progress-http 1, read-http 165, teacher-http 4, doorbell-send 2, doorbell-fanout 104
+  วินาทีที่ 1,959:  262 = progress-http 9, read-http 145, teacher-http 2, doorbell-send 2, doorbell-fanout 104  ← เปิดด่าน 4 (ห้อง 1) @1959s; เปิดด่าน 4 (ห้อง 2) @1959s
+  วินาทีที่   900:  260 = read-http 147, teacher-http 7, doorbell-send 2, doorbell-fanout 104  ← ปิดด่าน 1 (เริ่มนับถอยหลัง) (ห้อง 1) @900s; ปิดด่าน 1 (เริ่มนับถอยหลัง) (ห้อง 2) @900s
+  วินาทีที่   150:  253 = read-http 144, teacher-http 3, doorbell-send 2, doorbell-fanout 104  ← เปิดสอบก่อน (ห้อง 1) @150s; เปิดสอบก่อน (ห้อง 2) @150s
+
+คำขอ HTTP แยกตามคำสั่ง (รวมทั้งคาบ):
+  getRoom 26,924 · validateSession 24,082 · saveAttempt 8,027 · getStandings 7,818 · saveExamDraft 4,000 · listMyAttempts 2,098 · teacher:getProjectorState 1,511 · teacher:getSnapshot 1,509 · getExamState 200 · submitExam 200 · findRoomByPin 100 · joinRoom 100 · teacher:openNextPhase 14 · teacher:startClosing 8 · teacher:createRoom 2 · teacher:setProjectorView 2
+
+ผลเทียบเพดาน:
+  ✗ เกณฑ์ของโจทย์: peak ข้อความ/วินาที (progress-http + Realtime): 146 ข้อความ/วินาที (เพดาน 100) → ไม่ผ่าน
+  ✗ Realtime อย่างเดียว (กริ่งส่ง + ส่งถึงผู้รับ) peak: 106 ข้อความ/วินาที (เพดาน 100) → ไม่ผ่าน
+  ✓ Presence peak (ไม่ใช้ Presence): 0 ข้อความ/วินาที (เพดาน 20) → ผ่าน
+  ✓ การเชื่อมต่อ Realtime พร้อมกันสูงสุด: 104 การเชื่อมต่อ (เพดาน 200) → ผ่าน
+สรุป: มีเกณฑ์ที่ไม่ผ่าน (ดูรายการ ✗ ด้านบน)
+
+บันทึกผลที่ scripts/load-sim/last-run-nolimiter.json
+real 70.51
+user 67.58
+sys 0.90
+exit=1

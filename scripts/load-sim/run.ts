@@ -59,6 +59,7 @@ export function parseArgs(argv: string[]): Cli {
     seed: Math.round(num("seed", DEFAULT_OPTIONS.seed)),
     validateEveryMs: num("validate-every-ms", DEFAULT_OPTIONS.validateEveryMs),
     staggerRoomsS: num("stagger-rooms-s", DEFAULT_OPTIONS.staggerRoomsS),
+    bellSpacingMs: num("bell-spacing-ms", DEFAULT_OPTIONS.bellSpacingMs),
     pace: num("pace", DEFAULT_OPTIONS.pace) || 1,
     startDelayS: [sd[0] || 0, sd[1] || sd[0] || 0],
     lesson: {
@@ -75,7 +76,7 @@ export function parseArgs(argv: string[]): Cli {
 }
 
 async function runMock(cli: Cli) {
-  const env = createMockEnv();
+  const env = createMockEnv({ bellSpacingMs: cli.opts.bellSpacingMs });
   const restore = env.install(cli.opts.seed);
   const wall0 = performance.now();
   let result: SimResult | null = null;
@@ -113,11 +114,12 @@ async function runMock(cli: Cli) {
 }
 
 export const NOTES_MOCK = [
-  "เวลาจำลอง: โค้ด RemoteStore ทำงานตามเวลาจำลอง (throttle 5 วินาที, polling 12±3 วินาที, jitter กริ่ง 0-1 วินาที) อัตราคำนวณต่อวินาทีของเวลาจำลอง",
+  "เวลาจำลอง: โค้ด RemoteStore ทำงานตามเวลาจำลอง (throttle 5 วินาที, polling 12±3 วินาที, jitter หลังกริ่ง 0-3 วินาที, ครั้งใหม่หน่วงสุ่ม 0-6 วินาที, แคช validateSession 10 วินาที) อัตราคำนวณต่อวินาทีของเวลาจำลอง",
   "เซิร์ฟเวอร์ = mock-store ในโปรเซส (ไม่ใช่ PgStore/PostgreSQL/Vercel): ความหน่วงเครือข่ายและเวลาประมวลผลของเซิร์ฟเวอร์ = 0 ดังนั้นคำขอที่ตามหลังกันจะกระจุกตัวกว่าความเป็นจริงเล็กน้อย",
   "กริ่ง Realtime จำลองเป็น: 1 ข้อความเข้า (REST) + 1 ข้อความต่อผู้รับที่ต่อช่องอยู่ ณ ตอนนั้น ทั้งหมดอยู่ในวินาทีเดียวกัน ไม่ได้วัดจาก Supabase จริง",
   "เวลาคิดของผู้เล่น/ลำดับการกระทำเป็นข้อสมมติ (สุ่มทำซ้ำได้ด้วย seed) ไม่ได้วัดจากนักเรียนจริง; รูปแบบการเรียก GameStore สะท้อนโค้ดหน้านักเรียน ณ ตอนที่เขียน",
   "ห้อง 2 ห้องที่ครูกดพร้อมกันทุกครั้ง (stagger = 0) = กรณีแย่สุด; ใช้ --stagger-rooms-s เพื่อดูผลเมื่อเหลื่อมกัน",
+  "ตัวจำกัดกริ่ง (BellLimiter, src/server/broadcast.ts) จำลองเป็นตัวเดียวทั้งโปรเซส (--bell-spacing-ms 1000 = ค่าจริง) = เซิร์ฟเวอร์อินสแตนซ์เดียวรับคำสั่งครูทุกห้อง; บน serverless ตัวจำกัดอยู่ในหน่วยความจำต่ออินสแตนซ์ ถ้าสองห้องตกคนละอินสแตนซ์จะไม่ถูกเว้นระยะ → ดูฉาก --bell-spacing-ms 0",
 ];
 
 export async function main(argv: string[]): Promise<number> {
