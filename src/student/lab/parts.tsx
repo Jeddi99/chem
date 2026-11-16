@@ -1,6 +1,6 @@
 "use client";
 /** ส่วนประกอบหน้าแล็บที่ใช้ร่วมกัน: หัวจอ, การ์ดเป้าหมาย, ฉาก SVG, ตัวหน่วยตัวห้อย, แถบนับถอยหลังปิดด่าน, หน้าต่างยืนยัน */
-import { useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { Icon } from "@/ui/icons";
 import { useStudent } from "../context";
@@ -14,11 +14,11 @@ export function Sub({ text }: { text: string }) {
     <>
       {parts.map((p, i) =>
         p === "KMnO4" ? (
-          <span key={i}>
+          <Fragment key={i}>
             KMnO<sub>4</sub>
-          </span>
+          </Fragment>
         ) : (
-          <span key={i}>{p}</span>
+          <Fragment key={i}>{p}</Fragment>
         ),
       )}
     </>
