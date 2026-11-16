@@ -203,3 +203,51 @@
 
 ## ไฟล์ที่ QA เพิ่ม (`evidence/qa-dev3/`)
 - `probe-http-pg.ts` (รัน `TEST_DATABASE_URL=… TEACHER_CODE=… npx tsx evidence/qa-dev3/probe-http-pg.ts` จาก `app/`), `probe-localstorage-race.mjs` (รัน `BASE_URL=… node …` ขณะมีเซิร์ฟเวอร์), log ทุกคำสั่งข้างต้น, `shots/` (e2e session ของ QA), `shots-results/` (dev3-results), `export-session.xlsx`, `load-sim-100.json`
+
+---
+
+# QA-REPORT — ChemCraft Dev 3 fix 1 / 1b: H1 mock-store หลายแท็บ + M1 README load-sim (same-card QA รอบ 2 ที่ t_1065ee8e; รอบ 1 ที่ t_eeb9677a/c6f72c2)
+
+- ผู้ตรวจ: มะลิ·QA · วันที่ 2026-11-17 · รอบ 2 (lens: artifact อ่าน diff ก่อนอ่านสรุป Dev + execution รันทุกอย่างเอง)
+- candidate: โค้ด `5c42fd8`, HEAD `f63a275` (app/ git, local เท่านั้น; ต้นทาง `bc68d40`, `00b9f43` จากการ์ด t_5a9af65a) · ตรวจในเครื่องเท่านั้น ไม่ใช่สิทธิ์ push/deploy · **QA ไม่ได้แก้โค้ด** (เพิ่มเฉพาะ `evidence/qa-dev3-fix1/` + ส่วนนี้)
+- หลักฐานทั้งหมดอยู่ใน `evidence/qa-dev3-fix1/` (`run-qa.sh` = ลำดับคำสั่งที่รันจริง, `progress.log` = เวลาและ exit code ทุกขั้น, log ต่อคำสั่ง)
+
+## ผลตัดสิน: ✅ ผ่าน — H1 และ M1 ปิดตามเกณฑ์ใน handoffs/DEV3-FIX1-CARD.md · ไม่มี Critical/High/Medium ค้าง · ไม่แตะฝั่งเซิร์ฟเวอร์ที่ผ่านรอบ 1
+
+## คำสั่งที่รันเองและผลจริง (HEAD f63a275, Node v26.12.0, PostgreSQL 18 ในเครื่อง 127.0.0.1:54329, Chromium headless ของ Playwright)
+| คำสั่ง | ผล | log |
+|---|---|---|
+| `git diff c6f72c2 --stat -- src/server supabase/migrations` | **ว่าง** (ไม่มีไฟล์เซิร์ฟเวอร์/migration เปลี่ยนจากรอบที่ QA ผ่านแล้ว) | — |
+| `npm run lint` | 0 problems | `lint.log` |
+| `npm run typecheck` | ผ่าน | `typecheck.log` |
+| `TEST_DATABASE_URL=… npx vitest run` | 31 ไฟล์ **809/809** ผ่าน | `test-pg.log` |
+| `npx vitest run` (ไม่มี PG) | 719 ผ่าน / 90 ข้าม | `test-nopg.log` |
+| `npm run build` | ผ่าน (Compiled successfully, 13/13 หน้า) | `build.log` |
+| `MODE=locked node e2e/probe-mock-multitab.mjs` (next start :3400, 3 แท็บ × 200 รอบ) | ครั้งที่ทำในฐาน 600/600 · หาย **0 จาก 600** · ร่างข้อสอบถอยหลัง/หาย 0/3 · กุญแจเช่าค้าง=ไม่มี → PASS | `probe-locked.log` |
+| `MODE=fallback node e2e/probe-mock-multitab.mjs` (ไม่มี Web Locks → ทางสำรอง) | **0 จาก 600** หาย → PASS | `probe-fallback.log` |
+| `node e2e/join-exam.mjs` × 3 รอบติดกัน (next dev :3100) | **18/18 ผ่านทุกขั้น ทั้ง 3 รอบ** (รวมขั้น "รีเฟรช/ปิดแล้วเปิดแท็บใหม่กลางสอบ: กลับที่ข้อเดิม คำตอบอยู่ครบ เวลาไม่เริ่มใหม่") | `join-exam-{1,2,3}.log` |
+| `node e2e/dev3-session.mjs` × 2 รอบติดกัน (next start :3400, ครู+จอ+ผู้เล่น 3 แท็บ; รอบ A รันขนานกับ full-route) | **24/24 ผ่านทุกขั้น ทั้ง A และ B** — สอบก่อน/หลังเรียน "ผู้เล่น 3 คนสอบและส่ง" ทำผ่าน `all()` = Promise.all **พร้อมกัน 3 แท็บ** (ตรวจที่ `dev3-session.mjs` บรรทัด 132, 197 ไม่ใช่ทีละแท็บ) ด่าน 1 `all(play)` พร้อมกัน; ครูเห็นยังไม่เสร็จ 0; Export 4 แผ่น | `session-A.log`, `session-B.log` |
+| `node e2e/full-route.mjs` (next dev :3100) | 20/20 ผ่านทุกขั้น (เส้นทาง Dev 2 ไม่ถดถอย) | `full-route.log` |
+| `node evidence/qa-dev3-fix1/readme-vs-json.mjs` (ของ QA: ดึง verdict/peak จาก `last-run*.json` ทั้ง 6 ไฟล์) | ตรงกับตารางทั้งใน `scripts/load-sim/README.md` และ `supabase/README.md` ทุกช่อง: 2×50 ค่าเริ่มต้น 32(4.16)/52/53/82/104 · ไม่มีตัวจำกัด 40(4.15)/104/106/146/104 · เหลื่อม 5 วิ 23(4.10)/52/53/73/104 · 1×50 18(2.10)/52/53/70/52 · 1×32 12(1.34)/34/35/47/34 · local-pg 26/30/24/Presence 0/HTTP 4,009 (13.54, พีค 69) | `readme-vs-json.log` |
+| `grep LOCALPG_PLACEHOLDER` ใน README/RESULT/PROGRESS | ไม่พบ (ส่วน local-pg กรอกจากการรันที่จบครบ 295 วินาที, `last-run-local-pg.json` allPass=true) | — |
+| หลังรัน: `lsof -iTCP:3100 -iTCP:3400` | ไม่มี listener; พอร์ต 3210 (พรีวิวของเจ้าของ) ยังอยู่ ไม่ถูกแตะ; พอร์ต 3300 ที่ค้างจากรอบ 1 (L5) ก็ไม่เหลือแล้ว | `progress.log` |
+
+## 1. H1 (High รอบ 1) — ✅ ปิด
+- **ที่แก้ (อ่าน diff `00b9f43..5c42fd8` เอง)**: `src/store/mock-store.ts` แยกเป็น 2 ชนิดตามคำตัดสิน CTO — `saveAttempt` / `saveExamDraft` / `submitExam` (ระเบียนเจ้าของเดียว) อ่านด้วย `getRecord` จาก localStorage สด แล้วเขียนผ่าน `putRecord()` **synchronous** ที่คีย์ `attempt:<id>` / `exam:<room:no:phase>` ไม่ผ่านคิวล็อก (เขียนเฉพาะเมื่อค่าต่าง + `announce()`); มี `await ensureMigrated()` เฉพาะเมื่อยังมีก้อน v1 ค้าง (`legacyPending()`) · ระเบียนใช้ร่วม (ห้อง/ผู้เล่น/meta/การกระทำครู) ยังผ่าน `mutate()` + ล็อกข้ามแท็บ (Web Locks + ทางสำรองใน `mock-lock.ts`) · `whenWritesSettled`/`settleReads` ถูกลบจริง (grep ใน src/e2e/scripts = 0)
+- ตรวจว่าชนิด 1 ปลอดภัยจริง: ผู้เขียนคีย์ `exam:*` มีแค่ `ExamScreen.tsx` ของผู้เล่นคนนั้น (`submitExam(…, "player"|"timeout")`, `saveExamDraft`) ไม่มีเส้นทางฝั่งครูเขียนคีย์นี้; คีย์ `attempt:<id>` ผูกกับ (ห้อง, เลขที่) ของ session · ยังคงกฎ "ด่านที่ครูปิดแล้วห้ามเขียนทับ" (อ่าน `closedMissions` สดก่อนเขียน) — ช่องแข่งขัน <1 ms ระหว่าง `closeMission` (ล็อก) กับ `saveAttempt` (ไม่ล็อก) เป็นความเสี่ยงที่ CTO ยอมรับแล้วในการ์ด (โหมด mock = สาธิตเครื่องเดียว) บันทึกไว้เป็น Low
+- เทสต์ที่ Dev เพิ่ม `mock-store-multitab.test.ts` 3 เคส (read-your-writes โดยไม่ await, ปิดแท็บทันทีแล้วแท็บใหม่เห็นค่า, เขียนเจ้าของเดียวได้ขณะล็อกถูกถือ) อ่านแล้ว assert พฤติกรรมจริง ไม่ใช่ snapshot; รันผ่านใน vitest 809
+- `e2e/join-exam.mjs` ข้อ assert เฉลย: **ไม่ได้ลบ** — เปลี่ยนจากตรวจ body ทั้งหน้าเป็น `revealText()` (โคลน body แล้วตัด `#exam-q` และ `[role=radiogroup]` ออก ซึ่งมีอยู่จริงใน `ExamScreen.tsx` บรรทัด 104/107) ยังคง `doesNotMatch /ถูกต้อง|ผิด|เฉลย:/` และเพิ่มการนับ `.opt.correct/.wrong/[data-correct]…` ต้องเป็น 0 → ตรงโจทย์ข้อ 2 ของการ์ด
+- ผลวัดเอง: probe 0/600 ทั้ง locked และ fallback; join-exam 3/3; dev3-session 2/2 โดยสอบพร้อมกัน 3 แท็บ (เกณฑ์ "ห้ามแก้ให้เล่นทีละแท็บ" ผ่าน)
+
+## 2. M1 (Medium รอบ 1) — ✅ ปิด
+- README ทั้ง `scripts/load-sim/README.md` และ `supabase/README.md` ตรง `last-run*.json` ที่รันใหม่ทุกช่อง (ตารางข้างบน) ทั้งสองไฟล์ระบุชัดว่า "ยังไม่ได้เทียบกับตัวนับของ Supabase จริง" และฉาก 2 ห้องไม่มีตัวจำกัดร่วมรายงานเป็น ✗ ตรงกับ `allPass=false` ไม่ซ่อน
+- ส่วน `--env local-pg` ไม่มี placeholder ค้าง ตัวเลขตรง json (30/26/24/0, HTTP 4,009) และเขียนขอบเขตถูกต้องว่าเป็นการยืนยันเส้นทาง SQL ครบคาบ ไม่ใช่งบ 100 คน
+- `RESULT.md` บรรทัดเก่าที่ว่า "สอบทีละแท็บ" ถูกแก้แล้ว (บรรทัด 178) + ส่วน "Dev 3 fix 1" ใหม่ (บรรทัด 183-) · `PROGRESS.md` มีส่วนปิดงาน fix 1/1b
+
+## 3. ⚪ Low / ข้อสังเกต (ไม่ขวาง — ส่ง CTO)
+- L1 ช่องแข่งขัน <1 ms `closeMission` (ล็อก) vs `saveAttempt` (ไม่ล็อก) ในโหมด mock = last write wins — CTO ยอมรับแล้วตามการ์ด; โหมด Supabase ไม่กระทบ (PgStore ใช้ธุรกรรม ตรวจรอบ 1)
+- L2 join-exam e2e รันกับ `next dev` (:3100) ตามที่ Dev รัน ไม่ใช่ production build (dev3-session รันกับ `next start` แล้ว) — ยอมรับได้ โค้ดที่ต่างคือ mock-store ฝั่ง client เหมือนกันทั้งสองโหมด
+- L3 `evidence/dev3-fix1/` มี log ของความพยายามก่อนหน้า (attempt0/1, probe-control-*) ปนกับรอบสุดท้าย — มี `run-final4.sh`/`.progress` ชี้ชุดสุดท้ายไว้แล้ว ไม่ต้องแก้
+
+## ไฟล์ที่ QA เพิ่ม (`evidence/qa-dev3-fix1/`)
+- `run-qa.sh` (ลำดับคำสั่งทั้งหมด), `progress.log`, `readme-vs-json.mjs/.log`, log ของ lint/typecheck/test-pg/test-nopg/build/probe-locked/probe-fallback/join-exam-1..3/session-A/B/full-route/server-3100/server-3400

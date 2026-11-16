@@ -1,0 +1,16 @@
+[03:11:16] start HEAD=f63a275 dirty=1
+[03:11:19] lint exit=0
+[03:11:20] typecheck exit=0
+[03:11:27] vitest+pg exit=0
+[03:11:35] vitest nopg exit=0
+[03:11:40] build exit=0
+[03:11:59] probe locked exit=0
+[03:12:02] probe fallback exit=0
+[03:12:27] join-exam 1 exit=0
+[03:12:51] join-exam 2 exit=0
+[03:13:15] join-exam 3 exit=0
+[03:15:06] full-route exit=0
+[03:18:18] session A exit=0
+[03:23:20] session B exit=0
+[03:23:22] ports after stop: 0 listeners; 3210 alive=1
+[03:23:22] ALLDONE
