@@ -1,0 +1,15 @@
+[02:56:33] start
+[02:56:37] lint exit=0
+[02:56:38] typecheck exit=0
+[02:56:46] vitest+pg exit=0
+[02:56:54] vitest nopg exit=0
+[02:56:59] build exit=0
+[02:57:19] probe locked exit=0
+[02:57:22] probe fallback exit=0
+[02:59:08] full-route exit=0
+[03:02:28] session A exit=0
+[03:03:15] dev3-teacher exit=0
+[03:04:16] dev3-projector exit=0
+[03:04:35] dev3-results exit=0
+[03:07:26] session B exit=0
+[03:07:26] ALLDONE

@@ -10,6 +10,16 @@ import { BASE, Dev, failures, launch, layoutProblems, newContext, shot, step } f
 const W = Number(process.argv[2] || 360);
 const H = Number(process.argv[3] || 800);
 const bodyText = (p) => p.locator("body").innerText();
+/**
+ * ข้อความของหน้าที่ "ไม่ใช่โจทย์และตัวเลือก" — ส่วนที่ถ้ามีเฉลย/คะแนนจะโผล่ตรงนี้
+ * (ตรวจ body ทั้งหน้าไม่ได้: โจทย์ข้อสอบมีคำว่า "ถูกต้อง" เช่น "…ข้อใดถูกต้อง" และลำดับข้อสุ่มตามรหัสห้อง ทำให้ผ่านบ้างไม่ผ่านบ้าง)
+ */
+const revealText = (p) =>
+  p.evaluate(() => {
+    const c = document.body.cloneNode(true);
+    c.querySelectorAll("#exam-q, [role=radiogroup]").forEach((n) => n.remove());
+    return c.textContent ?? "";
+  });
 const secsOf = (s) => {
   const m = s.match(/(\d\d):(\d\d)/);
   return Number(m[1]) * 60 + Number(m[2]);
@@ -210,7 +220,8 @@ await step("สอบ 2 ข้อ 1: ตัวเลือกแตะได้ 
   assert.equal(await A.locator("[role=radio][aria-checked=true]").count(), 1);
   firstOption = await A.locator("[role=radio][aria-checked=true]").getAttribute("data-option");
   assert.ok(["a", "b", "c", "d"].includes(firstOption));
-  assert.doesNotMatch(await bodyText(A), /ถูกต้อง|ผิด|เฉลย:/);
+  assert.doesNotMatch(await revealText(A), /ถูกต้อง|ผิด|เฉลย:/);
+  assert.equal(await A.locator('.opt.correct, .opt.wrong, .opt.right, [data-correct], [data-testid*="answer-key"]').count(), 0, "ตัวเลือกต้องไม่มีเครื่องหมายถูก/ผิด");
 });
 
 await step("รีเฟรช/ปิดแล้วเปิดแท็บใหม่กลางสอบ: กลับที่ข้อเดิม คำตอบอยู่ครบ เวลาไม่เริ่มใหม่", async () => {

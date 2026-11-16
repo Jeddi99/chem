@@ -5,7 +5,12 @@
  * - เขียนข้ามแท็บไม่ทับกัน (QA Dev 3 H1): เดิมเก็บก้อนเดียวคีย์เดียว อ่าน-แก้-เขียนทั้งก้อน → แท็บที่เขียนพร้อมกันทับกัน
  *   ครั้งที่ทำ/คำตอบที่ส่งแล้วหาย ~34% (Chrome ไม่รับประกันว่า localStorage ของแท็บอื่นอัปเดตทันที ล็อกอย่างเดียวก็ไม่พอ —
  *   วัดจริงแล้ว ดู RESULT.md) ตอนนี้ mutate() เขียนเฉพาะระเบียนที่ถูกแก้จริง ระเบียนที่แท็บอื่นเขียนจึงไม่ถูกแตะ
- *   และห่อด้วยล็อกข้ามแท็บ (Web Locks; ไม่มีก็ใช้ทางสำรอง ดู mock-lock.ts) กันการแก้ระเบียนเดียวกันซ้อนกัน
+ *   การเขียนแบ่งเป็น 2 ชนิด (การตัดสินใจ CTO Dev 3 fix 1b):
+ *     1) ระเบียนเจ้าของเดียว (ครั้งที่ทำ attempt / ร่างและคำตอบสอบ exam ของผู้เล่นคนเดียว): เขียน "แบบ synchronous" ตรงที่คีย์ของตัวเอง
+ *        ไม่ผ่านคิวล็อก (ไม่มีแท็บอื่นเขียนคีย์นี้) → อ่านทันทีหลังเขียนเห็นค่าใหม่ และรีเฟรช/ปิดแท็บทันทีหลังกดไม่ทำให้เขียนหาย
+ *     2) ระเบียนที่ใช้ร่วม (ห้อง · ผู้เล่น/การจองเลขที่ · เลขลำดับ meta · การกระทำของครู): mutate() ผ่านล็อกข้ามแท็บ
+ *        (Web Locks; ไม่มีก็ใช้ทางสำรอง ดู mock-lock.ts) กันการแก้ระเบียนเดียวกันซ้อนกัน
+ *   (โหมด mock เป็นโหมดสาธิตในเครื่องเดียว ไม่ใช่โหมดที่ใช้สอนจริง)
  * - ผู้เล่นแต่ละ "เครื่อง" แยกด้วย deviceToken ที่เก็บในเครื่อง (ดู client-session.ts) ไม่เกี่ยวกับข้อมูลชุดนี้
  * - ไม่มี Supabase ไม่มีเครือข่าย
  */
@@ -178,15 +183,29 @@ function loadAll(shared = false): Loaded {
   return out;
 }
 
-/**
- * คำสั่งอ่านที่อ่านระเบียนตรง ๆ (getRecord) ไม่เห็นก้อน v1 → ย้ายก้อนเดิมเป็นระเบียน v2 ก่อน (ครั้งเดียว; ปกติแค่ getItem 1 ครั้ง)
- * เงื่อนไข: มีก้อน v1 และยังไม่มี meta ของ v2 (การย้ายเขียน meta เสมอเมื่อมีห้อง และลบก้อนเดิมทุกกรณี)
- */
-async function ensureMigrated(): Promise<void> {
-  if (!hasStorage()) return;
+/** มีก้อน v1 ที่ยังไม่ได้ย้ายเป็นระเบียน v2 (การย้ายเขียน meta เสมอเมื่อมีห้อง และลบก้อนเดิมทุกกรณี) — ปกติแค่ getItem 2 ครั้ง */
+function legacyPending(): boolean {
+  if (!hasStorage()) return false;
   const ls = window.localStorage;
-  if (ls.getItem(MOCK_DB_KEY) === null || ls.getItem(META_KEY) !== null) return;
-  await mutate(() => undefined);
+  return ls.getItem(MOCK_DB_KEY) !== null && ls.getItem(META_KEY) === null;
+}
+
+/** คำสั่งที่อ่าน/เขียนระเบียนตรง ๆ (getRecord/putRecord) ไม่เห็นก้อน v1 → ย้ายก้อนเดิมเป็นระเบียน v2 ก่อน (ครั้งเดียว) */
+async function ensureMigrated(): Promise<void> {
+  if (legacyPending()) await mutate(() => undefined);
+}
+
+/**
+ * เขียนระเบียนเจ้าของเดียวแบบ synchronous ตรงที่คีย์ของตัวเอง ไม่ผ่านคิวล็อก (ชนิด 1 ในหัวไฟล์)
+ * ห้ามใช้กับระเบียนที่แท็บอื่นเขียนได้ — ใช้ mutate แทน
+ */
+function putRecord(kind: "attempt" | "exam", key: string, val: unknown): void {
+  if (!hasStorage()) return;
+  const fk = recordKey(kind, key);
+  const raw = JSON.stringify(val);
+  if (window.localStorage.getItem(fk) === raw) return; // ค่าเดิมซ้ำ → ไม่เขียน ไม่แจ้งใคร
+  window.localStorage.setItem(fk, raw);
+  announce();
 }
 
 /** เขียนเฉพาะระเบียนที่ต่างจากตอนอ่าน + ลบระเบียนที่ถูกลบออกจาก db คืน true ถ้ามีการเขียนจริง */
@@ -562,16 +581,15 @@ export const mockStore: GameStore = {
   },
 
   async saveAttempt(session, attempt) {
-    await mutate((db) => {
-      const room = db.rooms[session.roomId];
-      const p = db.players[pk(session.roomId, session.studentNumber)];
-      if (!room || !p || p.token !== session.deviceToken) return;
-      if (attempt.player.studentNumber !== session.studentNumber || attempt.roomId !== session.roomId) return;
-      const prev = db.attempts[attempt.id];
-      // ด่านที่ครูปิดแล้ว ห้ามเขียนทับสถานะ "ไม่เสร็จ"/ผลเดิม
-      if (room.closedMissions.includes(attempt.mission) && (!prev || !prev.inProgress)) return;
-      db.attempts[attempt.id] = structuredClone(attempt);
-    });
+    if (legacyPending()) await ensureMigrated(); // ปกติไม่ await → เขียนทันทีในจังหวะเรียก
+    const room = getRecord<MockRoom>("room", session.roomId);
+    const p = getRecord<MockPlayer>("player", pk(session.roomId, session.studentNumber));
+    if (!room || !p || p.token !== session.deviceToken) return;
+    if (attempt.player.studentNumber !== session.studentNumber || attempt.roomId !== session.roomId) return;
+    const prev = getRecord<StoredAttempt>("attempt", attempt.id);
+    // ด่านที่ครูปิดแล้ว ห้ามเขียนทับสถานะ "ไม่เสร็จ"/ผลเดิม
+    if (room.closedMissions.includes(attempt.mission) && (!prev || !prev.inProgress)) return;
+    putRecord("attempt", attempt.id, structuredClone(attempt));
   },
 
   async getStandings(session) {
@@ -585,26 +603,24 @@ export const mockStore: GameStore = {
   },
 
   async saveExamDraft(session, phase, patch) {
-    return mutate((db) => {
-      const key = ek(session.roomId, session.studentNumber, phase);
-      const cur = db.exams[key] ?? defaultExam(phase);
-      if (cur.submittedAtMs !== null) return structuredClone(cur);
-      const next: ExamState = { ...cur, ...patch, phase };
-      if (patch.startedAtMs !== undefined && cur.startedAtMs !== null) next.startedAtMs = cur.startedAtMs; // เริ่มแล้วห้ามเริ่มใหม่
-      db.exams[key] = next;
-      return structuredClone(next);
-    });
+    if (legacyPending()) await ensureMigrated();
+    const key = ek(session.roomId, session.studentNumber, phase);
+    const cur = getRecord<ExamState>("exam", key) ?? defaultExam(phase);
+    if (cur.submittedAtMs !== null) return structuredClone(cur);
+    const next: ExamState = { ...cur, ...patch, phase };
+    if (patch.startedAtMs !== undefined && cur.startedAtMs !== null) next.startedAtMs = cur.startedAtMs; // เริ่มแล้วห้ามเริ่มใหม่
+    putRecord("exam", key, next);
+    return structuredClone(next);
   },
 
   async submitExam(session, phase, by) {
-    return mutate((db) => {
-      const key = ek(session.roomId, session.studentNumber, phase);
-      const cur = db.exams[key] ?? defaultExam(phase);
-      if (cur.submittedAtMs !== null) return structuredClone(cur);
-      const next: ExamState = { ...cur, submittedAtMs: Date.now(), submittedBy: by };
-      db.exams[key] = next;
-      return structuredClone(next);
-    });
+    if (legacyPending()) await ensureMigrated();
+    const key = ek(session.roomId, session.studentNumber, phase);
+    const cur = getRecord<ExamState>("exam", key) ?? defaultExam(phase);
+    if (cur.submittedAtMs !== null) return structuredClone(cur);
+    const next: ExamState = { ...cur, submittedAtMs: Date.now(), submittedBy: by };
+    putRecord("exam", key, next);
+    return structuredClone(next);
   },
 
   teacher,

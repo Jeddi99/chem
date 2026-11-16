@@ -1,0 +1,42 @@
+══ load-sim (local-pg (เวลาจริง · HTTP ในโปรเซส + route handler จริง + PgStore + PostgreSQL ในเครื่อง · กริ่งผ่านบัสในโปรเซส)) ══
+ผู้เล่น 20/20 คน ใน 2 ห้อง (ห้องละ ≤ 10) · คาบ 295 วินาที (4.9 นาที) (เวลาจริง) · รันจริง 295.1 วินาที
+พฤติกรรม: บันทึกความคืบหน้าด่าน 1,718 ครั้ง (ก่อน throttle) · ส่งสอบ 40 · ครั้งที่จบมีผล 101 · เกินขีด 12
+
+ประเภท                  รวม  เฉลี่ย/วิ  สูงสุด/วิ ที่วินาที  p99/วิ
+progress-http         1,241       4.19         30        17      28
+read-http             2,410       8.14         59       292      42
+teacher-http            358       1.21          6         0       5
+doorbell-send            32       0.11          2         7       2
+doorbell-fanout         384       1.30         24         7      24
+presence                  0       0.00          0         0       0
+
+กลุ่ม                                                            รวม  เฉลี่ย/วิ  สูงสุด/วิ   p99  วินาทีที่ ≥100
+Realtime จริง (กริ่งที่เซิร์ฟเวอร์ส่ง + กริ่งที่ส่งถึงผู้รับ + Presence)       416       1.41         26    26               0
+งบตามโจทย์ (progress-http + Realtime)                          1,657       5.60         30    29               0
+HTTP ทั้งหมดจากเบราว์เซอร์ (ผู้เล่น + หน้าครู + จอโปรเจกเตอร์)     4,009      13.54         69    53               -
+ทุกอย่างรวมกัน                                                 4,425      14.95         70    66               -
+
+การเชื่อมต่อ Realtime พร้อมกันสูงสุด: 24 (ผู้เล่น 20 + หน้าครู/จอโปรเจกเตอร์ 4) · Presence: 0 ข้อความ
+
+วินาทีที่หนักที่สุด (ทุกประเภทรวมกัน):
+  วินาทีที่   192:   70 = progress-http 1, read-http 37, teacher-http 6, doorbell-send 2, doorbell-fanout 24  ← เปิดด่าน 4 (ห้อง 1) @192s; เปิดด่าน 4 (ห้อง 2) @192s
+  วินาทีที่    35:   69 = progress-http 14, read-http 53, teacher-http 2  ← เปิดด่าน 1 (ห้อง 1) @33s; เปิดด่าน 1 (ห้อง 2) @33s
+  วินาทีที่   243:   66 = read-http 39, teacher-http 1, doorbell-send 2, doorbell-fanout 24
+  วินาทีที่   292:   63 = read-http 59, teacher-http 4  ← ปิดห้อง (ห้อง 2) @292s; ปิดห้อง (ห้อง 1) @292s
+  วินาทีที่    78:   60 = progress-http 1, read-http 29, teacher-http 4, doorbell-send 2, doorbell-fanout 24  ← เปิดด่าน 2 (ห้อง 2) @78s; เปิดด่าน 2 (ห้อง 1) @78s
+  วินาทีที่   138:   60 = read-http 31, teacher-http 3, doorbell-send 2, doorbell-fanout 24  ← เปิดด่าน 3 (ห้อง 1) @138s; เปิดด่าน 3 (ห้อง 2) @138s
+
+คำขอ HTTP แยกตามคำสั่ง (รวมทั้งคาบ):
+  getRoom 999 · saveExamDraft 800 · validateSession 482 · getStandings 429 · listMyAttempts 420 · saveAttempt 401 · teacher:getSnapshot 167 · teacher:getProjectorState 165 · getExamState 40 · submitExam 40 · findRoomByPin 20 · joinRoom 20 · teacher:openNextPhase 14 · teacher:startClosing 8 · teacher:createRoom 2 · teacher:setProjectorView 2
+
+ผลเทียบเพดาน:
+  ✓ เกณฑ์ของโจทย์: peak ข้อความ/วินาที (progress-http + Realtime): 30 ข้อความ/วินาที (เพดาน 100) → ผ่าน
+  ✓ Realtime อย่างเดียว (กริ่งส่ง + ส่งถึงผู้รับ) peak: 26 ข้อความ/วินาที (เพดาน 100) → ผ่าน
+  ✓ Presence peak (ไม่ใช้ Presence): 0 ข้อความ/วินาที (เพดาน 20) → ผ่าน
+  ✓ การเชื่อมต่อ Realtime พร้อมกันสูงสุด: 24 การเชื่อมต่อ (เพดาน 200) → ผ่าน
+สรุป: ผ่านทุกเกณฑ์
+
+บันทึกผลที่ scripts/load-sim/last-run-local-pg.json
+real 295.52
+user 4.82
+sys 0.76

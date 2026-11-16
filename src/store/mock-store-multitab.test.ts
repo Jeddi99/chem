@@ -7,6 +7,7 @@
  */
 import { beforeEach, describe, expect, it } from "vitest";
 import { MOCK_DB_KEY, MOCK_KEY_PREFIX, mockInternals, mockStore as store } from "./mock-store";
+import { withMockLock } from "./mock-lock";
 import type { PlayerSession, StoredAttempt } from "./types";
 
 /** พื้นหลังร่วม + แท็บละหนึ่งแคช: เขียนแล้วลงแคชตัวเอง+พื้นหลัง, อ่านจากแคชตัวเอง, sync() = รับผลของแท็บอื่น */
@@ -140,6 +141,64 @@ describe("หลายแท็บเขียนพร้อมกัน — �
     const db = mockInternals.readDb();
     expect(Object.keys(db.attempts).sort()).toEqual(["only-a", "only-b"]);
     expect(db.attempts["only-a"].status).toBe("completed");
+  });
+});
+
+describe("ระเบียนเจ้าของเดียว (ครั้งที่ทำ/ร่างสอบ) เขียนแบบ synchronous ไม่ผ่านคิวล็อก (Dev 3 fix 1b)", () => {
+  const rawOf = (kind: string, key: string) => back.data.get(`${MOCK_KEY_PREFIX}${kind}:${key}`);
+
+  async function player() {
+    const room = await store.teacher.createRoom("ม.4/2");
+    const r = await store.joinRoom({ pin: room.pin, studentNumber: 14, deviceToken: "d14" });
+    if (!r.ok) throw new Error("join");
+    return { room, s: r.session };
+  }
+
+  it("เรียกแล้วไม่ await: ค่าลงที่เก็บในจังหวะเรียกเลย และอ่านต่อทันทีเห็นค่าใหม่ (read-your-writes)", async () => {
+    const { room, s } = await player();
+    const key = mockInternals.ek(room.id, 14, "pre");
+    void store.saveExamDraft(s, "pre", { startedAtMs: 5, cursor: 3, answers: [{ itemId: 1, optionId: "b" }] });
+    expect(JSON.parse(rawOf("exam", key) ?? "null")).toMatchObject({ startedAtMs: 5, cursor: 3 }); // ยังไม่มี await เลย
+    expect(await store.getExamState(s, "pre")).toMatchObject({ cursor: 3, answers: [{ itemId: 1, optionId: "b" }] });
+    void store.saveExamDraft(s, "pre", { cursor: 4 });
+    expect((await store.getExamState(s, "pre")).cursor).toBe(4);
+    void store.saveAttempt(s, att(s, "a1"));
+    expect(rawOf("attempt", "a1")).toBeDefined();
+    expect((await store.listMyAttempts(s)).map((a) => a.id)).toEqual(["a1"]);
+    void store.submitExam(s, "pre", "player");
+    expect(JSON.parse(rawOf("exam", key) ?? "null").submittedAtMs).toEqual(expect.any(Number));
+    expect((await store.getExamState(s, "pre")).submittedBy).toBe("player");
+  });
+
+  it("รีเฟรช/ปิดแท็บทันทีหลังกด (ไม่รอ promise): แท็บใหม่เห็นค่าที่เพิ่งกด", async () => {
+    const { room, s } = await player();
+    void store.saveExamDraft(s, "pre", { startedAtMs: 9, cursor: 7 });
+    void store.saveAttempt(s, att(s, "a-last"));
+    // แท็บถูกปิดตรงนี้ — ไม่มี await/ไมโครทาสก์ใดเหลือค้าง; แท็บใหม่เริ่มจากที่เก็บร่วม
+    const fresh = new TabStorage(back);
+    expect(JSON.parse(fresh.getItem(`${MOCK_KEY_PREFIX}exam:${mockInternals.ek(room.id, 14, "pre")}`) ?? "null")).toMatchObject({ startedAtMs: 9, cursor: 7 });
+    expect(fresh.getItem(`${MOCK_KEY_PREFIX}attempt:a-last`)).not.toBeNull();
+  });
+
+  it("ระหว่างที่ล็อกถูกถืออยู่ (การเขียนของใช้ร่วมต้องรอ) ระเบียนเจ้าของเดียวยังเขียนได้ทันที", async () => {
+    const { s } = await player();
+    let release!: () => void;
+    const held = withMockLock(() => new Promise<void>((r) => (release = r)));
+    await new Promise((r) => setTimeout(r, 30)); // ให้ผู้ถือล็อกได้ล็อกก่อน
+    let created = false;
+    const shared = store.teacher.createRoom("ม.4/9").then(() => (created = true)); // ใช้ร่วม → ต้องต่อคิว
+    try {
+      void store.saveExamDraft(s, "post", { startedAtMs: 1, cursor: 2 });
+      void store.saveAttempt(s, att(s, "while-locked"));
+      expect(rawOf("attempt", "while-locked")).toBeDefined();
+      expect((await store.getExamState(s, "post")).cursor).toBe(2);
+      expect(created).toBe(false); // การเขียนที่ใช้ร่วมยังไม่ผ่านล็อก
+    } finally {
+      release(); // ปล่อยล็อกเสมอ แม้ assert พลาด ไม่ให้เทสต์ถัดไปค้าง
+    }
+    await held;
+    await shared;
+    expect(created).toBe(true);
   });
 });
 
