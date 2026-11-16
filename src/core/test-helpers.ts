@@ -2,9 +2,19 @@
  * ตัวช่วยสร้างสถานการณ์ทดสอบ (ไม่ใช่โค้ดผลิตภัณฑ์ และไม่ import vitest)
  * ใช้สร้างลำดับการกระทำ "ทำถูกทุกขั้น" ของแต่ละด่านพร้อมตัวแปรที่ปรับได้ทีละขั้น
  */
+import { toErrorRecord } from "./error-codes";
 import { givenBlock, qty, ratioBlock } from "./factor-label";
 import { MISSIONS } from "./missions";
-import type { CalcSubmission, FactorBlock, LabAction, VesselId } from "./types";
+import type {
+  Attempt,
+  AttemptStatus,
+  CalcSubmission,
+  ErrorCode,
+  FactorBlock,
+  LabAction,
+  MissionId,
+  VesselId,
+} from "./types";
 
 const NACL = "NaCl";
 const KMNO4 = "KMnO4";
@@ -130,4 +140,57 @@ export function dilActions(mission: 3 | 4, o: DilOpts = {}): LabAction[] {
   if (mission === 4 && (o.split ?? true)) acts.push({ type: "split-off", volumeMl: 75 });
   if (o.finish !== false) acts.push({ type: "finish" });
   return acts;
+}
+
+// ───────── สร้าง Attempt จำลอง (ไม่ผ่านตัวจำลองแล็บ) สำหรับทดสอบอันดับ/สรุป/Excel ─────────
+export interface FakeAttemptOpts {
+  classroom?: string;
+  no: number; // เลขที่
+  mission: MissionId;
+  attemptNo?: number;
+  accuracy?: number | null;
+  durationSec?: number | null;
+  status?: AttemptStatus;
+  cognitive?: number;
+  procedural?: number;
+  codes?: ErrorCode[];
+  ownCalcValue?: number | null;
+  measuredValue?: number | null;
+  concentrationMolL?: number | null;
+}
+
+let fakeSeq = 0;
+export function fakeAttempt(o: FakeAttemptOpts): Attempt {
+  const status = o.status ?? "completed";
+  const accuracy = o.accuracy === undefined ? (status === "completed" ? 90 : null) : o.accuracy;
+  const hasResult = status !== "incomplete";
+  fakeSeq += 1;
+  return {
+    id: `a${fakeSeq}`,
+    roomId: "room1",
+    player: { classroom: o.classroom ?? "ม.4/2", studentNumber: o.no },
+    mission: o.mission,
+    attemptNo: o.attemptNo ?? 1,
+    seed: `seed${fakeSeq}`,
+    calc: null,
+    actions: [],
+    startedAtMs: 1_000_000,
+    endedAtMs: o.durationSec == null ? null : 1_000_000 + o.durationSec * 1000,
+    durationSec: o.durationSec === undefined ? 100 : o.durationSec,
+    status,
+    result: hasResult
+      ? {
+          cognitive: o.cognitive ?? 80,
+          procedural: o.procedural ?? 70,
+          accuracyPct: accuracy,
+          errors: (o.codes ?? []).map(toErrorRecord),
+          concentrationMolL: o.concentrationMolL === undefined ? (accuracy === null ? null : 0.4) : o.concentrationMolL,
+          finalVolumeMl: 100,
+          soluteMol: 0.04,
+          ownCalcValue: o.ownCalcValue === undefined ? 2.3 : o.ownCalcValue,
+          measuredValue: o.measuredValue === undefined ? 2.338 : o.measuredValue,
+          breakdown: [],
+        }
+      : null,
+  };
 }

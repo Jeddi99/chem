@@ -1,0 +1,99 @@
+/**
+ * สรุปข้อผิดพลาดสำหรับหน้าครู (SCORING.md ข้อ 6)
+ *  - นับ "จำนวนผู้เล่น" ต่อรหัส จากครั้งแรกของแต่ละด่าน (ผู้เล่นหนึ่งคนนับรหัสหนึ่งครั้งต่อด่าน)
+ *  - แยก 3 ด้าน (Calculation / Equipment / Procedural)
+ *  - เลือกคำแนะนำสอนซ่อมเสริมของรหัสที่พบมากที่สุดในแต่ละด้าน (ตาราง REMEDIAL_ADVICE)
+ */
+import { ERROR_CODE_ORDER, ERROR_DOMAIN_ORDER, domainOf } from "./error-codes";
+import { firstAttempt, groupAttempts } from "./ranking";
+import { REMEDIAL_ADVICE, SCORE_TABLE } from "./scoring-config";
+import { MISSION_IDS, type Attempt, type ErrorCode, type ErrorDomain, type MissionId } from "./types";
+
+/** รหัสที่เกิดได้ในแต่ละด่าน (จากตารางคะแนน) เรียงตามลำดับมาตรฐาน */
+export function codesOfMission(mission: MissionId): ErrorCode[] {
+  const set = new Set<ErrorCode>(SCORE_TABLE[mission].flatMap((r) => r.codes));
+  return ERROR_CODE_ORDER.filter((c) => set.has(c));
+}
+
+export function adviceFor(code: ErrorCode): string | null {
+  return REMEDIAL_ADVICE.find((a) => a.codes.includes(code))?.advice ?? null;
+}
+
+export interface ErrorCountRow {
+  mission: MissionId;
+  code: ErrorCode;
+  domain: ErrorDomain;
+  /** จำนวนผู้เล่นที่ครั้งแรกของด่านนี้มีรหัสนี้ */
+  playerCount: number;
+}
+
+export interface ErrorSummary {
+  /** จำนวนผู้เล่นที่ครั้งแรกของด่านมีผล (ตัวหารสำหรับแสดงสัดส่วน) */
+  playersByMission: Record<MissionId, number>;
+  /** ทุกรหัสที่เกิดได้ในด่านนั้น รวมจำนวน 0 */
+  rows: ErrorCountRow[];
+}
+
+export function summarizeErrors(attempts: readonly Attempt[]): ErrorSummary {
+  const counts = new Map<string, number>(); // `${mission}|${code}`
+  const players: Record<MissionId, number> = { 1: 0, 2: 0, 3: 0, 4: 0 };
+  for (const [, g] of groupAttempts(attempts)) {
+    for (const m of MISSION_IDS) {
+      const first = firstAttempt(g.byMission.get(m) ?? []);
+      if (!first || !first.result) continue;
+      players[m] += 1;
+      for (const code of new Set(first.result.errors.map((e) => e.code))) {
+        const k = `${m}|${code}`;
+        counts.set(k, (counts.get(k) ?? 0) + 1);
+      }
+    }
+  }
+  const rows: ErrorCountRow[] = [];
+  for (const m of MISSION_IDS) {
+    for (const code of codesOfMission(m)) {
+      rows.push({ mission: m, code, domain: domainOf(code), playerCount: counts.get(`${m}|${code}`) ?? 0 });
+    }
+  }
+  return { playersByMission: players, rows };
+}
+
+export interface DomainRecommendation {
+  domain: ErrorDomain;
+  /** รหัสที่มีผู้เล่นมากที่สุดในด้านนี้ (เสมอกัน → รหัสที่มาก่อนในลำดับมาตรฐาน) null ถ้าไม่มีใครผิดในด้านนี้ */
+  topCode: ErrorCode | null;
+  playerCount: number;
+  /** คำแนะนำของ topCode ตามตาราง ข้อ 6 — null ถ้าไม่มีรหัส หรือรหัสนั้นไม่มีแถวในตาราง (Q12) */
+  advice: string | null;
+  /** รหัสทั้งหมดของด้านนี้ที่มีผู้เล่น เรียงมาก→น้อย */
+  ranking: Array<{ code: ErrorCode; playerCount: number }>;
+  /** อันดับสูงสุดในด้านนี้ที่ "มีคำแนะนำในตาราง" ให้หน้าครูเลือกแสดงเมื่อ advice = null */
+  fallback: { code: ErrorCode; playerCount: number; advice: string } | null;
+}
+
+/**
+ * คำแนะนำสอนซ่อมเสริมต่อด้าน
+ * @param mission ระบุด่านเพื่อดูเฉพาะด่านนั้น; ไม่ระบุ = รวมทุกด่าน (นับ "ผู้เล่น-ด่าน" ที่พบรหัสนั้น)
+ */
+export function recommendByDomain(summary: ErrorSummary, mission?: MissionId): DomainRecommendation[] {
+  const totals = new Map<ErrorCode, number>();
+  for (const r of summary.rows) {
+    if (mission !== undefined && r.mission !== mission) continue;
+    totals.set(r.code, (totals.get(r.code) ?? 0) + r.playerCount);
+  }
+  return ERROR_DOMAIN_ORDER.map((domain) => {
+    const ranking = ERROR_CODE_ORDER.filter((c) => domainOf(c) === domain && (totals.get(c) ?? 0) > 0)
+      .map((code) => ({ code, playerCount: totals.get(code) as number }))
+      // เรียงมาก→น้อย เสมอกันคงลำดับมาตรฐาน (sort เสถียร)
+      .sort((a, b) => b.playerCount - a.playerCount);
+    const top = ranking[0] ?? null;
+    const fb = ranking.find((r) => adviceFor(r.code) !== null);
+    return {
+      domain,
+      topCode: top ? top.code : null,
+      playerCount: top ? top.playerCount : 0,
+      advice: top ? adviceFor(top.code) : null,
+      ranking,
+      fallback: fb ? { code: fb.code, playerCount: fb.playerCount, advice: adviceFor(fb.code) as string } : null,
+    };
+  });
+}

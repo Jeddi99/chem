@@ -9,7 +9,7 @@
 | 2 | factor-label.ts + missions.ts (นิยามด่าน/chain เฉลย) + rng.ts (+ factor-label.test.ts) | เสร็จ | (ดู git log) |
 | 3 | ตัวจำลองแล็บ lab-sim.ts (+ lab-sim.test.ts, fuzz) | เสร็จ | (ดู git log) |
 | 4 | ตัวให้คะแนน scoring.ts (+ scoring.test.ts ครบทุกแถวตาราง/ทุกรหัส) | เสร็จ | (ดู git log) |
-| 5 | อันดับ + สรุปข้อผิดพลาดหน้าครู | ยังไม่เริ่ม | |
+| 5 | ranking.ts + error-summary.ts (+ tests) | เสร็จ | (ดู git log) |
 | 6 | ข้อสอบ (ข้อมูล, สลับ seed, ตรวจ) | ยังไม่เริ่ม | |
 | 7 | แถว Excel 4 แผ่น | ยังไม่เริ่ม | |
 | 8 | RESULT.md + ส่ง QA | ยังไม่เริ่ม | |
