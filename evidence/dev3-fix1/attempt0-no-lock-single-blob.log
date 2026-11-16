@@ -1,0 +1,4 @@
+[probe] BASE=http://localhost:3400 TABS=3 N=200 SLEEP_MS=3 MODE=unlocked lockMode=web-locks userAgent=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/157.0.0.0 Safari/537.36
+[probe] room=room-1-mwjn4yu6 pin=667763 joined=3/3 (ผู้เล่นเข้าพร้อมกันผ่านแท็บคนละแท็บ — ถ้าน้อยกว่า TABS = การเข้าห้องก็หาย)
+[probe] ใช้เวลา 3125 ms · ระเบียนในฐาน 372/600 · หายต่อแท็บ [108,84,36] · หายรวม 228 จาก 600 · กุญแจเช่าค้าง=ไม่มี
+[probe] CONTROL OK: ไม่ล็อก = ระเบียนหายจริง (probe จับบั๊กได้)

@@ -20,17 +20,24 @@ export const SIM_START_MS = 1_800_000_000_000;
 
 class MemoryStorage {
   private m = new Map<string, string>();
+  private keys: string[] | null = null; // key(i) ต้องเร็ว (mock-store สแกนชื่อคีย์ทุกครั้งที่อ่าน) — เก็บรายการไว้จนกว่าจะมีคีย์เพิ่ม/ลด
   getItem(k: string): string | null {
     return this.m.get(k) ?? null;
   }
   setItem(k: string, v: string): void {
+    if (!this.m.has(k)) this.keys = null;
     this.m.set(k, String(v));
   }
   removeItem(k: string): void {
-    this.m.delete(k);
+    if (this.m.delete(k)) this.keys = null;
   }
   clear(): void {
     this.m.clear();
+    this.keys = null;
+  }
+  key(i: number): string | null {
+    this.keys ??= [...this.m.keys()];
+    return this.keys[i] ?? null;
   }
   get length(): number {
     return this.m.size;

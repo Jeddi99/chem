@@ -30,7 +30,7 @@ await dev.reset();
 // ───────── ตัวช่วย ─────────
 async function roomIdByPin(pin) {
   return dev.page.evaluate(
-    ([k, p]) => Object.values(JSON.parse(localStorage.getItem(k)).rooms).find((r) => r.pin === p)?.id,
+    ([k, p]) => Object.values(window.__chemcraftMock.mockInternals.readDb().rooms).find((r) => r.pin === p)?.id,
     [DB_KEY, pin],
   );
 }
@@ -45,9 +45,9 @@ async function takeNumbers(from, to) {
 async function setView(roomId, view) {
   await dev.page.evaluate(
     ([k, id, v]) => {
-      const db = JSON.parse(localStorage.getItem(k));
+      const db = window.__chemcraftMock.mockInternals.readDb();
       db.rooms[id].projector = v;
-      localStorage.setItem(k, JSON.stringify(db));
+      window.__chemcraftMock.mockInternals.writeDb(db);
       new BroadcastChannel("chemcraft-mock").postMessage("changed");
     },
     [DB_KEY, roomId, view],
@@ -100,7 +100,7 @@ const tubeCounts = (page) =>
 async function expectedPodium(roomId, scope) {
   return dev.page.evaluate(
     ([k, id, sc]) => {
-      const db = JSON.parse(localStorage.getItem(k));
+      const db = window.__chemcraftMock.mockInternals.readDb();
       const att = Object.values(db.attempts).filter((a) => a.roomId === id && a.status === "completed" && a.result && a.result.accuracyPct != null);
       const byPlayer = new Map();
       for (const a of att) {

@@ -1,0 +1,5 @@
+[probe] BASE=http://localhost:3400 TABS=5 ROUNDS=200 SLEEP_MS=3 MODE=locked lockMode=web-locks
+[probe] Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/157.0.0.0 Safari/537.36
+[probe] room=room-1-mwjnfjal pin=824300 เข้าห้องพร้อมกัน 5/5
+[probe] ใช้เวลา 1707 ms · ครั้งที่ทำในฐาน 1000/1000 · หายต่อแท็บ [0,0,0,0,0] · หายรวม 0 จาก 1000 · ร่างข้อสอบถอยหลัง/หาย 0/5  · กุญแจเช่าค้าง=ไม่มี
+[probe] PASS: 0 จาก 1000 หาย, ร่างข้อสอบล่าสุดครบทุกแท็บ

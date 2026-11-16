@@ -68,7 +68,7 @@ export const mockSim: MockSimulation = {
   },
 
   async botsFinishMission(roomId, mission) {
-    mutate((db) => {
+    await mutate((db) => {
       const room = db.rooms[roomId];
       if (!room) return;
       for (const p of Object.values(db.players)) {
@@ -80,7 +80,7 @@ export const mockSim: MockSimulation = {
   },
 
   async botsSubmitExam(roomId, phase: ExamPhaseId) {
-    mutate((db) => {
+    await mutate((db) => {
       for (const p of Object.values(db.players)) {
         if (p.roomId !== roomId || !p.bot) continue;
         const r = rng(p.studentNumber * 53 + (phase === "pre" ? 1 : 2));
@@ -92,7 +92,7 @@ export const mockSim: MockSimulation = {
   },
 
   async takeNumberAsOtherDevice(roomId, studentNumber) {
-    mutate((db) => {
+    await mutate((db) => {
       const room = db.rooms[roomId];
       if (!room) return;
       const key = pk(roomId, studentNumber);
@@ -105,7 +105,7 @@ export const mockSim: MockSimulation = {
   },
 
   async resetAll() {
-    mutate((db) => {
+    await mutate((db) => {
       db.rooms = {};
       db.players = {};
       db.attempts = {};

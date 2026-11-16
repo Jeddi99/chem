@@ -43,7 +43,7 @@ async function noNames(page, label) {
 }
 /** อ่านฐาน mock ของเบราว์เซอร์ (localStorage คีย์เดียวกันทุกแท็บใน context) */
 async function db() {
-  return teacher.evaluate(() => JSON.parse(localStorage.getItem("chemcraft:mock:v1") || "{}"));
+  return teacher.evaluate(() => window.__chemcraftMock.mockInternals.readDb());
 }
 async function theRoom() {
   const d = await db();

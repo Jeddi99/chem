@@ -7,6 +7,12 @@ import type { PlayerSession } from "./types";
 
 class MemoryStorage {
   private m = new Map<string, string>();
+  get length() {
+    return this.m.size;
+  }
+  key(i: number) {
+    return [...this.m.keys()][i] ?? null;
+  }
   getItem(k: string) {
     return this.m.get(k) ?? null;
   }

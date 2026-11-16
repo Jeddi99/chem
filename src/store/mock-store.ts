@@ -1,6 +1,11 @@
 /**
- * GameStore แบบในเครื่อง (mock) — เก็บทั้งหมดใน localStorage คีย์เดียว "chemcraft:mock:v1"
+ * GameStore แบบในเครื่อง (mock) — เก็บใน localStorage "หนึ่งระเบียนต่อหนึ่งคีย์" ขึ้นต้น "chemcraft:mock:v2:"
+ *   (meta · room:<id> · player:<ห้อง>|<เลขที่> · attempt:<id> · exam:<ห้อง>|<เลขที่>|<pre|post>)
  * - หลายแท็บในเครื่องเดียวเห็นข้อมูลชุดเดียวกัน (storage event + BroadcastChannel)
+ * - เขียนข้ามแท็บไม่ทับกัน (QA Dev 3 H1): เดิมเก็บก้อนเดียวคีย์เดียว อ่าน-แก้-เขียนทั้งก้อน → แท็บที่เขียนพร้อมกันทับกัน
+ *   ครั้งที่ทำ/คำตอบที่ส่งแล้วหาย ~34% (Chrome ไม่รับประกันว่า localStorage ของแท็บอื่นอัปเดตทันที ล็อกอย่างเดียวก็ไม่พอ —
+ *   วัดจริงแล้ว ดู RESULT.md) ตอนนี้ mutate() เขียนเฉพาะระเบียนที่ถูกแก้จริง ระเบียนที่แท็บอื่นเขียนจึงไม่ถูกแตะ
+ *   และห่อด้วยล็อกข้ามแท็บ (Web Locks; ไม่มีก็ใช้ทางสำรอง ดู mock-lock.ts) กันการแก้ระเบียนเดียวกันซ้อนกัน
  * - ผู้เล่นแต่ละ "เครื่อง" แยกด้วย deviceToken ที่เก็บในเครื่อง (ดู client-session.ts) ไม่เกี่ยวกับข้อมูลชุดนี้
  * - ไม่มี Supabase ไม่มีเครือข่าย
  */
@@ -13,6 +18,7 @@ import {
   missionOfPhase,
 } from "./types";
 import { computeProjectorState, computeStandings } from "./derive";
+import { MOCK_LOCK_NAME, mockLockMode, withMockLock } from "./mock-lock";
 import type {
   ExamPhaseId,
   ExamState,
@@ -29,7 +35,11 @@ import type {
   Unsubscribe,
 } from "./types";
 
+/** คีย์ก้อนเดียวของรุ่นเก่า (v1) — ยังอ่านเข้ามาให้ครั้งแรกแล้วย้ายเป็นระเบียน v2 อัตโนมัติ (ดู loadAll) */
 export const MOCK_DB_KEY = "chemcraft:mock:v1";
+/** ทุกระเบียนของรุ่น v2 ขึ้นต้นด้วยข้อความนี้ */
+export const MOCK_KEY_PREFIX = "chemcraft:mock:v2:";
+const META_KEY = `${MOCK_KEY_PREFIX}meta`;
 const CHANNEL = "chemcraft-mock";
 
 interface MockRoom {
@@ -67,17 +77,163 @@ const ek = (roomId: string, n: number, phase: ExamPhaseId) => `${roomId}|${n}|${
 
 const hasStorage = () => typeof window !== "undefined" && typeof window.localStorage !== "undefined";
 
-/** อ่านฐานข้อมูล mock (ทุกครั้งอ่านสดจาก localStorage เพื่อให้หลายแท็บตรงกัน) */
-export function readDb(): MockDb {
-  if (!hasStorage()) return emptyDb();
+// ───────── ที่เก็บแบบหนึ่งระเบียนต่อหนึ่งคีย์ ─────────
+const COLLECTIONS = [
+  ["room", "rooms"],
+  ["player", "players"],
+  ["attempt", "attempts"],
+  ["exam", "exams"],
+] as const;
+type CollectionName = (typeof COLLECTIONS)[number][1];
+const COLLECTION_OF_KIND: Record<string, CollectionName> = Object.fromEntries(COLLECTIONS);
+const recordKey = (kind: string, key: string) => `${MOCK_KEY_PREFIX}${kind}:${key}`;
+
+interface Loaded {
+  db: MockDb;
+  /** ข้อความดิบของแต่ละคีย์ ณ ตอนอ่าน — ใช้เทียบหาระเบียนที่ถูกแก้จริงตอนเขียน */
+  raws: Map<string, string>;
+  seq0: number;
+  /** ข้อความของก้อน v1 ที่ยังไม่ได้ย้าย (มีเมื่อยังไม่มีระเบียน v2 เลย) */
+  legacyRaw: string | null;
+}
+
+/**
+ * แคช parse ตามข้อความดิบ (ใช้เฉพาะเส้นทาง "อ่านอย่างเดียว") — คำสั่งอ่านถี่ (validateSession ทุก 3 วินาที/เครื่อง, polling ห้อง)
+ * ไม่ต้อง parse ระเบียนที่ไม่เปลี่ยนซ้ำ ผลที่ได้ถูกแชร์ ห้ามแก้ — เส้นทางที่แก้ (mutate, readDb ที่ export) parse สดทุกครั้ง
+ */
+const parseCache = new Map<string, { raw: string; val: unknown }>();
+function parseRecord(fk: string, raw: string, shared: boolean): unknown {
+  if (!shared) return JSON.parse(raw) as unknown;
+  const hit = parseCache.get(fk);
+  if (hit && hit.raw === raw) return hit.val;
+  const val = JSON.parse(raw) as unknown;
+  parseCache.set(fk, { raw, val });
+  return val;
+}
+
+/** อ่านระเบียนเดียวตามคีย์ (ไม่สแกนทั้งที่เก็บ) — สำหรับคำสั่งอ่านถี่ ผลแชร์ ห้ามแก้ */
+function getRecord<T>(kind: string, key: string): T | undefined {
+  if (!hasStorage()) return undefined;
+  const fk = recordKey(kind, key);
+  const raw = window.localStorage.getItem(fk);
+  if (raw === null) return undefined;
   try {
-    const raw = window.localStorage.getItem(MOCK_DB_KEY);
-    if (!raw) return emptyDb();
-    const parsed = JSON.parse(raw) as MockDb;
-    return parsed && parsed.v === 1 ? parsed : emptyDb();
+    return parseRecord(fk, raw, true) as T;
   } catch {
-    return emptyDb();
+    return undefined;
   }
+}
+
+/** จำนวนผู้เล่นของห้อง (นับจากชื่อคีย์ ไม่ parse) */
+function countPlayers(roomId: string): number {
+  if (!hasStorage()) return 0;
+  const ls = window.localStorage;
+  const prefix = recordKey("player", `${roomId}|`);
+  let n = 0;
+  for (let i = 0; i < ls.length; i++) if (ls.key(i)?.startsWith(prefix)) n++;
+  return n;
+}
+
+function loadAll(shared = false): Loaded {
+  const out: Loaded = { db: emptyDb(), raws: new Map(), seq0: 0, legacyRaw: null };
+  if (!hasStorage()) return out;
+  const ls = window.localStorage;
+  for (let i = 0; i < ls.length; i++) {
+    const k = ls.key(i);
+    if (!k || !k.startsWith(MOCK_KEY_PREFIX)) continue;
+    const raw = ls.getItem(k);
+    if (raw === null) continue;
+    out.raws.set(k, raw);
+    try {
+      const val = parseRecord(k, raw, shared);
+      if (k === META_KEY) {
+        const seq = (val as { seq?: unknown } | null)?.seq;
+        if (typeof seq === "number" && Number.isFinite(seq)) out.db.seq = out.seq0 = seq;
+        continue;
+      }
+      const rest = k.slice(MOCK_KEY_PREFIX.length);
+      const cut = rest.indexOf(":");
+      const coll = COLLECTION_OF_KIND[rest.slice(0, cut)];
+      if (coll && val && typeof val === "object") (out.db[coll] as Record<string, unknown>)[rest.slice(cut + 1)] = val;
+    } catch {
+      /* ระเบียนเสีย: ข้าม — จะถูกลบเมื่อมีการเขียนครั้งถัดไป */
+    }
+  }
+  if (shared && parseCache.size > out.raws.size * 2 + 64) {
+    for (const k of parseCache.keys()) if (!out.raws.has(k)) parseCache.delete(k);
+  }
+  if (out.raws.size === 0) {
+    // ยังไม่มีข้อมูลรุ่น v2 → ถ้ามีก้อน v1 ให้ใช้เป็นต้นทาง (การเขียนครั้งแรกจะแตกเป็นระเบียนแล้วลบก้อนเดิม)
+    try {
+      const legacy = ls.getItem(MOCK_DB_KEY);
+      if (legacy !== null) {
+        out.legacyRaw = legacy; // แม้อ่านไม่ได้ก็ให้ลบทิ้งตอนเขียนครั้งถัดไป
+        const parsed = JSON.parse(legacy) as MockDb;
+        if (parsed && parsed.v === 1) out.db = { ...emptyDb(), ...parsed };
+      }
+    } catch {
+      /* ก้อนเก่าเสีย → เริ่มว่าง */
+    }
+  }
+  return out;
+}
+
+/**
+ * คำสั่งอ่านที่อ่านระเบียนตรง ๆ (getRecord) ไม่เห็นก้อน v1 → ย้ายก้อนเดิมเป็นระเบียน v2 ก่อน (ครั้งเดียว; ปกติแค่ getItem 1 ครั้ง)
+ * เงื่อนไข: มีก้อน v1 และยังไม่มี meta ของ v2 (การย้ายเขียน meta เสมอเมื่อมีห้อง และลบก้อนเดิมทุกกรณี)
+ */
+async function ensureMigrated(): Promise<void> {
+  if (!hasStorage()) return;
+  const ls = window.localStorage;
+  if (ls.getItem(MOCK_DB_KEY) === null || ls.getItem(META_KEY) !== null) return;
+  await mutate(() => undefined);
+}
+
+/** เขียนเฉพาะระเบียนที่ต่างจากตอนอ่าน + ลบระเบียนที่ถูกลบออกจาก db คืน true ถ้ามีการเขียนจริง */
+function commit(l: Loaded, db: MockDb): boolean {
+  if (!hasStorage()) return false;
+  const ls = window.localStorage;
+  let changed = false;
+  const keep = new Set<string>();
+  for (const [kind, coll] of COLLECTIONS) {
+    for (const [key, val] of Object.entries(db[coll] as Record<string, unknown>)) {
+      if (val === undefined) continue;
+      const fk = recordKey(kind, key);
+      keep.add(fk);
+      const s = JSON.stringify(val);
+      if (l.raws.get(fk) !== s) {
+        ls.setItem(fk, s);
+        changed = true;
+      }
+    }
+  }
+  if (db.seq !== l.seq0) {
+    ls.setItem(META_KEY, JSON.stringify({ v: 2, seq: db.seq }));
+    changed = true;
+  }
+  for (const fk of l.raws.keys()) {
+    if (fk === META_KEY || keep.has(fk)) continue;
+    ls.removeItem(fk);
+    changed = true;
+  }
+  if (l.legacyRaw !== null) {
+    ls.removeItem(MOCK_DB_KEY);
+    changed = true;
+  }
+  return changed;
+}
+
+/**
+ * อ่านฐานข้อมูล mock (ทุกครั้งอ่านสดจาก localStorage เพื่อให้หลายแท็บตรงกัน)
+ * ผลที่ได้เป็นสำเนาใหม่ทุกครั้ง — แก้แล้วไม่กระทบที่เก็บจนกว่าจะเรียก writeDb/mutate
+ */
+export function readDb(): MockDb {
+  return loadAll().db;
+}
+
+/** อ่านทั้งฐานแบบอ่านอย่างเดียว (ใช้แคช parse — ห้ามแก้ค่าที่ได้) */
+function readView(): MockDb {
+  return loadAll(true).db;
 }
 
 type Listener = () => void;
@@ -93,7 +249,7 @@ function wire() {
   if (wired || !hasStorage()) return;
   wired = true;
   window.addEventListener("storage", (e) => {
-    if (e.key === MOCK_DB_KEY) notifyLocal();
+    if (e.key === null || e.key === MOCK_DB_KEY || e.key.startsWith(MOCK_KEY_PREFIX)) notifyLocal(); // key=null → localStorage.clear()
   });
   if (typeof BroadcastChannel !== "undefined") {
     channel = new BroadcastChannel(CHANNEL);
@@ -101,19 +257,27 @@ function wire() {
   }
 }
 
-export function writeDb(db: MockDb): void {
-  if (!hasStorage()) return;
-  window.localStorage.setItem(MOCK_DB_KEY, JSON.stringify(db));
+function announce(): void {
   channel?.postMessage("changed");
   notifyLocal();
 }
 
-/** อ่าน แก้ แล้วเขียนกลับในก้อนเดียว */
-function mutate<T>(fn: (db: MockDb) => T): T {
-  const db = readDb();
-  const out = fn(db);
-  writeDb(db);
-  return out;
+/** แทนที่ทั้งฐานด้วย db (ระเบียนที่ไม่อยู่ใน db ถูกลบ) — เขียนเฉพาะที่ต่าง ใช้ในเครื่องมือทดสอบ; โค้ดแอปใช้ mutate */
+export function writeDb(db: MockDb): void {
+  if (commit(loadAll(), db)) announce();
+}
+
+/**
+ * อ่าน แก้ แล้วเขียนกลับเฉพาะระเบียนที่เปลี่ยน — ผูกขาดด้วยล็อกข้ามแท็บ และอ่านค่าล่าสุด "ภายในล็อก" ก่อนแก้เสมอ
+ * fn ต้องเป็นฟังก์ชันซิงก์ที่ไม่มีผลข้างเคียงนอก db (ห้าม await ข้างใน) ถ้า throw จะไม่เขียนอะไร
+ */
+function mutate<T>(fn: (db: MockDb) => T): Promise<T> {
+  return withMockLock(() => {
+    const loaded = loadAll();
+    const out = fn(loaded.db);
+    if (commit(loaded, loaded.db)) announce();
+    return out;
+  });
 }
 
 function makePin(db: MockDb): string {
@@ -130,7 +294,10 @@ function joinedCountOf(db: MockDb, roomId: string): number {
 }
 
 function toRoomState(db: MockDb, r: MockRoom): RoomState {
-  const joinedCount = joinedCountOf(db, r.id);
+  return roomStateOf(r, joinedCountOf(db, r.id));
+}
+
+function roomStateOf(r: MockRoom, joinedCount: number): RoomState {
   return {
     id: r.id,
     pin: r.pin,
@@ -194,7 +361,7 @@ const teacher: TeacherOps = {
     });
   },
   async listRooms() {
-    const db = readDb();
+    const db = readView();
     return Object.values(db.rooms)
       .sort((a, b) => b.createdAtMs - a.createdAtMs)
       .map((r) => toRoomState(db, r));
@@ -238,13 +405,13 @@ const teacher: TeacherOps = {
     });
   },
   async unlockNumber(roomId, studentNumber) {
-    mutate((db) => {
+    await mutate((db) => {
       const p = db.players[pk(roomId, studentNumber)];
       if (p) p.token = ""; // ปลดล็อก: เครื่องใดก็ได้ที่เข้ามาก่อนจะได้สิทธิ์ใหม่ คะแนนเดิมอยู่ครบ
     });
   },
   async deleteRoom(roomId) {
-    mutate((db) => {
+    await mutate((db) => {
       delete db.rooms[roomId];
       for (const k of Object.keys(db.players)) if (db.players[k].roomId === roomId) delete db.players[k];
       for (const k of Object.keys(db.attempts)) if (db.attempts[k].roomId === roomId) delete db.attempts[k];
@@ -252,17 +419,17 @@ const teacher: TeacherOps = {
     });
   },
   async listPlayers(roomId) {
-    const db = readDb();
+    const db = readView();
     return Object.values(db.players)
       .filter((p) => p.roomId === roomId)
       .sort((a, b) => a.studentNumber - b.studentNumber)
       .map((p) => ({ classroom: p.classroom, studentNumber: p.studentNumber, deviceLocked: p.token !== "" }));
   },
   async getSnapshot(roomId) {
-    return snapshotOf(readDb(), roomId);
+    return snapshotOf(readView(), roomId);
   },
   async getProjectorState(roomId) {
-    const snap = snapshotOf(readDb(), roomId);
+    const snap = snapshotOf(readView(), roomId);
     if (!snap) return null;
     return computeProjectorState({
       room: snap.room,
@@ -305,7 +472,7 @@ export const mockStore: GameStore = {
   kind: "mock-local",
 
   async findRoomByPin(pin) {
-    const db = readDb();
+    const db = readView();
     const room = Object.values(db.rooms).find((r) => r.pin === pin.trim());
     if (!room) return null;
     const preview: RoomPreview = { id: room.id, classroom: room.classroom, phase: room.phase, full: joinedCountOf(db, room.id) >= ROOM_CAPACITY };
@@ -313,18 +480,17 @@ export const mockStore: GameStore = {
   },
 
   async getRoom(roomId) {
-    const db = readDb();
-    const room = db.rooms[roomId];
-    return room ? toRoomState(db, room) : null;
+    await ensureMigrated();
+    const room = getRecord<MockRoom>("room", roomId);
+    return room ? roomStateOf(room, countPlayers(roomId)) : null;
   },
 
   subscribeRoom(roomId, onChange) {
     wire();
     let last = "";
     const push = () => {
-      const db = readDb();
-      const room = db.rooms[roomId];
-      const state = room ? toRoomState(db, room) : null;
+      const room = getRecord<MockRoom>("room", roomId);
+      const state = room ? roomStateOf(room, countPlayers(roomId)) : null;
       const sig = JSON.stringify(state ? { ...state, serverNowMs: 0 } : null);
       if (sig !== last) {
         last = sig;
@@ -332,11 +498,11 @@ export const mockStore: GameStore = {
       }
     };
     listeners.add(push);
+    void ensureMigrated().then(push, push); // ก้อน v1 เดิม (ถ้ามี) ถูกย้ายก่อนอ่านครั้งแรก
     push();
     // รอบเวลา: ให้ทุกเครื่องเห็นการหมดเวลานับถอยหลัง (ปิดด่านจริง) แม้ไม่มีใครแก้ข้อมูล
     const timer = window.setInterval(() => {
-      const db = readDb();
-      const room = db.rooms[roomId];
+      const room = getRecord<MockRoom>("room", roomId);
       if (room?.closing && Date.now() >= room.closing.endsAtMs) void teacher.finalizeClosing(roomId);
       else push();
     }, 500);
@@ -379,16 +545,16 @@ export const mockStore: GameStore = {
   },
 
   async validateSession(session) {
-    const db = readDb();
-    if (!db.rooms[session.roomId]) return "room-gone";
-    const p = db.players[pk(session.roomId, session.studentNumber)];
+    await ensureMigrated();
+    if (!getRecord("room", session.roomId)) return "room-gone";
+    const p = getRecord<MockPlayer>("player", pk(session.roomId, session.studentNumber));
     if (!p) return "room-gone";
     if (p.token !== session.deviceToken) return "unlocked";
     return "ok";
   },
 
   async listMyAttempts(session) {
-    const db = readDb();
+    const db = readView();
     return Object.values(db.attempts)
       .filter((a) => a.roomId === session.roomId && a.player.studentNumber === session.studentNumber)
       .sort((a, b) => a.mission - b.mission || a.attemptNo - b.attemptNo)
@@ -396,7 +562,7 @@ export const mockStore: GameStore = {
   },
 
   async saveAttempt(session, attempt) {
-    mutate((db) => {
+    await mutate((db) => {
       const room = db.rooms[session.roomId];
       const p = db.players[pk(session.roomId, session.studentNumber)];
       if (!room || !p || p.token !== session.deviceToken) return;
@@ -409,12 +575,13 @@ export const mockStore: GameStore = {
   },
 
   async getStandings(session) {
-    return standingsFor(readDb(), session.roomId, { classroom: session.classroom, studentNumber: session.studentNumber });
+    return standingsFor(readView(), session.roomId, { classroom: session.classroom, studentNumber: session.studentNumber });
   },
 
   async getExamState(session, phase) {
-    const db = readDb();
-    return structuredClone(db.exams[ek(session.roomId, session.studentNumber, phase)] ?? defaultExam(phase));
+    await ensureMigrated();
+    const e = getRecord<ExamState>("exam", ek(session.roomId, session.studentNumber, phase));
+    return structuredClone(e ?? defaultExam(phase));
   },
 
   async saveExamDraft(session, phase, patch) {
@@ -443,5 +610,13 @@ export const mockStore: GameStore = {
   teacher,
 };
 
-/** ใช้โดย mock-bots.ts และเทสต์ (ไม่ใช่ส่วนของ interface) */
+/** ใช้โดย bots.ts และเทสต์ (ไม่ใช่ส่วนของ interface) — mutate เป็น async ต้อง await */
 export const mockInternals = { readDb, writeDb, mutate, pk, ek, closeMissionInDb, missionOfPhase };
+
+/**
+ * ตะขอสำหรับ probe/e2e หลายแท็บ (e2e/probe-mock-multitab.mjs): เปิดเฉพาะเมื่อ localStorage มีธง "chemcraft:expose-mock" = "1"
+ * (ธงนี้ตั้งจากสคริปต์ทดสอบเท่านั้น) เผยเฉพาะ store ตัวเดียวกับที่หน้าเว็บใช้อยู่แล้ว ไม่มีสิทธิ์เพิ่ม
+ */
+if (hasStorage() && window.localStorage.getItem("chemcraft:expose-mock") === "1") {
+  (window as unknown as { __chemcraftMock?: unknown }).__chemcraftMock = { mockStore, mockInternals, MOCK_DB_KEY, MOCK_LOCK_NAME, mockLockMode };
+}

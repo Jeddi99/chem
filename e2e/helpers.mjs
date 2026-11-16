@@ -18,8 +18,21 @@ export async function launch() {
 }
 
 export async function newContext(browser, width, height) {
-  return browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, locale: "th-TH" });
+  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, locale: "th-TH" });
+  await ctx.addInitScript(MOCK_HOOK_INIT);
+  return ctx;
 }
+
+/**
+ * ที่เก็บ mock แยกเป็นหนึ่งระเบียนต่อหนึ่งคีย์ (Dev 3 fix 1) — สคริปต์ที่ต้องอ่าน/แทรกข้อมูลตรง ๆ ต้องผ่านตัวอ่าน/เขียนของแอปเอง:
+ *   window.__chemcraftMock.mockInternals.readDb() / .writeDb(db)   (เปิดด้วยธง localStorage "chemcraft:expose-mock"=1 ที่ตั้งตรงนี้)
+ * ใช้ได้เฉพาะหน้าที่โหลดโมดูล store แล้ว (เช่น /dev, /, /projector, /teacher/*) — ห้าม JSON.parse(localStorage.getItem("chemcraft:mock:v1")) อีก
+ */
+export const MOCK_HOOK_INIT = () => {
+  try {
+    localStorage.setItem("chemcraft:expose-mock", "1");
+  } catch {}
+};
 
 export async function shot(page, name) {
   if (!SHOTS_DIR) return;

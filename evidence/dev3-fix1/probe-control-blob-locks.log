@@ -1,0 +1,5 @@
+[probe] BASE=http://localhost:3400 TABS=3 ROUNDS=200 SLEEP_MS=3 MODE=control-blob-locks lockMode=web-locks
+[probe] Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/157.0.0.0 Safari/537.36
+[probe] room=room-1-mwjnd920 pin=291516 เข้าห้องพร้อมกัน 3/3
+[probe] ใช้เวลา 1333 ms · ครั้งที่ทำในฐาน 418/600 · หายต่อแท็บ [27,55,100] · หายรวม 182 จาก 600 · ร่างข้อสอบถอยหลัง/หาย 0/3  · กุญแจเช่าค้าง=ไม่มี
+[probe] CONTROL OK: ก้อนคีย์เดียว = ระเบียนหายจริง (probe จับบั๊กได้)

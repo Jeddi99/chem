@@ -129,7 +129,7 @@ const allSeq = async (fn) => {
 await step("สอบก่อนเรียน: ครูเปิด → ผู้เล่น 3 คนสอบและส่ง → ครูเห็นยังไม่เสร็จ 0", async () => {
   await clickCta("เปิดสอบก่อนเรียน");
   await T.waitForSelector('h2:has-text("สอบก่อนเรียน")');
-  await allSeq(async (p) => {
+  await all(async (p) => { // พร้อมกัน 3 แท็บ (เดิมเลี่ยงด้วยการสอบทีละแท็บเพราะ mock-store เขียนทับกัน — แก้ที่ต้นเหตุแล้ว: Dev 3 fix 1)
     await p.waitForSelector('[data-testid="exam-intro"]', { timeout: 30000 });
     await playExam(p);
   });
@@ -194,7 +194,7 @@ await runMission(4, playMission4, "KMnO₄");
 await step("สอบหลังเรียน: ครูเปิด → ผู้เล่น 3 คนสอบและส่ง", async () => {
   await clickCta("เปิดสอบหลังเรียน");
   await T.waitForSelector('h2:has-text("สอบหลังเรียน")');
-  await allSeq(async (p) => {
+  await all(async (p) => { // พร้อมกัน 3 แท็บ (เดิมเลี่ยงด้วยการสอบทีละแท็บเพราะ mock-store เขียนทับกัน — แก้ที่ต้นเหตุแล้ว: Dev 3 fix 1)
     await p.waitForSelector('[data-testid="exam-intro"][data-phase="post"]', { timeout: 60000 });
     await playExam(p);
   });

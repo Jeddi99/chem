@@ -40,7 +40,7 @@ function parseAdvice() {
 const domainOfCode = (c) => ({ C: "calculation", E: "equipment", P: "procedural" })[c[0]];
 
 // ───────── ตัวช่วยฐานข้อมูล mock ในเบราว์เซอร์ ─────────
-const readDb = (page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) || "null"), DB_KEY);
+const readDb = (page) => page.evaluate((k) => window.__chemcraftMock.mockInternals.readDb(), DB_KEY);
 async function roomIdByPin(page, pin) {
   const db = await readDb(page);
   const room = Object.values(db.rooms).find((r) => r.pin === pin);
@@ -52,7 +52,7 @@ async function roomIdByPin(page, pin) {
 async function injectSpecials(page, rid) {
   await page.evaluate(
     ({ k, rid }) => {
-      const db = JSON.parse(localStorage.getItem(k));
+      const db = window.__chemcraftMock.mockInternals.readDb();
       const room = db.rooms[rid];
       const tpl = (m) => Object.values(db.attempts).find((a) => a.roomId === rid && a.player.studentNumber === 21 && a.mission === m);
       const add = (n, m, no, patch = {}) => {
@@ -85,7 +85,7 @@ async function injectSpecials(page, rid) {
       add(7, 3, 1);
       add(7, 4, 1);
       db.exams[`${rid}|7|pre`] = structuredClone(db.exams[`${rid}|21|pre`]);
-      localStorage.setItem(k, JSON.stringify(db));
+      window.__chemcraftMock.mockInternals.writeDb(db);
     },
     { k: DB_KEY, rid },
   );
@@ -95,7 +95,7 @@ async function injectSpecials(page, rid) {
 async function injectCodeRooms(page, srcRid, codes) {
   await page.evaluate(
     ({ k, srcRid, codes }) => {
-      const db = JSON.parse(localStorage.getItem(k));
+      const db = window.__chemcraftMock.mockInternals.readDb();
       const tpl = (m) => Object.values(db.attempts).find((a) => a.roomId === srcRid && a.player.studentNumber === 21 && a.mission === m);
       codes.forEach((code, idx) => {
         const rid = `adv-${code}`;
@@ -113,7 +113,7 @@ async function injectCodeRooms(page, srcRid, codes) {
           }
         }
       });
-      localStorage.setItem(k, JSON.stringify(db));
+      window.__chemcraftMock.mockInternals.writeDb(db);
     },
     { k: DB_KEY, srcRid, codes },
   );
@@ -463,7 +463,7 @@ try {
     // ผู้เล่นเลขที่ 3 เริ่มด่าน 1 แล้วยังไม่จบ (ครั้งที่ค้าง)
     await live.page.evaluate(
       ({ k, rid }) => {
-        const db = JSON.parse(localStorage.getItem(k));
+        const db = window.__chemcraftMock.mockInternals.readDb();
         const room = db.rooms[rid];
         const t = structuredClone(Object.values(db.attempts).find((a) => a.roomId === rid && a.player.studentNumber === 21));
         t.id = `${rid}|inj|3|1|1`;
@@ -471,7 +471,7 @@ try {
         Object.assign(t, { status: "incomplete", result: null, durationSec: null, endedAtMs: null, inProgress: true });
         db.attempts[t.id] = t;
         db.players[`${rid}|3`] = { roomId: rid, classroom: room.classroom, studentNumber: 3, token: "inj-3", joinedPhase: "lobby", joinedAtMs: Date.now(), bot: true };
-        localStorage.setItem(k, JSON.stringify(db));
+        window.__chemcraftMock.mockInternals.writeDb(db);
       },
       { k: DB_KEY, rid: liveRid },
     );
