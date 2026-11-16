@@ -1,0 +1,187 @@
+/*
+ * จอโปรเจกเตอร์ 1920×1080 ของ ChemCraft Lab
+ * สกัดจาก design/r2-full/projector/{01-lobby,02-progress,03-podium}.html — CSS ฐานของทั้ง 3 หน้าเหมือนกันทุกไบต์ จึงรวมเป็นไฟล์เดียว
+ * ทุก selector อยู่ใต้ .pg-projector (คลาสชื่อซ้ำกับหน้านักเรียน/หน้าครูแต่นิยามต่างกัน) ตัวแปรสีย้ายจาก :root มาไว้ที่ .pg-projector
+ * ตัดส่วน "mock viewer chrome" ของแบบ (.mockbar .notes .viewer .phone ฯลฯ) ออก — ไม่ใช่ส่วนของแอป
+ * ส่วนท้ายไฟล์ = ส่วนที่เพิ่มเอง (แท่นรางวัลเล่นจริง/ภาพจบ ฯลฯ) ดูหัวข้อ "เพิ่มจากแบบ"
+ */
+@font-face{font-family:"IBM Plex Sans Thai";font-weight:400;font-style:normal;font-display:swap;src:url(/fonts/IBMPlexSansThai-Regular.woff2) format("woff2");}
+@font-face{font-family:"IBM Plex Sans Thai";font-weight:600;font-style:normal;font-display:swap;src:url(/fonts/IBMPlexSansThai-SemiBold.woff2) format("woff2");}
+
+/* หน้านี้เป็นจอเต็ม (ไม่มี tailwind preflight ในกลุ่มนี้): รีเซ็ตขั้นต่ำเท่าที่แบบมี */
+html:has(.pg-projector),body:has(.pg-projector){margin:0;height:100%;overflow:hidden;background:#C9D5DB}
+.pg-projector{position:fixed;inset:0;overflow:hidden;background:var(--paper-3);color:var(--ink);font-family:var(--font-body);font-size:var(--text-md);line-height:1.5;-webkit-font-smoothing:antialiased}
+.pg-projector,.pg-projector *,.pg-projector *::before,.pg-projector *::after{box-sizing:border-box}
+.pg-projector :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.pg-projector svg{display:block}
+.pg-projector h1,.pg-projector h2,.pg-projector h3,.pg-projector p{text-wrap:pretty}
+.pg-projector h1,.pg-projector h2,.pg-projector h3{text-wrap:balance}
+.pg-projector h1,.pg-projector h2,.pg-projector h3,.pg-projector p,.pg-projector ol{margin:0}
+.pg-projector .num{font-variant-numeric:tabular-nums}
+.pg-projector .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.pg-projector ::selection{background:var(--accent-soft);color:var(--ink)}
+
+.pg-projector{
+  --paper:#EEF2F4; --paper-2:#DFE7EB; --paper-3:#C9D5DB; --card:#F8FAFB; --card-2:#EDF2F4;
+  --ink:#14232B; --ink-2:#2F434B; --muted:#4D6169; --rule:#B4C3CA; --rule-2:#D3DDE2;
+  --accent:#0F6E7D; --accent-ink:#F4FAFB; --accent-soft:#CFE5E9; --focus:#0B57D0;
+  --warn:#9A3412; --warn-bg:#FBE6D5; --warn-rule:#E2A77C; --ok:#1B6B45; --ok-bg:#D8EEDF; --ok-rule:#8FC3A3;
+  --danger:#8F1D1D; --danger-bg:#FBE3E3; --danger-rule:#D99A9A;
+  --lcd-bg:#C6D2BA; --lcd-ink:#1F2B1C; --salt:#F7F9FA; --glass:#D6EAF0; --liquid:#86C5D8;
+  --perm:#6B2F86; --perm-soft:#E9DAF0; --perm-liquid:#B48ACB;
+  --font-body:"IBM Plex Sans Thai","Sukhumvit Set","Thonburi","Noto Sans Thai",system-ui,sans-serif;
+  --font-display:var(--font-body); --font-outlier:var(--font-body);
+  --text-xs:.75rem; --text-sm:.8125rem; --text-md:.9375rem; --text-lg:1.0625rem; --text-xl:1.25rem; --text-2xl:1.75rem; --text-3xl:2.25rem;
+  --radius-card:12px; --radius-pill:999px; --rule-hair:1px;
+  --ease-out:cubic-bezier(.16,1,.3,1); --dur-micro:120ms; --dur-short:220ms;
+  --lvl:28px; --mass:2.338; --k:1;
+  --wash:rgba(15,110,125,.12); --cap-bg:rgba(248,250,251,.88); --sheet-shadow:rgba(20,35,43,.10); --accent-press:#0B5A67; --margin-line:#D8A9A0; --slip:#F4F4EC; --mock-shadow:rgba(20,24,28,.28); --scrim:rgba(20,35,43,.45);
+  --mock-bg:#F8FAFB; --mock-ink:#14232B; --mock-rule:#B4C3CA; --mock-chip:#DFE7EB; --mock-stage:#C9D5DB; --mock-frame:#14232B; --mock-muted:#4D6169; --mock-font:var(--font-body);
+}
+.pg-projector{--white:#FFFFFF;--lcd-edge:rgba(31,43,28,.28);--lcd-seg:rgba(255,255,255,.18);--shadow-dlg:rgba(20,35,43,.30);--cat-equip:#5B6F2A;--cat-proc:#8A5A12;--cat-calc-bg:#D6EBEE;--cat-equip-bg:#E6EBCB;--cat-equip-rule:#8E9F52;--cat-proc-bg:#F2E3C6;--cat-proc-rule:#C09A52;--warn-track:#F1D2B8;--shadow-pop:rgba(20,35,43,.28);--shadow-toast:rgba(20,35,43,.35)}
+.pg-projector .stage{font-size:32px;line-height:1.35}
+.pg-projector .screen{background:var(--paper);overflow:hidden}
+.pg-projector .prj{display:flex;flex-direction:column;height:100%;position:relative}
+.pg-projector .bar{height:104px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 64px;background:var(--card);border-bottom:2px solid var(--rule)}
+.pg-projector .brand{display:flex;align-items:center;gap:20px;font-weight:600;font-size:40px;letter-spacing:.01em}
+.pg-projector .brand .mk{width:60px;height:60px;border-radius:14px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center}
+.pg-projector .brand .room{margin-left:12px;padding-left:28px;border-left:2px solid var(--rule);font-weight:400;color:var(--ink-2);font-size:36px}
+.pg-projector .pinchip{display:flex;align-items:center;gap:20px;border:2px solid var(--rule);border-radius:16px;padding:8px 24px;background:var(--paper);font-size:30px;color:var(--ink-2)}
+.pg-projector .pinchip b{font-size:44px;letter-spacing:.08em;color:var(--ink);font-weight:600}
+.pg-projector .offline{flex:none;height:80px;display:flex;align-items:center;justify-content:center;gap:20px;background:var(--danger-bg);color:var(--danger);border-bottom:3px solid var(--danger-rule);font-size:34px;font-weight:600}
+.pg-projector .offline+.body{opacity:.86}
+.pg-projector .body{flex:1;min-height:0;display:flex;flex-direction:column}
+.pg-projector .kick{font-size:34px;color:var(--ink-2);margin:0}
+.pg-projector .h1p{font-size:64px;line-height:1.15;font-weight:600;margin:0;letter-spacing:-.005em}
+/* LCD digits: same panel as the digital balance on the bench */
+.pg-projector .lcd{display:flex;gap:14px;padding:22px 26px;background:var(--lcd-bg);border-radius:20px;box-shadow:inset 0 0 0 3px var(--lcd-edge)}
+.pg-projector .lcd .dg{width:150px;height:238px;display:grid;place-items:center;background:var(--lcd-seg);border-radius:12px;font-size:210px;line-height:1;font-weight:600;color:var(--lcd-ink);font-variant-numeric:tabular-nums}
+.pg-projector .lcd .gap{width:26px}
+.pg-projector .qrcard{background:var(--white);border:2px solid var(--rule);border-radius:20px;padding:20px;display:flex;flex-direction:column;align-items:center;gap:12px}
+.pg-projector .qrcard p{margin:0;font-size:32px;color:var(--ink-2);text-align:center}
+.pg-projector .steps3{display:flex;gap:28px;margin:0;padding:0;list-style:none}
+.pg-projector .steps3 li{display:flex;align-items:center;gap:16px;font-size:34px}
+.pg-projector .steps3 .n{width:56px;height:56px;border-radius:50%;background:var(--ink);color:var(--paper);display:grid;place-items:center;font-weight:600;font-size:32px;flex:none}
+.pg-projector .joinbar{display:flex;gap:40px;align-items:stretch;padding:28px 64px 40px;background:var(--card-2);border-top:2px solid var(--rule);height:372px}
+.pg-projector .joincount{width:430px;flex:none;display:flex;flex-direction:column;justify-content:center}
+.pg-projector .joincount .big{font-size:190px;line-height:1;font-weight:600;font-variant-numeric:tabular-nums}
+.pg-projector .joincount .lab{font-size:38px;color:var(--ink-2)}
+.pg-projector .chips{flex:1;display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start}
+.pg-projector .chip{width:78px;height:64px;border-radius:12px;background:var(--card);border:2px solid var(--rule);display:grid;place-items:center;font-size:34px;font-weight:600;font-variant-numeric:tabular-nums}
+.pg-projector .chips-empty{flex:1;border:3px dashed var(--rule);border-radius:16px;display:grid;place-items:center;font-size:36px;color:var(--ink-2);text-align:center;padding:0 40px}
+/* progress */
+.pg-projector .stepper{display:flex;align-items:center;gap:0;padding:34px 64px 0;margin:0;list-style:none}
+.pg-projector .stepper li{display:flex;align-items:center;gap:14px;font-size:32px;color:var(--muted);flex:1;position:relative}
+.pg-projector .stepper li:not(:last-child)::after{content:"";flex:1;height:4px;background:var(--rule);margin:0 16px;border-radius:2px}
+.pg-projector .stepper .sn{width:56px;height:56px;border-radius:50%;border:3px solid var(--rule);display:grid;place-items:center;font-weight:600;flex:none;background:var(--card);color:var(--ink-2);font-size:30px}
+.pg-projector .stepper .past{color:var(--ink-2)}
+.pg-projector .stepper .past .sn{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.pg-projector .stepper .past:not(:last-child)::after{background:var(--accent)}
+.pg-projector .stepper .now{color:var(--ink);font-weight:600}
+.pg-projector .stepper .now .sn{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.pg-projector .stepper li:last-child{flex:none}
+.pg-projector .pmain{flex:1;min-height:0;display:flex;gap:40px;padding:30px 64px 40px}
+.pg-projector .panel{background:var(--card);border:2px solid var(--rule);border-radius:20px}
+.pg-projector .rackp{flex:1;min-width:0;padding:26px 36px;display:flex;flex-direction:column;gap:16px}
+.pg-projector .rackp h2,.pg-projector .stat h2{font-size:42px;margin:0;font-weight:600}
+.pg-projector .rack{display:flex;flex-direction:column;gap:16px;align-items:center;margin-top:auto;margin-bottom:auto}
+.pg-projector .rrow{display:flex;gap:18px;padding-bottom:12px;border-bottom:10px solid var(--paper-3);border-radius:0 0 6px 6px}
+.pg-projector .tb{flex:none}
+.pg-projector .legend3{display:flex;gap:44px;font-size:30px;color:var(--ink-2);align-items:center}
+.pg-projector .legend3 span{display:flex;align-items:center;gap:12px}
+.pg-projector .stat{width:680px;flex:none;padding:36px 44px;display:flex;flex-direction:column;gap:18px;justify-content:center}
+.pg-projector .stat .big{font-size:220px;line-height:1;font-weight:600;font-variant-numeric:tabular-nums}
+.pg-projector .stat .big small{font-size:56px;font-weight:400;color:var(--ink-2);margin-left:12px}
+.pg-projector .stat p{margin:0;font-size:36px;color:var(--ink-2)}
+.pg-projector .pbar{height:28px;border-radius:14px;background:var(--paper-2);overflow:hidden;margin-top:6px}
+.pg-projector .pbar i{display:block;height:100%;background:var(--accent)}
+.pg-projector .pill{display:inline-flex;align-items:center;gap:12px;padding:6px 22px;border-radius:999px;font-size:32px;font-weight:600;align-self:flex-start}
+.pg-projector .pill.ok{background:var(--ok-bg);color:var(--ok);border:2px solid var(--ok-rule)}
+.pg-projector .pill.warn{background:var(--warn-bg);color:var(--warn);border:2px solid var(--warn-rule)}
+.pg-projector .pill.info{background:var(--accent-soft);color:var(--ink);border:2px solid var(--accent)}
+.pg-projector .cdring{position:relative;width:360px;height:360px;align-self:center;margin:6px 0}
+.pg-projector .cdring svg{position:absolute;inset:0}
+.pg-projector .cdring .t{position:absolute;inset:0;display:grid;place-items:center;font-size:150px;font-weight:600;font-variant-numeric:tabular-nums}
+.pg-projector .cdring .t small{display:block;font-size:34px;font-weight:400;color:var(--ink-2);text-align:center;margin-top:-18px}
+.pg-projector .rows2{display:flex;gap:28px}
+.pg-projector .rows2>div{flex:1;border-radius:16px;padding:14px 22px;border:2px solid var(--rule);background:var(--paper)}
+.pg-projector .rows2 b{display:block;font-size:76px;line-height:1.1;font-variant-numeric:tabular-nums}
+.pg-projector .rows2 span{font-size:30px;color:var(--ink-2)}
+/* podium */
+.pg-projector .podium{flex:1;display:flex;flex-direction:column;align-items:center;padding:36px 64px 0;min-height:0}
+.pg-projector .podium .head{text-align:center;display:flex;flex-direction:column;gap:6px}
+.pg-projector .stagepod{flex:1;display:flex;align-items:flex-end;justify-content:center;gap:28px;width:100%;margin-top:8px;border-bottom:14px solid var(--paper-3)}
+.pg-projector .slot{width:480px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
+.pg-projector .tag{width:330px;background:var(--lcd-bg);border-radius:18px;box-shadow:inset 0 0 0 3px var(--lcd-edge);padding:14px 18px 8px;text-align:center;margin-bottom:18px;color:var(--lcd-ink)}
+.pg-projector .tag span{display:block;font-size:34px}
+.pg-projector .tag b{display:block;font-size:150px;line-height:1.05;font-weight:600;font-variant-numeric:tabular-nums}
+.pg-projector .slot.r1 .tag{width:390px}
+.pg-projector .slot.r1 .tag b{font-size:190px}
+.pg-projector .ped{width:100%;border-radius:16px 16px 0 0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:16px;font-size:40px;font-weight:600;transform-origin:50% 100%;line-height:1.2}
+.pg-projector .ped b{font-size:150px;line-height:1;font-weight:600;margin:0}
+.pg-projector .slot.r1 .ped{height:400px;background:var(--accent);color:var(--accent-ink)}
+.pg-projector .slot.r2 .ped{height:320px;background:var(--accent-soft);color:var(--ink);border:2px solid var(--accent);border-bottom:0}
+.pg-projector .slot.r3 .ped{height:250px;background:var(--paper-2);color:var(--ink);border:2px solid var(--rule);border-bottom:0}
+.pg-projector .slot.empty .tag{visibility:hidden}
+.pg-projector .slot.empty .ped{background:transparent;border:3px dashed var(--rule);border-bottom:0;color:var(--muted)}
+.pg-projector .slot.empty .ped b{opacity:.75}
+.pg-projector .foot{height:104px;flex:none;display:flex;align-items:center;justify-content:center;font-size:34px;color:var(--ink-2);background:var(--card);border-top:2px solid var(--rule)}
+
+/* ================= เพิ่มจากแบบ (ไม่มีในไฟล์ HTML ของแบบ) ================= */
+
+/* เวทีขนาดออกแบบ 1920×1080 ย่อ/ขยายให้พอดีหน้าต่างด้วย --k (คำนวณใน ProjectorApp: min(กว้าง/1920, สูง/1080)) — ที่ 1920×1080 จริง k = 1 */
+.pg-projector .stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;margin:-540px 0 0 -960px;transform:scale(var(--k,1));transform-origin:50% 50%;background:var(--paper);overflow:hidden;font-size:32px;line-height:1.35}
+.pg-projector .screen{position:absolute;inset:0}
+
+/* class แทน inline style ของแบบ */
+.pg-projector .hdr-note{font-size:34px;color:var(--ink-2)}
+.pg-projector .lobby-main{flex:1;min-height:0;display:flex;align-items:center;justify-content:space-between;padding:0 96px 0 64px;gap:40px}
+.pg-projector .lobby-left{display:flex;flex-direction:column;gap:28px}
+.pg-projector .joincount .big .unit{font-size:56px;font-weight:400;color:var(--ink-2);margin-left:14px}
+.pg-projector .qrcard .url{font-size:30px}
+.pg-projector .rows2.mt{margin-top:12px}
+.pg-projector .stat p.mt{margin-top:14px}
+.pg-projector .rack-empty{margin:auto;font-size:36px;color:var(--ink-2);text-align:center}
+
+/* ข้อความเต็มจอ (ยังไม่ได้ใส่รหัสครู / ไม่พบห้อง / กำลังโหลด) — ไม่อยู่ในแบบ ใช้องค์ประกอบเดียวกับ .kick/.h1p/.pill */
+.pg-projector .msgbox{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;text-align:center;padding:0 160px}
+.pg-projector .msgbox .h1p{font-size:56px}
+.pg-projector .btn{display:inline-flex;align-items:center;gap:14px;min-height:80px;padding:12px 40px;border-radius:16px;background:var(--accent);color:var(--accent-ink);font-size:36px;font-weight:600;text-decoration:none;border:2px solid var(--accent)}
+.pg-projector .btn:hover{background:var(--accent-press)}
+
+/* วงแหวนนับถอยหลัง: ขยับต่อเนื่องใน 1 วินาที (ลดการเคลื่อนไหว = ขยับทีละวินาที ไม่มี transition) */
+.pg-projector .cdring .arc{transition:stroke-dasharray 1s linear}
+
+/* ป้ายเลขที่หลายเลข (เสมอกัน = หลายเลขบนแท่นเดียวกัน) — แบบกำหนดแค่ "แสดงเลขที่สองเลขบนแท่นเดียวกัน" จึงย่อขนาดเลขตามจำนวน */
+.pg-projector .tag .nums{display:flex;flex-wrap:wrap;justify-content:center;column-gap:20px}
+.pg-projector .tag .nums b{display:block}
+.pg-projector .slot .tag[style] b{font-size:var(--fs)}
+
+/* แท่นเส้นประที่อยู่ใต้แท่นจริงระหว่างเล่นแอนิเมชัน = "ภาพที่ 1 เตรียมประกาศ" (หายไปเมื่อแท่นจริงเริ่มโผล่) */
+.pg-projector .slot{position:relative}
+.pg-projector .slot[class] .ped.ghost{position:absolute;left:0;right:0;bottom:0;width:auto;background:transparent;border:3px dashed var(--rule);border-bottom:0;color:var(--muted);transform:none}
+.pg-projector .ped.ghost b{opacity:.75}
+
+/* แท่นรางวัลเล่นจริง: เวลาตามแบบ (SPEC ข้อ 6) บวก --off (ลบ = เริ่มกลางทางเมื่อเปิดจอทีหลัง) */
+@keyframes pgp-rise{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes pgp-drop{0%{transform:translateY(-160px);opacity:0}60%{opacity:1}78%{transform:translateY(10px)}100%{transform:none;opacity:1}}
+@keyframes pgp-lift{0%{transform:scale(1)}40%{transform:scale(1.05)}100%{transform:scale(1)}}
+@keyframes pgp-fadein{from{opacity:0}to{opacity:1}}
+@keyframes pgp-gone{from{opacity:1}to{opacity:0}}
+.pg-projector .play .slot.r3 .ped:not(.ghost){animation:pgp-rise 700ms var(--ease-out) calc(1.2s + var(--off,0s)) both}
+.pg-projector .play .slot.r3 .tag{animation:pgp-drop 700ms var(--ease-out) calc(2.0s + var(--off,0s)) both}
+.pg-projector .play .slot.r2 .ped:not(.ghost){animation:pgp-rise 800ms var(--ease-out) calc(4.0s + var(--off,0s)) both}
+.pg-projector .play .slot.r2 .tag{animation:pgp-drop 700ms var(--ease-out) calc(4.9s + var(--off,0s)) both}
+.pg-projector .play .slot.r1 .ped:not(.ghost){animation:pgp-rise 900ms var(--ease-out) calc(7.2s + var(--off,0s)) both}
+.pg-projector .play .slot.r1 .tag{animation:pgp-drop 800ms var(--ease-out) calc(8.2s + var(--off,0s)) both,pgp-lift 700ms ease-out calc(9.1s + var(--off,0s)) 1}
+.pg-projector .play .slot.r3 .ped.ghost{animation:pgp-gone 1ms linear calc(1.2s + var(--off,0s)) both}
+.pg-projector .play .slot.r2 .ped.ghost{animation:pgp-gone 1ms linear calc(4.0s + var(--off,0s)) both}
+.pg-projector .play .slot.r1 .ped.ghost{animation:pgp-gone 1ms linear calc(7.2s + var(--off,0s)) both}
+.pg-projector .play .foot{animation:pgp-fadein 600ms ease-out calc(10s + var(--off,0s)) both}
+
+/* R-13 ลดการเคลื่อนไหว: ไม่มีแอนิเมชันต่อเนื่อง (แท่นรางวัลแสดงภาพจบทันที — ฝั่ง JS ไม่ใส่ .play ให้อยู่แล้ว ที่นี่กันซ้ำ) วงแหวนขยับทีละวินาที */
+@media (prefers-reduced-motion:reduce){
+  .pg-projector .play *{animation:none!important}
+  .pg-projector .play .ped.ghost{display:none}
+  .pg-projector .cdring .arc{transition:none}
+}

@@ -342,6 +342,9 @@ export class PgStore {
     await this.tx(async (q) => {
       // ล็อกร่วม (for share) แถวห้อง: ผู้เล่นหลายคนเขียนพร้อมกันได้ แต่ครูปิดด่าน (for update) ต้องรอจนเขียนเสร็จ → ไม่มีครั้งที่ค้างหลุดรอดหลังปิดด่าน
       await q.query("select 1 from public.rooms where id = $1 for share", [roomIdForLock]);
+      // เรียงคิวการบันทึกของครั้งเดียวกัน (ห้อง+เลขที่+ด่าน+ครั้งที่): ถ้าส่งพร้อมกันสองคำขอ (เช่น ส่งทันที + ส่งตอนปิดหน้า) การ insert ครั้งใหม่ชนกันที่
+      // unique index ตัวที่สอง (attempts_unique) ซึ่ง ON CONFLICT (id) ไม่ครอบคลุม → duplicate key / deadlock; ล็อกแบบ advisory ในทรานแซกชันกันได้ (ใช้ได้กับ pooler โหมด transaction)
+      await q.query("select pg_advisory_xact_lock(hashtextextended($1, 0))", [idOf(roomIdForLock, n, clean.mission, clean.attemptNo)]);
       const { room } = await this.authPlayer(q, session);
       const id = idOf(room.id, n, clean.mission, clean.attemptNo);
       const { rows: prevRows } = await q.query<{ in_progress: boolean; seed: string }>("select in_progress, seed from public.attempts where id = $1 for update", [id]);
@@ -485,33 +488,38 @@ export class PgStore {
 
     openNextPhase: async (roomId: string): Promise<RoomState> => {
       const id = cleanRoomId(roomId);
-      const room = await this.tx(async (q) => {
+      const { room, changed } = await this.tx(async (q) => {
         const cur = await this.roomRow(q, id, true);
         if (!cur) throw new BadRequestError("ไม่พบห้องเกม");
+        const i = phaseIdx(cur.phase);
+        // ขั้นสุดท้ายแล้ว (ปิดห้อง): ไม่ทำอะไร ไม่เพิ่ม rev ไม่ส่งกริ่ง (กริ่งหนึ่งครั้ง = ข้อความถึงผู้รับทั้งห้อง)
+        if (!(i >= 0 && i < PHASE_ORDER.length - 1)) return { room: cur, changed: false };
         const m = missionOfPhase(cur.phase);
         // ข้ามไปขั้นถัดไปโดยด่านเดิมยังไม่ปิด → ปิดด่านให้ก่อน (ครั้งที่ค้างเป็น "ไม่เสร็จ")
         if (m && !cur.closed_missions.includes(m)) await this.closeMissionTx(q, id, m);
-        const i = phaseIdx(cur.phase);
-        const next = i >= 0 && i < PHASE_ORDER.length - 1 ? PHASE_ORDER[i + 1] : cur.phase;
+        const next = PHASE_ORDER[i + 1];
         await q.query(`update public.rooms set phase = $2, closing_mission = null, closing_ends_at = null, projector = '{"mode":"auto"}'::jsonb, rev = rev + 1 where id = $1`, [id, next]);
-        return (await this.roomRow(q, id))!;
+        return { room: (await this.roomRow(q, id))!, changed: true };
       });
-      this.ring(id, Number(room.rev));
+      if (changed) this.ring(id, Number(room.rev));
       return toRoomState(room);
     },
 
     startClosing: async (roomId: string, mission: MissionId): Promise<RoomState> => {
       const id = cleanRoomId(roomId);
       if (![1, 2, 3, 4].includes(mission)) throw new BadRequestError("ด่านไม่ถูกต้อง");
-      const room = await this.tx(async (q) => {
+      const { room, changed } = await this.tx(async (q) => {
         const cur = await this.roomRow(q, id, true);
         if (!cur) throw new BadRequestError("ไม่พบห้องเกม");
+        let didChange = false;
+        // ต้องเป็นด่านของขั้นปัจจุบัน ยังไม่ปิด และยังไม่มีนับถอยหลัง (กดซ้ำ = ไม่เลื่อนเวลา ไม่ส่งกริ่งซ้ำ)
         if (cur.closing_mission === null && !cur.closed_missions.includes(mission) && cur.phase === `mission-${mission}`) {
           await q.query(`update public.rooms set closing_mission = $2, closing_ends_at = now() + ($3::int * interval '1 millisecond'), rev = rev + 1 where id = $1`, [id, mission, CLOSING_COUNTDOWN_MS]);
+          didChange = true;
         }
-        return (await this.roomRow(q, id))!;
+        return { room: (await this.roomRow(q, id))!, changed: didChange };
       });
-      this.ring(id, Number(room.rev));
+      if (changed) this.ring(id, Number(room.rev));
       return toRoomState(room);
     },
 
@@ -526,13 +534,15 @@ export class PgStore {
     closeNow: async (roomId: string, mission: MissionId): Promise<RoomState> => {
       const id = cleanRoomId(roomId);
       if (![1, 2, 3, 4].includes(mission)) throw new BadRequestError("ด่านไม่ถูกต้อง");
-      const room = await this.tx(async (q) => {
+      const { room, changed } = await this.tx(async (q) => {
         const cur = await this.roomRow(q, id, true);
         if (!cur) throw new BadRequestError("ไม่พบห้องเกม");
+        // ด่านนี้ปิดไปแล้ว (ครั้งที่ค้างถูกปิดพร้อมกันในธุรกรรมเดียวกันตอนนั้น) → ไม่ทำซ้ำ ไม่ส่งกริ่ง
+        if (cur.closed_missions.includes(mission)) return { room: cur, changed: false };
         await this.closeMissionTx(q, id, mission);
-        return (await this.roomRow(q, id))!;
+        return { room: (await this.roomRow(q, id))!, changed: true };
       });
-      this.ring(id, Number(room.rev));
+      if (changed) this.ring(id, Number(room.rev));
       return toRoomState(room);
     },
 
@@ -545,8 +555,8 @@ export class PgStore {
 
     deleteRoom: async (roomId: string): Promise<void> => {
       const id = cleanRoomId(roomId);
-      await this.pool.query("delete from public.rooms where id = $1", [id]); // ลบต่อเนื่อง: players → attempts, exams
-      this.ring(id, -1);
+      const res = await this.pool.query("delete from public.rooms where id = $1", [id]); // ลบต่อเนื่อง: players → attempts, exams
+      if ((res.rowCount ?? 0) > 0) this.ring(id, -1);
     },
 
     listPlayers: async (roomId: string): Promise<Array<PlayerRef & { deviceLocked: boolean }>> => {

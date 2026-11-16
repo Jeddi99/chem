@@ -14,12 +14,34 @@ export const PROGRESS_MIN_INTERVAL_MS = 5000;
 const STANDINGS_TTL_MS = 5000;
 const POLL_BASE_MS = 12_000;
 const POLL_JITTER_MS = 3_000;
-const BELL_JITTER_MS = 1_000;
+/** หน่วงสุ่มหลังได้กริ่ง (ให้ผู้เล่นทั้งห้องไม่อ่านพร้อมกัน) */
+const BELL_JITTER_MS = 3_000;
+/** ครั้งที่เพิ่งเริ่ม (ยังไม่มีการกระทำ) ส่งหน่วงสุ่ม 0-6 วินาที — ไม่ให้ทั้งห้องส่งพร้อมกันในวินาทีที่ครูเปิดขั้น (ครั้งที่จบแล้วส่งทันที) */
+export const NEW_ATTEMPT_JITTER_MS = 6_000;
+/** ผลตรวจเซสชัน "ok" เก็บไว้ 10 วินาที (หน้านักเรียนถามทุก 3 วินาที — ไม่ต้องยิงเซิร์ฟเวอร์ทุกครั้ง) */
+const VALIDATE_TTL_MS = 10_000;
 
 export interface RemoteStoreOptions {
   supabase: { url: string; anonKey: string } | null;
   fetchImpl?: typeof fetch;
   now?: () => number;
+  /** หน่วงสุ่มหลังได้กริ่งก่อนอ่านซ้ำ (ค่าเริ่มต้น BELL_JITTER_MS) */
+  bellJitterMs?: number;
+  /** หน่วงสุ่มก่อนส่งครั้งที่เพิ่งเริ่ม (ค่าเริ่มต้น NEW_ATTEMPT_JITTER_MS) */
+  newAttemptJitterMs?: number;
+  /** ตัวเชื่อมกริ่งแทน supabase-js (เทสต์/scripts/load-sim) — ต้องเรียก onBell เมื่อได้กริ่ง และคืนฟังก์ชันตัดการเชื่อมต่อ */
+  connectBell?: (roomId: string, onBell: () => void, isStopped: () => boolean) => (() => void) | Promise<() => void>;
+}
+
+/** ต่อช่อง Broadcast `room:<id>` ด้วย supabase-js (dynamic import — ไม่เข้าบันเดิลหลัก) */
+async function connectSupabaseBell(sb: { url: string; anonKey: string }, roomId: string, onBell: () => void, isStopped: () => boolean): Promise<() => void> {
+  const { createClient } = await import("@supabase/supabase-js");
+  if (isStopped()) return () => undefined;
+  const client = createClient(sb.url, sb.anonKey, { auth: { persistSession: false, autoRefreshToken: false }, realtime: { params: { eventsPerSecond: 2 } } });
+  const channel = client.channel(`room:${roomId}`, { config: { broadcast: { self: false } } });
+  channel.on("broadcast", { event: "rev" }, onBell);
+  channel.subscribe();
+  return () => void client.removeChannel(channel);
 }
 
 export class RemoteStore implements GameStore {
@@ -27,6 +49,8 @@ export class RemoteStore implements GameStore {
   readonly teacher = getTeacherOps();
   private readonly fetchImpl: typeof fetch;
   private readonly now: () => number;
+  private readonly bellJitterMs: number;
+  private readonly newAttemptJitterMs: number;
   /** จำนวนคำขอ HTTP ที่ส่งออกไป (ใช้ในสคริปต์วัดโหลด/เทสต์) */
   sent = 0;
   private pending = new Map<string, { session: PlayerSession; attempt: StoredAttempt }>();
@@ -37,6 +61,8 @@ export class RemoteStore implements GameStore {
   constructor(private readonly opts: RemoteStoreOptions) {
     this.fetchImpl = opts.fetchImpl ?? ((...a) => fetch(...a));
     this.now = opts.now ?? (() => Date.now());
+    this.bellJitterMs = opts.bellJitterMs ?? BELL_JITTER_MS;
+    this.newAttemptJitterMs = opts.newAttemptJitterMs ?? NEW_ATTEMPT_JITTER_MS;
     if (typeof window !== "undefined") {
       window.addEventListener("pagehide", () => void this.flushAll(true));
       document.addEventListener("visibilitychange", () => {
@@ -81,7 +107,7 @@ export class RemoteStore implements GameStore {
         // นับถอยหลังปิดด่าน: อ่านอีกครั้งหลังหมดเวลา (เซิร์ฟเวอร์ปิดด่านให้เองตอนอ่านหลังหมดเวลา)
         if (endTimer) clearTimeout(endTimer);
         if (room?.closing) {
-          const wait = Math.max(0, room.closing.endsAtMs - room.serverNowMs) + 400 + Math.random() * BELL_JITTER_MS;
+          const wait = Math.max(0, room.closing.endsAtMs - room.serverNowMs) + 400 + Math.random() * this.bellJitterMs;
           endTimer = setTimeout(() => void read(), wait);
         }
       } catch {
@@ -98,21 +124,18 @@ export class RemoteStore implements GameStore {
     void read();
     schedulePoll();
 
-    const sb = this.opts.supabase;
-    if (sb) {
+    // ตัวเชื่อมกริ่ง Realtime: ค่าเริ่มต้น = supabase-js (เมื่อมี supabase) — ฉีด connectBell เองได้เพื่อเทสต์/จำลองโหลดโดยไม่ต่อเครือข่ายจริง
+    const connect = this.opts.connectBell ?? (this.opts.supabase ? (id: string, onBell: () => void, isStopped: () => boolean) => connectSupabaseBell(this.opts.supabase!, id, onBell, isStopped) : null);
+    if (connect) {
+      const onBell = () => {
+        if (bellTimer) clearTimeout(bellTimer);
+        bellTimer = setTimeout(() => void read(), Math.random() * this.bellJitterMs);
+      };
       void (async () => {
         try {
-          const { createClient } = await import("@supabase/supabase-js");
-          if (stopped) return;
-          const client = createClient(sb.url, sb.anonKey, { auth: { persistSession: false, autoRefreshToken: false }, realtime: { params: { eventsPerSecond: 2 } } });
-          const channel = client.channel(`room:${roomId}`, { config: { broadcast: { self: false } } });
-          channel.on("broadcast", { event: "rev" }, () => {
-            if (bellTimer) clearTimeout(bellTimer);
-            bellTimer = setTimeout(() => void read(), Math.random() * BELL_JITTER_MS);
-          });
-          channel.subscribe();
-          channelCleanup = () => void client.removeChannel(channel);
-          if (stopped) channelCleanup();
+          const cleanup = await connect(roomId, onBell, () => stopped);
+          if (stopped) cleanup();
+          else channelCleanup = cleanup;
         } catch {
           /* ไม่มี Realtime = ใช้ polling อย่างเดียว */
         }
@@ -130,8 +153,15 @@ export class RemoteStore implements GameStore {
   joinRoom(input: { pin: string; studentNumber: number; deviceToken: string }): Promise<JoinResult> {
     return this.play("joinRoom", input);
   }
-  validateSession(session: PlayerSession): Promise<"ok" | "unlocked" | "room-gone"> {
-    return this.play("validateSession", session);
+  private validCache = new Map<string, number>();
+  async validateSession(session: PlayerSession): Promise<"ok" | "unlocked" | "room-gone"> {
+    const key = `${session.roomId}:${session.studentNumber}:${session.deviceToken}`;
+    const at = this.validCache.get(key);
+    if (at !== undefined && this.now() - at < VALIDATE_TTL_MS) return "ok";
+    const r = await this.play<"ok" | "unlocked" | "room-gone">("validateSession", session);
+    if (r === "ok") this.validCache.set(key, this.now());
+    else this.validCache.delete(key);
+    return r;
   }
 
   async listMyAttempts(session: PlayerSession): Promise<StoredAttempt[]> {
@@ -147,13 +177,14 @@ export class RemoteStore implements GameStore {
     const key = `${session.roomId}:${session.studentNumber}:${attempt.id}`;
     this.pending.set(key, { session, attempt });
     const last = this.lastSentAt.get(key);
-    const immediate = last === undefined || !attempt.inProgress;
-    const due = last === undefined ? 0 : last + PROGRESS_MIN_INTERVAL_MS - this.now();
+    const immediate = !attempt.inProgress;
+    const due = last === undefined ? Math.random() * this.newAttemptJitterMs : last + PROGRESS_MIN_INTERVAL_MS - this.now();
     if (immediate || due <= 0) {
       await this.flushKey(key);
       return;
     }
-    if (!this.timers.has(key)) this.timers.set(key, setTimeout(() => void this.flushKey(key), due));
+    if (!this.timers.has(key)) this.timers.set(key, setTimeout(() => void this.flushKey(key).catch(() => undefined), due));
+    // (ตัวตั้งเวลาเรียก flushKey แบบไม่มีใครรอ: ต้องดักข้อผิดพลาดเอง ไม่งั้นเน็ตหลุดจะเกิด unhandled rejection ทุก 5 วินาที — flushKey เก็บฉบับไว้และตั้งรอบถัดไปให้เองแล้ว)
   }
 
   private async flushKey(key: string, keepalive = false): Promise<void> {
@@ -173,7 +204,7 @@ export class RemoteStore implements GameStore {
       }
     } catch (e) {
       if (!this.pending.has(key)) this.pending.set(key, p); // ส่งไม่สำเร็จ: เก็บไว้ลองใหม่รอบถัดไป
-      if (!this.timers.has(key)) this.timers.set(key, setTimeout(() => void this.flushKey(key), PROGRESS_MIN_INTERVAL_MS));
+      if (!this.timers.has(key)) this.timers.set(key, setTimeout(() => void this.flushKey(key).catch(() => undefined), PROGRESS_MIN_INTERVAL_MS));
       throw e;
     }
   }

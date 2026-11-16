@@ -57,7 +57,8 @@ export function cleanAttemptInput(raw: unknown): CleanAttemptInput {
     if (!isObj(raw.calc) || !Array.isArray(raw.calc.steps) || raw.calc.steps.length > 4 || jsonSize(raw.calc) > MAX_JSON_BYTES) throw new BadRequestError("ผลคำนวณไม่ถูกต้อง");
     calc = raw.calc as unknown as CalcSubmission;
   }
-  const startedAtMs = typeof raw.startedAtMs === "number" && Number.isFinite(raw.startedAtMs) ? Math.round(raw.startedAtMs) : 0;
+  // เวลาเริ่มของ client ใช้เป็นข้อมูลอ้างอิง (และขอบบนของเวลาที่อ้าง) เท่านั้น: นอกช่วงปี 2001-2100 ถือว่าไม่ได้ส่ง (0 → เซิร์ฟเวอร์ใช้เวลาของตัวเอง) กันค่าที่ล้นชนิด bigint ของฐานข้อมูล
+  const startedAtMs = typeof raw.startedAtMs === "number" && Number.isFinite(raw.startedAtMs) && raw.startedAtMs >= 1e12 && raw.startedAtMs <= 4.1e12 ? Math.round(raw.startedAtMs) : 0;
   let ui: Record<string, unknown> | null = null;
   if (raw.ui !== null && raw.ui !== undefined) {
     if (!isObj(raw.ui) || jsonSize(raw.ui) > MAX_JSON_BYTES / 2) throw new BadRequestError("สถานะหน้าจอใหญ่เกินไป");

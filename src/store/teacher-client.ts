@@ -26,7 +26,7 @@ export type TeacherLoginResult = { ok: true; mode: "supabase" | "mock" } | { ok:
 
 export async function teacherSession(): Promise<TeacherSessionInfo> {
   try {
-    const res = await fetch("/api/teacher/session", { cache: "no-store" });
+    const res = await fetch("/api/teacher/session", { method: "POST", cache: "no-store" });
     const j = (await res.json()) as Partial<TeacherSessionInfo>;
     return { authed: j.authed === true, mode: j.mode === "supabase" ? "supabase" : "mock", configured: j.configured === true };
   } catch {
