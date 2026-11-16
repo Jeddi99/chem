@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-16T19:35:46.028Z",
+  "generatedAt": "2026-11-16T20:08:11.699Z",
   "env": "mock (เวลาจำลอง · RemoteStore จริง + mock-store แทนเซิร์ฟเวอร์)",
   "node": "v26.12.0",
   "config": {
@@ -31,7 +31,7 @@
   },
   "timing": {
     "simulatedSec": 2945,
-    "wallSec": 69.728114541,
+    "wallSec": 15.257371916,
     "events": 142078,
     "timeMode": "(เวลาจำลอง)"
   },

@@ -1,0 +1,473 @@
+{
+  "generatedAt": "2026-11-16T19:45:40.347Z",
+  "env": "local-pg (เวลาจริง · HTTP ในโปรเซส + route handler จริง + PgStore + PostgreSQL ในเครื่อง · กริ่งผ่านบัสในโปรเซส)",
+  "node": "v26.12.0",
+  "config": {
+    "players": 20,
+    "perRoom": 10,
+    "seed": 1,
+    "validateEveryMs": 3000,
+    "staggerRoomsS": 0,
+    "bellSpacingMs": 1000,
+    "pace": 0.05,
+    "startDelayS": [
+      0,
+      0
+    ],
+    "lesson": {
+      "lobbyS": 7.5,
+      "joinWindowS": 5.25,
+      "preS": 25.5,
+      "missionS": [
+        12,
+        27,
+        21,
+        21
+      ],
+      "postS": 25.5,
+      "afterCountdownS": 33
+    },
+    "rooms": 2
+  },
+  "timing": {
+    "simulatedSec": 295.086,
+    "wallSec": 295.07463800000005,
+    "events": null,
+    "timeMode": "(เวลาจริง)"
+  },
+  "playersJoined": 20,
+  "activity": {
+    "attemptsSaved": 1718,
+    "completedAttempts": 101,
+    "redoAttempts": 12,
+    "examsSubmitted": 40
+  },
+  "categories": [
+    {
+      "category": "progress-http",
+      "total": 1241,
+      "avgPerSec": 4.1925675675675675,
+      "peakPerSec": 30,
+      "peakAtSec": 17,
+      "p99PerSec": 28
+    },
+    {
+      "category": "read-http",
+      "total": 2410,
+      "avgPerSec": 8.141891891891891,
+      "peakPerSec": 59,
+      "peakAtSec": 292,
+      "p99PerSec": 42
+    },
+    {
+      "category": "teacher-http",
+      "total": 358,
+      "avgPerSec": 1.2094594594594594,
+      "peakPerSec": 6,
+      "peakAtSec": 0,
+      "p99PerSec": 5
+    },
+    {
+      "category": "doorbell-send",
+      "total": 32,
+      "avgPerSec": 0.10810810810810811,
+      "peakPerSec": 2,
+      "peakAtSec": 7,
+      "p99PerSec": 2
+    },
+    {
+      "category": "doorbell-fanout",
+      "total": 384,
+      "avgPerSec": 1.2972972972972974,
+      "peakPerSec": 24,
+      "peakAtSec": 7,
+      "p99PerSec": 24
+    },
+    {
+      "category": "presence",
+      "total": 0,
+      "avgPerSec": 0,
+      "peakPerSec": 0,
+      "peakAtSec": 0,
+      "p99PerSec": 0
+    }
+  ],
+  "groups": [
+    {
+      "group": "realtime",
+      "description": "Realtime จริง (กริ่งที่เซิร์ฟเวอร์ส่ง + กริ่งที่ส่งถึงผู้รับ + Presence)",
+      "total": 416,
+      "avgPerSec": 1.4054054054054055,
+      "peakPerSec": 26,
+      "peakAtSec": 7,
+      "p99PerSec": 26,
+      "secondsAtOrOverLimit": 0,
+      "limit": 100
+    },
+    {
+      "group": "taskModel",
+      "description": "งบตามโจทย์ (progress-http + Realtime)",
+      "total": 1657,
+      "avgPerSec": 5.597972972972973,
+      "peakPerSec": 30,
+      "peakAtSec": 17,
+      "p99PerSec": 29,
+      "secondsAtOrOverLimit": 0,
+      "limit": 100
+    },
+    {
+      "group": "allHttp",
+      "description": "HTTP ทั้งหมดจากเบราว์เซอร์ (ผู้เล่น + หน้าครู + จอโปรเจกเตอร์)",
+      "total": 4009,
+      "avgPerSec": 13.54391891891892,
+      "peakPerSec": 69,
+      "peakAtSec": 35,
+      "p99PerSec": 53,
+      "secondsAtOrOverLimit": null,
+      "limit": null
+    },
+    {
+      "group": "everything",
+      "description": "ทุกอย่างรวมกัน",
+      "total": 4425,
+      "avgPerSec": 14.949324324324325,
+      "peakPerSec": 70,
+      "peakAtSec": 192,
+      "p99PerSec": 66,
+      "secondsAtOrOverLimit": null,
+      "limit": null
+    }
+  ],
+  "connections": {
+    "max": 24,
+    "limit": 200,
+    "players": 20,
+    "observers": 4
+  },
+  "presenceMessages": 0,
+  "verdicts": [
+    {
+      "name": "เกณฑ์ของโจทย์: peak ข้อความ/วินาที (progress-http + Realtime)",
+      "pass": true,
+      "measured": 30,
+      "limit": 100,
+      "detail": "เกณฑ์ของโจทย์: peak ข้อความ/วินาที (progress-http + Realtime): 30 ข้อความ/วินาที (เพดาน 100) → ผ่าน"
+    },
+    {
+      "name": "Realtime อย่างเดียว (กริ่งส่ง + ส่งถึงผู้รับ) peak",
+      "pass": true,
+      "measured": 26,
+      "limit": 100,
+      "detail": "Realtime อย่างเดียว (กริ่งส่ง + ส่งถึงผู้รับ) peak: 26 ข้อความ/วินาที (เพดาน 100) → ผ่าน"
+    },
+    {
+      "name": "Presence peak (ไม่ใช้ Presence)",
+      "pass": true,
+      "measured": 0,
+      "limit": 20,
+      "detail": "Presence peak (ไม่ใช้ Presence): 0 ข้อความ/วินาที (เพดาน 20) → ผ่าน"
+    },
+    {
+      "name": "การเชื่อมต่อ Realtime พร้อมกันสูงสุด",
+      "pass": true,
+      "measured": 24,
+      "limit": 200,
+      "detail": "การเชื่อมต่อ Realtime พร้อมกันสูงสุด: 24 การเชื่อมต่อ (เพดาน 200) → ผ่าน"
+    }
+  ],
+  "allPass": true,
+  "topSeconds": [
+    {
+      "sec": 192,
+      "total": 70,
+      "buckets": {
+        "progress-http": 1,
+        "read-http": 37,
+        "teacher-http": 6,
+        "doorbell-send": 2,
+        "doorbell-fanout": 24
+      },
+      "nearMarks": [
+        "เปิดด่าน 4 (ห้อง 1) @192s",
+        "เปิดด่าน 4 (ห้อง 2) @192s"
+      ]
+    },
+    {
+      "sec": 35,
+      "total": 69,
+      "buckets": {
+        "progress-http": 14,
+        "read-http": 53,
+        "teacher-http": 2
+      },
+      "nearMarks": [
+        "เปิดด่าน 1 (ห้อง 1) @33s",
+        "เปิดด่าน 1 (ห้อง 2) @33s"
+      ]
+    },
+    {
+      "sec": 243,
+      "total": 66,
+      "buckets": {
+        "read-http": 39,
+        "teacher-http": 1,
+        "doorbell-send": 2,
+        "doorbell-fanout": 24
+      },
+      "nearMarks": []
+    },
+    {
+      "sec": 292,
+      "total": 63,
+      "buckets": {
+        "read-http": 59,
+        "teacher-http": 4
+      },
+      "nearMarks": [
+        "ปิดห้อง (ห้อง 2) @292s",
+        "ปิดห้อง (ห้อง 1) @292s"
+      ]
+    },
+    {
+      "sec": 78,
+      "total": 60,
+      "buckets": {
+        "progress-http": 1,
+        "read-http": 29,
+        "teacher-http": 4,
+        "doorbell-send": 2,
+        "doorbell-fanout": 24
+      },
+      "nearMarks": [
+        "เปิดด่าน 2 (ห้อง 2) @78s",
+        "เปิดด่าน 2 (ห้อง 1) @78s"
+      ]
+    },
+    {
+      "sec": 138,
+      "total": 60,
+      "buckets": {
+        "read-http": 31,
+        "teacher-http": 3,
+        "doorbell-send": 2,
+        "doorbell-fanout": 24
+      },
+      "nearMarks": [
+        "เปิดด่าน 3 (ห้อง 1) @138s",
+        "เปิดด่าน 3 (ห้อง 2) @138s"
+      ]
+    }
+  ],
+  "byLabel": [
+    {
+      "label": "http:getRoom",
+      "count": 999
+    },
+    {
+      "label": "http:saveExamDraft",
+      "count": 800
+    },
+    {
+      "label": "http:validateSession",
+      "count": 482
+    },
+    {
+      "label": "http:getStandings",
+      "count": 429
+    },
+    {
+      "label": "http:listMyAttempts",
+      "count": 420
+    },
+    {
+      "label": "http:saveAttempt",
+      "count": 401
+    },
+    {
+      "label": "realtime:broadcast-delivered",
+      "count": 384
+    },
+    {
+      "label": "teacher:getSnapshot",
+      "count": 167
+    },
+    {
+      "label": "teacher:getProjectorState",
+      "count": 165
+    },
+    {
+      "label": "http:getExamState",
+      "count": 40
+    },
+    {
+      "label": "http:submitExam",
+      "count": 40
+    },
+    {
+      "label": "realtime:broadcast-in",
+      "count": 32
+    },
+    {
+      "label": "http:findRoomByPin",
+      "count": 20
+    },
+    {
+      "label": "http:joinRoom",
+      "count": 20
+    },
+    {
+      "label": "teacher:openNextPhase",
+      "count": 14
+    },
+    {
+      "label": "teacher:startClosing",
+      "count": 8
+    },
+    {
+      "label": "teacher:createRoom",
+      "count": 2
+    },
+    {
+      "label": "teacher:setProjectorView",
+      "count": 2
+    }
+  ],
+  "marks": [
+    {
+      "sec": 0.004,
+      "room": 0,
+      "what": "สร้างห้อง"
+    },
+    {
+      "sec": 0.009,
+      "room": 1,
+      "what": "สร้างห้อง"
+    },
+    {
+      "sec": 7.513,
+      "room": 1,
+      "what": "เปิดสอบก่อน"
+    },
+    {
+      "sec": 7.513,
+      "room": 0,
+      "what": "เปิดสอบก่อน"
+    },
+    {
+      "sec": 33.019,
+      "room": 0,
+      "what": "เปิดด่าน 1"
+    },
+    {
+      "sec": 33.019,
+      "room": 1,
+      "what": "เปิดด่าน 1"
+    },
+    {
+      "sec": 45.021,
+      "room": 1,
+      "what": "ปิดด่าน 1 (เริ่มนับถอยหลัง)"
+    },
+    {
+      "sec": 45.021,
+      "room": 0,
+      "what": "ปิดด่าน 1 (เริ่มนับถอยหลัง)"
+    },
+    {
+      "sec": 78.023,
+      "room": 1,
+      "what": "เปิดด่าน 2"
+    },
+    {
+      "sec": 78.023,
+      "room": 0,
+      "what": "เปิดด่าน 2"
+    },
+    {
+      "sec": 105.029,
+      "room": 0,
+      "what": "ปิดด่าน 2 (เริ่มนับถอยหลัง)"
+    },
+    {
+      "sec": 105.029,
+      "room": 1,
+      "what": "ปิดด่าน 2 (เริ่มนับถอยหลัง)"
+    },
+    {
+      "sec": 138.032,
+      "room": 0,
+      "what": "เปิดด่าน 3"
+    },
+    {
+      "sec": 138.032,
+      "room": 1,
+      "what": "เปิดด่าน 3"
+    },
+    {
+      "sec": 159.035,
+      "room": 0,
+      "what": "ปิดด่าน 3 (เริ่มนับถอยหลัง)"
+    },
+    {
+      "sec": 159.035,
+      "room": 1,
+      "what": "ปิดด่าน 3 (เริ่มนับถอยหลัง)"
+    },
+    {
+      "sec": 192.037,
+      "room": 0,
+      "what": "เปิดด่าน 4"
+    },
+    {
+      "sec": 192.037,
+      "room": 1,
+      "what": "เปิดด่าน 4"
+    },
+    {
+      "sec": 213.038,
+      "room": 1,
+      "what": "ปิดด่าน 4 (เริ่มนับถอยหลัง)"
+    },
+    {
+      "sec": 213.038,
+      "room": 0,
+      "what": "ปิดด่าน 4 (เริ่มนับถอยหลัง)"
+    },
+    {
+      "sec": 246.04,
+      "room": 1,
+      "what": "เปิดสอบหลัง"
+    },
+    {
+      "sec": 246.04,
+      "room": 0,
+      "what": "เปิดสอบหลัง"
+    },
+    {
+      "sec": 271.546,
+      "room": 0,
+      "what": "เปิดแท่นรางวัล"
+    },
+    {
+      "sec": 271.546,
+      "room": 1,
+      "what": "เปิดแท่นรางวัล"
+    },
+    {
+      "sec": 291.562,
+      "room": 1,
+      "what": "ปิดห้อง"
+    },
+    {
+      "sec": 291.562,
+      "room": 0,
+      "what": "ปิดห้อง"
+    }
+  ],
+  "notes": [
+    "เวลาจริง: ค่าคงที่ของ RemoteStore (throttle 5 วินาที, polling 12±3 วินาที, jitter หลังกริ่ง 0-3 วินาที) ไม่ย่อตามคาบที่ย่อ → อัตราต่อวินาทีสูงกว่าคาบจริง ใช้เป็นการทดสอบความทนทาน/จุดพีค",
+    "เวลาคิดของผู้เล่น/ลำดับการกระทำเป็นข้อสมมติ ไม่ได้วัดจากนักเรียนจริง",
+    "เซิร์ฟเวอร์: node:http ในโปรเซสเดียวกับตัวจำลอง (แบ่ง CPU กัน) ใช้ route handler จริงและ PgStore + pool ขนาด 5 ต่อ PostgreSQL ในเครื่อง ไม่ใช่ Vercel/Supabase",
+    "กริ่ง: บัสในโปรเซส (1 ข้อความเข้า + 1 ต่อผู้รับ) ไม่ใช่ Supabase Realtime"
+  ]
+}

@@ -131,3 +131,11 @@ A เข้าห้อง+รอ+เข้าสาย · B สอบ · C ด�
 - แบ่งงานรอบนี้ด้วยเอเจนต์ย่อย 4 ตัว (จอโปรเจกเตอร์ / หน้าครู login+control / แดชบอร์ด / backend-tests+load-sim+README) แล้วรวมและแก้ที่ต้นทางโดยผู้ประสานงาน (route group แยก CSS, `teacherSession` POST, ตัวกันพีค, `BellLimiter`)
 - โครงหน้า: `src/app/(student)`, `(teacher)/teacher/{,control,results}`, `(projector)/projector` — root layout ไม่ import CSS (CSS แยกกลุ่ม, ครอบด้วย `.pg-*` ในหน้าครู/จอโปรเจกเตอร์)
 - ที่ยังไม่ทำ/เปิดไว้: ทดสอบกับ Supabase จริง · รวม guard 3 ไฟล์เข้า `useTeacherGuard()` · สถานะหลุดเน็ตรายเลขที่ (ต้องมี Presence) · นาฬิกาสอบระดับห้อง
+
+---
+
+# PROGRESS — Dev 3 fix 1 / 1b (H1 mock-store หลายแท็บ + M1 README) — ปิดงาน
+
+**เสร็จและ commit local** (`bc68d40`, `00b9f43`, `5c42fd8`, + commit เอกสาร): mock-store หนึ่งระเบียนต่อหนึ่งคีย์ · ระเบียนเจ้าของเดียว (attempt/exam) เขียน synchronous · ระเบียนใช้ร่วมผ่านล็อกข้ามแท็บ (Web Locks + ทางสำรอง) · probe 3 แท็บ 0/600 ทั้ง locked และ fallback · `e2e/join-exam.mjs` ผ่าน 3 รอบ (assert เฉลยแก้เป็นตรวจนอกโจทย์) · `e2e/dev3-session.mjs` ผ่าน 2 รอบ สอบพร้อมกัน · full-route/lint/typecheck/vitest 809/build ผ่าน · README load-sim + supabase ตรง `last-run*.json` (ลบ `LOCALPG_PLACEHOLDER` โดยกรอกจากผล local-pg ที่จบครบ)
+- ข้อสังเกตงาน: Web Locks อย่างเดียวไม่แก้ปัญหานี้ (วัดแล้วหาย 187/600) เพราะ localStorage ข้ามแท็บอ่านค่าเก่าได้แม้อยู่ในล็อก → ต้องแยกคีย์ต่อระเบียน; ห้ามเขียนผ่านคิว async กับระเบียนที่ UI อ่านต่อทันที
+- งบการ์ด fix 1 หมดสองรอบ (t_5a9af65a) → CTO ตัดสินแบบเขียน 2 ชนิดแล้วปิดที่ t_1065ee8e · เครื่องมือบล็อกแฟลก `-c/-e`, heredoc เข้า python, และคำสั่ง `timeout` ไม่มีบน macOS (ใช้ `--testTimeout` ของ vitest แทน)

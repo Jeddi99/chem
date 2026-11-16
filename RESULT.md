@@ -175,5 +175,36 @@ node e2e/full-route.mjs 320 700  → ผ่านทุกขั้น (20 ข�
 
 ## ผลรันจริงท้ายสุด (ก่อนส่ง QA)
 - `npm run lint` 0 error (1 warning ที่แก้แล้วใน e2e) · `npm run typecheck` ผ่าน · `npm test` 788/788 ผ่าน (29 ไฟล์, รวม pg-store integration 90 เคสกับ PostgreSQL 18 ในเครื่อง; ไม่ตั้ง TEST_DATABASE_URL = ผ่าน 698 ข้าม 90) · `npm run build` ผ่านโดยไม่มี ENV (routes / /_not-found /api/* /projector /teacher /teacher/control /teacher/results) · `check:client-bundle` ผ่าน ทั้ง build ไม่มี ENV และ build ที่ตั้ง TEACHER_CODE/SUPABASE_DB_URL canary
-- `e2e/dev3-session.mjs` (production build, next start :3300, mock): ผ่านทุกขั้น — รอบที่ 2 (สอบพร้อมกัน 3 แท็บ) ล้ม 2 ขั้นเรื่องคะแนนสอบหาย (สันนิษฐานว่าเขียน localStorage พร้อมกันหลายแท็บทับกันในโหมด mock — ยังไม่ยืนยัน) จึงให้สอบทีละแท็บในรอบนี้; ถ้าเกิดซ้ำกับสอบพร้อมกัน ถือเป็นข้อจำกัดของ mock-store (blob เดียวใน localStorage) ไม่ใช่ของโหมด Supabase
+- `e2e/dev3-session.mjs` (production build, next start :3300, mock): ผ่านทุกขั้น — **[แก้ใน Dev 3 fix 1]** บรรทัดเดิมเขียนว่ารอบที่ 2 ล้มเพราะสอบพร้อมกัน 3 แท็บแล้วให้สอบทีละแท็บ: สาเหตุที่แท้จริง (เขียนก้อน localStorage คีย์เดียวพร้อมกันทับกัน ~34% หาย) ยืนยันด้วย probe แล้วและแก้ที่ต้นทางใน mock-store; ตอนนี้ `e2e/dev3-session.mjs` ให้ผู้เล่น 3 แท็บ**สอบพร้อมกัน** และผ่านครบ 2 รอบติดกัน (ดูส่วน "Dev 3 fix 1" ด้านล่าง)
 - ภาพหลักฐาน 7 ภาพที่ evidence/dev3/ (projector-01-lobby, -02-progress, -03-podium, -03-podium-overall, teacher-01-login-create, -02-control, -03-dashboard) ถ่ายจากการรัน e2e/dev3-session.mjs หลัง commit โค้ดสุดท้าย d4050a2 (commit หลังจากนี้เป็นเอกสาร/หลักฐานเท่านั้น)
+
+---
+
+# RESULT — Dev 3 fix 1: H1 mock-store หลายแท็บเขียนทับ + M1 README (การ์ด t_5a9af65a → ปิดที่ t_1065ee8e)
+
+> local commit บน `app/` git (`9162ca0`, `bc68d40`, `00b9f43`, `5c42fd8` + commit เอกสารท้ายสุด) — ไม่ได้ push/deploy · ไม่มีไฟล์ `src/server/**` หรือ `supabase/migrations/**` เปลี่ยนจาก c6f72c2 (`git diff c6f72c2 --stat -- src/server supabase/migrations` ว่าง)
+
+## H1 — สาเหตุ วิธีแก้ ข้อจำกัด
+- **วัดสาเหตุจริง (Chrome จริง, 3 แท็บ × 200 รอบ):** ก้อนเดียวคีย์เดียวแบบเดิมหาย 228/600; **ห่อด้วย Web Locks อย่างเดียวก็ยังหาย 187/600** (`attempt1-weblocks-on-single-blob.log`) เพราะ localStorage ของแท็บอื่นอ่านได้ค่าเก่าแม้อยู่ในล็อก → ล็อกอย่างเดียวไม่พอ
+- **แก้ (`src/store/mock-store.ts`, `mock-lock.ts`):** เก็บ**หนึ่งระเบียนต่อหนึ่งคีย์** (`chemcraft:mock:v2:…`; ก้อน v1 เดิมย้ายให้อัตโนมัติครั้งเดียว) แล้วแบ่งการเขียนตามคำตัดสินของ CTO: (1) **ระเบียนเจ้าของเดียว** (ครั้งที่ทำ `attempt`, ร่าง/คำตอบสอบ `exam` ของผู้เล่นคนเดียว): `saveAttempt/saveExamDraft/submitExam` เขียน**แบบ synchronous** ตรงที่คีย์ของตัวเอง ไม่ผ่านคิวล็อก → อ่านทันทีหลังเขียนเห็นค่าใหม่ และรีเฟรช/ปิดแท็บทันทีหลังกดไม่ทำให้เขียนหาย (2) **ระเบียนที่ใช้ร่วม** (ห้อง, ผู้เล่น/การจองเลขที่, meta, คำสั่งครู): `mutate()` ผ่านล็อกข้ามแท็บ — Web Locks เป็นทางหลัก, ไม่มี `navigator.locks` ใช้ทางสำรอง (คิวในแท็บ + กุญแจเช่าใน localStorage, รอเกิน 4 วินาทีทำต่อโดยไม่มีล็อก ไม่ให้เกมค้าง)
+- **ลบของที่ไม่จำเป็น:** diff ค้าง `whenWritesSettled/settleReads` (ให้การอ่านรอคิวเขียน) **ไม่ได้เก็บ** — ข้อ 1 แก้ read-your-writes ที่ต้นเหตุแล้ว และลองแล้ว join-exam ยังล้ม 5 ขั้น
+- **สาเหตุที่ join-exam (Dev 2a) เคยไม่เสถียรหลังห่อล็อกรอบแรก:** `mutate` เป็น async → (ก) อ่านที่ตามหลังเขียนทันทีเห็นค่าเก่า (ข้อสอบกระโดดกลับข้อเดิม ตัวนับเวลารีเซ็ต) (ข) เขียนที่ยังค้างในคิวหายเมื่อรีเฟรช/ปิดแท็บ — ทั้งสองหายด้วยการเขียนแบบ synchronous ข้างบน · **ข้อ assert ที่ผิดมาตั้งแต่เดิม** (body ต้องไม่มี "ถูกต้อง|ผิด|เฉลย:" ทั้งที่โจทย์ 3 ข้อมีคำว่า "ถูกต้อง" และลำดับข้อสุ่มตามรหัสห้อง → ผ่านบ้างล้มบ้าง) แก้เป็นตรวจ**ข้อความนอกโจทย์/ตัวเลือก** (`revealText`) + ตรวจว่าตัวเลือกไม่มีเครื่องหมายถูก/ผิด (`.opt.correct/.wrong/.right`, `[data-correct]`) — ไม่ได้ลบการตรวจ
+- **ข้อจำกัดที่ยังเหลือ (รู้และยอมรับตามคำตัดสิน CTO):** (ก) การเขียนระเบียนเจ้าของเดียวไม่ผ่านล็อก — ครูปิดด่านจะแก้ `attempt` ของทุกคนในห้องผ่านล็อก ถ้าผู้เล่นบันทึกในช่วง < 1 มิลลิวินาทีที่ครูกำลังอ่าน-เขียน ผลสุดท้ายคือเขียนทีหลังชนะ (`saveAttempt` ยังปฏิเสธการเขียนทับครั้งที่ปิดแล้ว) (ข) ทางสำรองเมื่อไม่มี Web Locks เป็น best-effort (ไม่เข้มเท่า Web Locks) (ค) **โหมด mock เป็นโหมดสาธิตในเครื่องเดียว ไม่ใช่โหมดที่ใช้สอนจริง** — ใช้สอนจริงต้องใช้โหมด Supabase
+
+## ผลที่รันจริง (โค้ดสุดท้าย 5c42fd8; logs ที่ `evidence/dev3-fix1/`)
+| รายการ | ผล |
+|---|---|
+| probe 3 แท็บ × 200 รอบ Chrome จริง (`e2e/probe-mock-multitab.mjs`) | locked: **0/600 หาย** (`final-probe-locked.log`) · fallback (ไม่มี navigator.locks): **0/600** (`final-probe-fallback.log`) · 5 แท็บ 0/1000, ยิงติดกัน 0/600 (รอบก่อนหน้า `probe-locked-5tabs.log`, `-burst-nosleep.log`) · ตัวควบคุมก้อนเดียว หาย 241 / 182 (ยืนยันว่า probe จับบั๊กได้) |
+| `e2e/join-exam.mjs` ×3 ติดกัน (dev server :3100) | ผ่านทุกขั้น 3/3 (`e2e-final-join-exam-{1,2,3}.log`) |
+| `e2e/dev3-session.mjs` ×2 ติดกัน (production build, :3400, ผู้เล่น 3 แท็บสอบพร้อมกัน) | ผ่านทุกขั้น 2/2 (`e2e-session-final-{A,B}.log`) |
+| `e2e/full-route.mjs` (Dev 2) · `dev3-teacher/projector/results.mjs` | ผ่านทั้งหมด (`e2e-full-route.log`, `e2e-dev3-*.log`) |
+| lint · typecheck · build | 0 problems · ผ่าน · ผ่าน (`lint.log`, `typecheck.log`, `build-final.log`) |
+| vitest + PostgreSQL ในเครื่อง | 809/809 (31 ไฟล์, `test-pg.log`) · ไม่ตั้ง TEST_DATABASE_URL: 719 ผ่าน 90 ข้าม (`test-nopg.log`) · เทสต์ใหม่ 3 ข้อใน `mock-store-multitab.test.ts` (อ่านทันทีหลังเขียน, เขียนค้างรีเฟรชแล้วไม่หาย, เขียนของเจ้าของเดียวได้ระหว่างล็อกถูกถือ) — 2 ใน 3 ล้มบนโค้ดเดิม |
+
+## M1 — README งบ realtime
+- `scripts/load-sim/README.md` และ `supabase/README.md` เขียนใหม่จาก `last-run*.json` ที่รันใหม่ทุกฉากในตาราง (5 ฉาก; เพิ่ม `--bell-spacing-ms`) และระบุว่า**ยังไม่ได้เทียบกับตัวนับของ Supabase จริง** กับ `BellLimiter` เป็นต่ออินสแตนซ์; เลขชุดเก่า (106/207/110/103) ถูกแทนที่
+- รัน 5 ฉากซ้ำอีกรอบบนโค้ดสุดท้ายหลังแก้ mock-store (`run-sims2.sh`): ผลต่างจากรอบก่อนเฉพาะ `generatedAt`/`wallSec` — ตัวเลขทุกตัวเท่าเดิม (seed เดิม) · ฉากไม่มีตัวจำกัดกริ่ง exit 1 ตามคาด (106 ✗)
+- ส่วน `--env local-pg` ในไฟล์ load-sim: เติมจากการรันที่จบครบ (`last-run-local-pg.json`, 20 คน เวลาจริง 295 วินาที ผ่านทุกเกณฑ์) แทนที่ข้อความค้าง `LOCALPG_PLACEHOLDER`
+
+## ให้ QA ตรวจ (same-card)
+H1/M1 ตามเกณฑ์ใน `handoffs/DEV3-FIX1-CARD.md`: รัน probe (`BASE_URL=… MODE=locked|fallback node e2e/probe-mock-multitab.mjs` กับ `next start`), `e2e/join-exam.mjs` ×3 (ต้อง `npm run dev -- -p 3100`), `e2e/dev3-session.mjs` ×2 (`SESSION_TEACHER_CODE`), `git diff c6f72c2 --stat` ไม่มี `src/server`/`supabase/migrations` — เขียนผลรอบ 2 ต่อใน `app/QA-REPORT.md`
