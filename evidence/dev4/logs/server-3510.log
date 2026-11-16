@@ -16,3 +16,11 @@
  GET / 200 in 12ms (next.js: 0.4ms, application-code: 12ms)
  GET / 200 in 11ms (next.js: 0.4ms, application-code: 10ms)
  GET /?device=c 200 in 19ms (next.js: 2ms, application-code: 16ms)
+ GET / 200 in 11ms (next.js: 0.4ms, application-code: 10ms)
+ GET /dev 200 in 14ms (next.js: 0.6ms, application-code: 13ms)
+ GET / 200 in 12ms (next.js: 0.3ms, application-code: 12ms)
+ GET / 200 in 11ms (next.js: 0.3ms, application-code: 10ms)
+ GET / 200 in 10ms (next.js: 0.3ms, application-code: 9ms)
+ GET /?device=c 200 in 14ms (next.js: 0.7ms, application-code: 13ms)
+ GET / 200 in 17ms (next.js: 1.0ms, application-code: 16ms)
+[?25h

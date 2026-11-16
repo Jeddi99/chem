@@ -208,3 +208,47 @@ node e2e/full-route.mjs 320 700  → ผ่านทุกขั้น (20 ข�
 
 ## ให้ QA ตรวจ (same-card)
 H1/M1 ตามเกณฑ์ใน `handoffs/DEV3-FIX1-CARD.md`: รัน probe (`BASE_URL=… MODE=locked|fallback node e2e/probe-mock-multitab.mjs` กับ `next start`), `e2e/join-exam.mjs` ×3 (ต้อง `npm run dev -- -p 3100`), `e2e/dev3-session.mjs` ×2 (`SESSION_TEACHER_CODE`), `git diff c6f72c2 --stat` ไม่มี `src/server`/`supabase/migrations` — เขียนผลรอบ 2 ต่อใน `app/QA-REPORT.md`
+
+
+---
+
+# RESULT — Dev 4: Molecular X-Ray (ส่วนที่ตัดออกได้) (การ์ด t_278963cf)
+
+ส่วนนี้แทนที่ข้อความใน RESULT ของ Dev 2 ที่ว่า "10-xray ไม่ได้ทำ" — ตอนนี้ทำแล้วหลังธง `NEXT_PUBLIC_FEATURE_XRAY` (ค่าเริ่มต้น = ปิด) · commit local เท่านั้น ไม่ push/deploy · ไม่แตะไฟล์นอก `app/`
+
+## สิ่งที่ส่งมอบ
+- **หน้าต่าง X-Ray ฝั่งนักเรียน 5 สถานะตามแบบ** `design/r2-full/student/10-xray.html`: ด่าน 3 ที่ 10 / 40 / 100 mL (กล่องโตตามปริมาตร จำนวนจุดคงที่ ความเข้มข้นลด) · ด่าน 4 ที่ 100 mL · ด่าน 4 แบ่งใช้ 75 mL (9 จุดในส่วนที่แบ่ง / 3 จุดในส่วนเหลือ ความเข้มข้นเท่ากัน) · M₁V₁ = M₂V₂ แสดงผ่านโมลคงที่ + ความเข้มข้นที่ลด
+- **จำนวนจุด/โมล/ปริมาตรมาจากแล็บจริงของผู้เล่น** (`src/student/xray/xray-logic.ts` เล่นการกระทำของครั้งที่ทำซ้ำจาก seed เดิมด้วย core `runLab`; จุด = round(โมลจริง ÷ โมลต่อจุด)): ปิเปตต์ 10.02 mL → 16 จุด · 11.4 mL → 18 จุด · ด่าน 4 ปิเปตต์ 6 mL → 12 จุด · 4.7 mL → 9 จุด — ไม่ใช่ค่าตายตัว
+- **จุดเปิด** (เฉพาะด่าน 3-4 และเฉพาะหน้าผล/เฉลย ไม่เปิดระหว่างทำแล็บ เพื่อไม่ให้ภาพเป็นตัวช่วยตอบ): ปุ่มใต้คำใบ้ 3 ด้านบนหน้าผล และแถวในเฉลย (ด่าน 3 ใต้ "ทำไมความเข้มข้นลดลง" · ด่าน 4 ท้าย "วิธีเตรียม")
+- **ไม่กระทบคะแนน/ครั้งที่ทำ**: ไม่เรียก `saveAttempt/recordAction` — e2e ตรวจว่าหลังเปิด/เลื่อน/ปิดหลายรอบ ครั้งที่ทำเหลือเท่าเดิมและมีแต่การกระทำของแล็บ
+- **วาดด้วย SVG/CSS ไม่ใช้ไลบรารี** · เคารพ `prefers-reduced-motion` (ปกติจุดขยับ ตั้ง reduce แล้วหยุด — e2e ตรวจ `animation: none`) · แป้นพิมพ์: Tab ถึงแถบเลื่อน ลูกศรเปลี่ยนปริมาตร Esc/✕ ปิด โฟกัสกลับที่ปุ่มเปิด หน้าข้างล่างเป็น `inert` ระหว่างเปิด
+- **ธงเดียว ปิดแล้วไม่มีโค้ด X-Ray ใน build เลย**: `src/content/feature-flags.ts` (+ `env` ใน `next.config.ts`) · `src/student/xray/xray-entry.tsx` lazy-import ปุ่มเฉพาะเมื่อธงเปิด และปุ่มจะ lazy-import ตัวหน้าต่างอีกชั้นตอนกด · ลบ `FEATURE_FLAGS` เก่า (`{ xray: false }`) ออกจาก `src/content/addendum.ts`
+- **ข้อสังเกตทางเทคนิค**: Turbopack ตัด chunk ได้เฉพาะเมื่อนิพจน์ `process.env.NEXT_PUBLIC_FEATURE_XRAY` อยู่ในไฟล์เดียวกับ `import()` — ลองอ้างค่าข้ามไฟล์ผ่าน `FEATURE_FLAGS` แล้ว โค้ดถูกย่อเป็น `null` แต่ chunk ยังถูกปล่อยออกมา (เงื่อนไขจึงซ้ำสองที่โดยตั้งใจ มีคอมเมนต์กำกับ) · ไม่ตั้ง env ตอน build ค่า `process.env.X` ไม่ถูกฝัง (ต้องมี `env` ใน next.config)
+
+## ผลที่รันจริง (logs ที่ `evidence/dev4/logs/`, สคริปต์ `evidence/dev4/run-final.sh` + `run-on.sh`)
+| รายการ | ผล |
+|---|---|
+| lint · typecheck | 0 problems · ผ่าน (`lint.log`, `typecheck.log`) |
+| vitest (ไม่ตั้ง TEST_DATABASE_URL) | 747 ผ่าน / 90 ข้าม (ชุด PG) — เทสต์ใหม่ `src/student/xray/xray.test.ts` 28 ข้อ (โมล/จุด/ปริมาตรจากแล็บ, 5 สถานะ, แบ่งใช้, ธง, ไม่กระทบครั้งที่ทำ) · เทสต์เดิมทั้งหมดยังผ่าน (`vitest.log`) |
+| build ธงปิด (ค่าเริ่มต้น) + `scripts/check-xray-bundle.mjs off` | ผ่าน · ข้อความ X-Ray 4 ตัวพบใน **0 ไฟล์** ของ `.next/static` (`build-off.log`, `bundle-off.log`) |
+| build ธงเปิด (`NEXT_PUBLIC_FEATURE_XRAY=1`) + `check-xray-bundle.mjs on` | ผ่าน · พบครบ (ปุ่ม 1 chunk, หน้าต่าง 1 chunk แยก) (`build-on.log`, `bundle-on.log`) |
+| `e2e/dev4-xray.mjs on` 360×800 และ 320×700 (next dev, ธงเปิด) | ผ่านทุกขั้น 12/12 ทั้งสองขนาด — ตัวเลขโมล/จุด/ปริมาตร/ความเข้มข้นเทียบกับค่าที่หน้าผลแสดงโดยสคริปต์คำนวณเอง 2 กรณีต่อด่าน (ด่าน 3: 10 และ 11.4 mL · ด่าน 4: 6 และ 4.7 mL) · ไม่ล้นด้านข้าง · เป้าแตะ ≥ 44 px (`e2e-on-*.log`) |
+| `e2e/dev4-xray.mjs off` 360×800 และ 320×700 | ผ่านทุกขั้น — ไม่มีปุ่ม/ข้อความ X-Ray ที่ผลและเฉลยด่าน 3-4 และเบราว์เซอร์ไม่โหลดสคริปต์ที่มีโค้ด X-Ray (`e2e-off-*.log`) |
+| `e2e/full-route.mjs` (เส้นทางเต็ม Dev 2) ธงปิด 360×800 และ 320×700 | ผ่านทุกขั้นทั้งสองขนาด (`full-route-off-*.log`) |
+| ภาพเทียบแบบ 5 ภาพ | `evidence/dev4/compare/10-xray-1..5.png` (ซ้าย = แบบที่อนุมัติ ขวา = แอปจริง) + ภาพแอปที่ `evidence/dev4/10-xray-1..5.png` (360×800) และ `evidence/dev4/320x700/` (รวมภาพจุดเปิดที่หน้าผล/เฉลย) |
+
+## ความต่างจากแบบ (ตั้งใจ/ยอมรับได้)
+- ข้อมูลผู้เล่นต่างจากตัวอย่าง: แบบมีทั้งสองด่านพร้อมกัน แอปแสดงตามที่ผู้เล่นทำจริง — ถ้ายังไม่จบด่าน 4 แท็บด่าน 4 เป็นสีจางพร้อมข้อความ "ด่าน 4 จะดูได้หลังทำด่านนั้นจบ" (ภาพ 1-3)
+- แท็บด่านที่ไม่ได้เลือกในแบบเป็นสีลิงก์ค่าเริ่มต้นของเบราว์เซอร์ (น้ำเงิน) แอปใช้สีข้อความปกติของปุ่ม
+- ปุ่มเปิดเป็น lazy chunk เมื่อธงเปิด จึงขึ้นช้ากว่าหน้าผลเสี้ยววินาที (ไม่มีกรอบว่างระหว่างรอ)
+
+## ข้อจำกัด / ยังไม่ได้ตรวจ
+- e2e ใช้ `next dev` เพราะสคริปต์ใช้หน้า `/dev` (ไม่มีใน production build) — ส่วน production ตรวจด้วย build สองสถานะ + สแกน bundle เท่านั้น ไม่ได้ให้ Playwright เดินบน `next start` ธงเปิด
+- ไม่ได้รันชุด PostgreSQL (`TEST_DATABASE_URL`) รอบนี้ — X-Ray ไม่แตะ `src/server`/`supabase` (`git diff acda93c --stat -- src/server supabase` ควรว่าง) · ไม่ได้ทดสอบกับ Supabase จริง
+- แบบ X-Ray เป็นภาพแทนความคิด (1 จุด = 0.00025 mol / 2.5 × 10⁻⁵ mol) ไม่ใช่โมเลกุลจริง — ข้อความใต้ภาพบอกไว้แล้ว; ถ้าโมลมากจนเกิน 48 จุด จะเพิ่มโมลต่อจุดเป็นจำนวนเท่าและแจ้งค่าที่ใช้จริง
+
+## ให้ QA ตรวจ (same-card — เขียนต่อใน `app/QA-REPORT.md`)
+1. รันชุดตรวจเอง: lint / `tsc --noEmit` / `vitest run` / `npm run build` (ปิดธง) → `node scripts/check-xray-bundle.mjs off` · `NEXT_PUBLIC_FEATURE_XRAY=1 npm run build` → `check-xray-bundle.mjs on` (แล้ว build ปิดธงคืน)
+2. สองสถานะของธง: `NEXT_PUBLIC_FEATURE_XRAY=1 npm run dev -- -p 3500` → `BASE_URL=http://localhost:3500 node e2e/dev4-xray.mjs on [360 800 | 320 700]` · `npm run dev -- -p 3510` (ไม่ตั้งธง) → `… e2e/dev4-xray.mjs off …` และ `e2e/full-route.mjs`
+3. ตัวเลขกับสถานะแล็บ 2 กรณีต่อด่าน: ด่าน 3 ปิเปตต์ 10.02 → 16 จุด/0.0040 mol/0.040 M · 11.4 mL → 18 จุด · ด่าน 4 ปิเปตต์ 6 → 12 จุด/3×10⁻⁴ mol/0.0030 M · 4.7 → 9 จุด/2.35×10⁻⁴ mol — ลองเอง (เล่นด่านด้วยมือผ่าน UI) นอกเหนือจากสคริปต์
+4. เทียบภาพ `evidence/dev4/compare/` กับแบบ · ตรวจ 320×700 ไม่ล้นข้าง · ตรวจว่าเปิด/ปิด X-Ray ไม่เพิ่มครั้งที่ทำ/การกระทำ/ไม่เปลี่ยนคะแนน (localStorage `chemcraft:mock:v2:*`)

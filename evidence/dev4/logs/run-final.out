@@ -10,3 +10,6 @@ e2e-on 320x700 exit=1
 === B2 ธงปิด: e2e + เส้นทางเต็ม Dev 2 บน next dev :3510
 e2e-off 360x800 exit=0
 e2e-off 320x700 exit=0
+full-route-off 360x800 exit=0
+full-route-off 320x700 exit=0
+=== จบ

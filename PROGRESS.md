@@ -139,3 +139,14 @@ A เข้าห้อง+รอ+เข้าสาย · B สอบ · C ด�
 **เสร็จและ commit local** (`bc68d40`, `00b9f43`, `5c42fd8`, + commit เอกสาร): mock-store หนึ่งระเบียนต่อหนึ่งคีย์ · ระเบียนเจ้าของเดียว (attempt/exam) เขียน synchronous · ระเบียนใช้ร่วมผ่านล็อกข้ามแท็บ (Web Locks + ทางสำรอง) · probe 3 แท็บ 0/600 ทั้ง locked และ fallback · `e2e/join-exam.mjs` ผ่าน 3 รอบ (assert เฉลยแก้เป็นตรวจนอกโจทย์) · `e2e/dev3-session.mjs` ผ่าน 2 รอบ สอบพร้อมกัน · full-route/lint/typecheck/vitest 809/build ผ่าน · README load-sim + supabase ตรง `last-run*.json` (ลบข้อความ placeholder ค้างโดยกรอกจากผล local-pg ที่จบครบ)
 - ข้อสังเกตงาน: Web Locks อย่างเดียวไม่แก้ปัญหานี้ (วัดแล้วหาย 187/600) เพราะ localStorage ข้ามแท็บอ่านค่าเก่าได้แม้อยู่ในล็อก → ต้องแยกคีย์ต่อระเบียน; ห้ามเขียนผ่านคิว async กับระเบียนที่ UI อ่านต่อทันที
 - งบการ์ด fix 1 หมดสองรอบ (t_5a9af65a) → CTO ตัดสินแบบเขียน 2 ชนิดแล้วปิดที่ t_1065ee8e · เครื่องมือบล็อกแฟลก `-c/-e`, heredoc เข้า python, และคำสั่ง `timeout` ไม่มีบน macOS (ใช้ `--testTimeout` ของ vitest แทน)
+
+
+---
+
+# PROGRESS — Dev 4 Molecular X-Ray (การ์ด t_278963cf) — ปิดงาน รอ QA
+
+**เสร็จและ commit local** (ไม่ push): หน้าต่าง X-Ray 5 สถานะ ด่าน 3-4 หลังธงเดียว `NEXT_PUBLIC_FEATURE_XRAY` · จุดเปิดที่หน้าผลและเฉลย · เทสต์ใหม่ 28 ข้อ · `e2e/dev4-xray.mjs` (on/off) · `scripts/check-xray-bundle.mjs` · หลักฐาน `evidence/dev4/` · RESULT.md ส่วน Dev 4
+- โค้ด: `src/student/xray/{xray-logic.ts,XrayView.tsx,XrayScreen.tsx,XrayEntrySlot.tsx,xray-entry.tsx,xray.test.ts}` · `src/content/feature-flags.ts` · แก้บางจุด `ResultScreen`/`AnswersScreen`/`AnswerContent`/`next.config.ts`/`addendum.ts` (ลบ FEATURE_FLAGS เก่า)
+- รอบแรกของการ์ดนี้หมดงบ (60 ครั้ง) หลังโค้ดเสร็จ; รอบสองทำส่วนที่เหลือ: ภาพเทียบแบบ, ทำให้ธงปิดตัดโค้ดออกจาก build จริง (ดูข้อสังเกต Turbopack ใน RESULT), แก้ e2e ให้รอปุ่มที่เป็น lazy chunk, รันชุดตรวจสุดท้าย
+- ที่ยังไม่ทำ/เปิดไว้: Playwright บน production build ธงเปิด (สคริปต์ใช้ /dev) · ชุด PostgreSQL รอบนี้ไม่ได้รัน (ไม่แตะฝั่งเซิร์ฟเวอร์)
+- ข้อควรรู้เครื่องมือ: heredoc เข้า python ถูกบล็อก (เขียนไฟล์ด้วย write_file แทน) · งบ 60 iteration ต่อรอบ ต้องรวมคำสั่งเป็นสคริปต์ (`evidence/dev4/run-final.sh`, `run-on.sh`)

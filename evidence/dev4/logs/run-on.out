@@ -1,0 +1,11 @@
+e2e-on 360x800 exit=0
+e2e-on 320x700 exit=0
+compare exit=0
+vitest exit=0
+
+ Test Files  31 passed | 1 skipped (32)
+      Tests  747 passed | 90 skipped (837)
+   Start at  04:00:03
+   Duration  7.23s (transform 744ms, setup 0ms, collect 2.12s, tests 10.26s, environment 2ms, prepare 1.11s)
+
+=== จบ run-on
