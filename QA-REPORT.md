@@ -251,3 +251,52 @@
 
 ## ไฟล์ที่ QA เพิ่ม (`evidence/qa-dev3-fix1/`)
 - `run-qa.sh` (ลำดับคำสั่งทั้งหมด), `progress.log`, `readme-vs-json.mjs/.log`, log ของ lint/typecheck/test-pg/test-nopg/build/probe-locked/probe-fallback/join-exam-1..3/session-A/B/full-route/server-3100/server-3400
+
+---
+
+# QA — Dev 4: Molecular X-Ray (ส่วนที่ตัดออกได้) (การ์ด t_278963cf, รอบ 1, lens: artifact + execution)
+
+ผู้ตรวจ: มะลิ·QA · ตรวจในเครื่องเท่านั้น ไม่ใช่สิทธิ์ push/deploy · **ไม่ได้แก้โค้ด** (เพิ่มเฉพาะ `evidence/qa-dev4/`) · candidate: โค้ด `b20008e` / HEAD `3a926f1`
+
+## ผลตัดสิน: ✅ ผ่าน — ครบเกณฑ์การ์ดทุกข้อ ไม่มี Critical/High/Medium
+
+## อ่าน diff เอง (`git diff acda93c 3a926f1`) ก่อนอ่านสรุปของ Dev
+- ธงเดียว `NEXT_PUBLIC_FEATURE_XRAY` (`src/content/feature-flags.ts` + `env` ใน `next.config.ts`) ค่าเริ่มต้นปิด; เงื่อนไขซ้ำใน `xray-entry.tsx` เพื่อให้ Turbopack ตัด `import()` — เหตุผลสมเหตุผลและพิสูจน์ด้วย bundle scan (ข้างล่าง)
+- จุดเปิด 4 จุดตาม SPEC ข้อ 5: `ResultScreen` (ด่าน 3-4 ใต้คำใบ้ เหนือข้อความล็อกเฉลย) และ `AnswerContent` ผ่าน prop `xray` (ด่าน 3 ใน "ทำไมความเข้มข้นลดลง", ด่าน 4 ท้าย "วิธีเตรียม") · ด่าน 1-2 ไม่มี · ไม่เปิดระหว่างทำแล็บ
+- `xray-logic.ts` อ่านอย่างเดียว: `runLab(mission, actions, seed)` ของครั้งที่จบล่าสุด → `soluteMol`, `facts.transferredMl`, `finalVolumeMl`; จุด = round(โมล ÷ โมลต่อจุด) ไม่ใช่ค่าตายตัว; ไม่เรียก `saveAttempt`/`recordAction`; ไม่แตะ `src/server`/`supabase` (`git diff acda93c --stat -- src/server supabase` ว่าง)
+- `XrayScreen` เป็น dialog (`role=dialog aria-modal`) portal ไป `#phone`, inert หน้าข้างล่าง, Esc/✕ ปิด, คืนโฟกัสปุ่มเปิด; ภาพเป็น HTML/CSS (`.xr-*`) ไม่มีไลบรารี; `@media (prefers-reduced-motion: reduce){.xr-dot{animation:none}}` (`student.css` บรรทัด 366)
+- `xray.test.ts` 28 ข้อ assert พฤติกรรม (โมล/จุด/ปริมาตรจาก lab, 5 สถานะ, แบ่งใช้, ธง, read-only/คะแนนไม่เปลี่ยน, ตำแหน่งจุดตรงแบบ) ไม่ใช่ snapshot
+- `e2e/dev4-xray.mjs` คำนวณโมล/จุดฝั่งสคริปต์เอง (`pip × STOCK / 1000`, `round(mol / PER_DOT)`) จากค่าปิเปตต์ที่หน้าผลแสดง ไม่ใช้โค้ดแอป → ตรวจ "ตัวเลขตรงสถานะแล็บ" ได้จริง 2 กรณีต่อด่าน
+
+## คำสั่งที่รันเองและผลจริง (HEAD 3a926f1 · `bash evidence/qa-dev4/run-qa.sh` · log ใน `evidence/qa-dev4/logs/`)
+| คำสั่ง | ผล | log |
+|---|---|---|
+| `npm run lint` | 0 problems | `lint.log` |
+| `npx tsc --noEmit` | ผ่าน | `typecheck.log` |
+| `npx vitest run` (ไม่มี PG) | **747 ผ่าน / 90 ข้าม** (31 ไฟล์) — เทสต์เดิมทั้งหมดยังผ่าน | `vitest.log` |
+| `NEXT_PUBLIC_FEATURE_XRAY=1 npm run build` → `node scripts/check-xray-bundle.mjs on` | build ผ่าน · พบ marker ครบ 4 ตัว (ปุ่ม 1 chunk `2irt5qj2abs7d.js`, หน้าต่าง 1 chunk `081jmxf5f1mrw.js` แยกกัน) | `build-on.log`, `bundle-on.log` |
+| `npm run build` (ธงปิด) → `check-xray-bundle.mjs off` | build ผ่าน · marker ทั้ง 4 พบใน **0 จาก 31 ไฟล์** ของ `.next/static` → ธงปิด = ไม่มีโค้ด X-Ray ใน build | `build-off.log`, `bundle-off.log` |
+| `e2e/dev4-xray.mjs on` 360×800 (next dev :3600 ธงเปิด) | **12/12 ผ่าน** — ด่าน 3: 10 mL → 16 จุด = 0.0040 mol (0.40/0.10/0.040 ที่ 10/40/100 mL), 11.4 mL → 18 จุด · ด่าน 4: 6 mL → 12 จุด = 3×10⁻⁴ mol 0.0030, แบ่งใช้ 75 mL 9/3 จุด (วัดตำแหน่งจริงใต้/เหนือเส้นประ, เส้นที่ 0.75), 4.7 mL → 9 จุด (แบ่งใช้ 7/2) · จุดเปิดครบ 4 จุด ด่าน 1-2 ไม่มี · โค้ดหน้าต่างโหลดหลังกดเท่านั้น · Esc/✕/โฟกัสกลับ/inert · reduced-motion → animation none · attempts ก่อน/หลังเปิดเท่ากัน (JSON เท่ากัน) · การกระทำมีเฉพาะชนิดของแล็บ · ไม่ล้นข้าง/เป้าแตะ ≥ 44 | `e2e-on-360x800.log` |
+| `e2e/dev4-xray.mjs on` 320×700 | **12/12 ผ่าน** ไม่ล้นด้านข้าง (ภาพ `evidence/qa-dev4/320x700/`) | `e2e-on-320x700.log` |
+| `e2e/dev4-xray.mjs off` 360×800 และ 320×700 (next dev :3610 ไม่ตั้งธง) | ผ่านทุกขั้น — ไม่มี `[data-optional=xray]`/ข้อความ X-Ray ที่ผลและเฉลยด่าน 3-4 · สคริปต์ที่เบราว์เซอร์โหลดไม่มี marker `data-xray-screen` · เฉลยยังมีเนื้อหา M1V1 เดิม | `e2e-off-*.log` |
+| `e2e/full-route.mjs` 360×800 และ 320×700 (ธงปิด) | **ผ่านทุกขั้น 20/20** — เส้นทางเต็ม Dev 2 ไม่ถดถอย | `full-route-off-*.log` |
+| (เพิ่มเอง) `e2e/full-route.mjs` 360×800 **ธงเปิด** (:3620) | 19/20 — ขั้นเดียวที่ล้มคือ assert ของ Dev 2 ที่บอกว่า "ไม่มีปุ่ม X-Ray (flag ปิด)" ซึ่งเป็นผลที่คาดไว้เมื่อเปิดธง; ขั้นอื่นทั้งหมด (สอบ/4 ด่าน/เข้าสาย/ปิดด่าน/จบเกม/เฉลย) ยังผ่าน → ปุ่ม X-Ray ไม่รบกวนเส้นทางเดิม | `full-route-ON-360x800.log` |
+| ภาพเทียบแบบ `evidence/dev4/compare/10-xray-1..5.png` (ดูเองทั้ง 5 ภาพ) | ตรงแบบทั้ง 5 สถานะ: ข้อความ ตัวเลข จำนวนจุด ตำแหน่งจุด ขนาดกล่องโตตามปริมาตร เส้นแบ่ง 75 mL กล่องสถิติ ป้ายปุ่ม · ความต่างที่ยอมรับได้: แท็บด่านที่ยังไม่จบเป็นปุ่มปิดสีเทา + บรรทัด "ด่าน 4 จะดูได้หลังทำด่านนั้นจบ" (แบบวาดเป็นลิงก์เพราะมีข้อมูลทั้งสองด่าน) | — |
+| หลังรัน `lsof` พอร์ต 3600/3610/3620 | ปิดหมด | — |
+
+## เกณฑ์ผ่านของการ์ด → หลักฐาน
+- lint/typecheck/test/build ผ่าน เทสต์เดิมผ่าน → ตารางแถว 1-5
+- ธงเปิด: ครบ 5 สถานะตรงแบบ + ตัวเลขโมล/ปริมาตรตรงสถานะแล็บ (2 กรณี/ด่าน) → e2e on 12/12 ทั้งสองขนาด + ภาพเทียบ 5 ภาพ
+- ธงปิด: ไม่มีปุ่ม ไม่มีโค้ด X-Ray ถูกเรียก, เส้นทางเต็ม Dev 2 ผ่าน → bundle-off 0 ไฟล์, e2e off, full-route 20/20
+- 320×700 ไม่ล้นข้าง → `layoutProblems` ว่างทุกขั้น + ภาพ 320x700
+- ภาพจริงเทียบแบบ 5 ภาพที่ `evidence/dev4/` → มี (compare + raw + 320x700)
+- ไม่กระทบคะแนน/ไม่บันทึกการกระทำ → e2e เทียบ attempts JSON ก่อน/หลัง + vitest "อ่านอย่างเดียว"
+
+## ⚪ Low / ข้อสังเกต (ไม่ขวาง — ส่ง CTO)
+- L1 e2e รันบน `next dev` (ต้องใช้หน้า `/dev` ซึ่งไม่มีใน production) เหมือนรอบก่อน ๆ; production build ยืนยันด้วย build+bundle scan ทั้งสองธงเท่านั้น ไม่ได้เล่น Playwright บน `next start` ธงเปิด
+- L2 `e2e/full-route.mjs` ฝัง assert "ไม่มี X-Ray" ไว้ตายตัว (สัญญาของ Dev 2) — ถ้าวันหน้าจะเปิดธงเป็นค่าเริ่มต้น ต้องให้สคริปต์รับโหมดธง ไม่ใช่งานรอบนี้
+- L3 เมื่อธงเปิด ปุ่ม X-Ray เป็น lazy chunk ขึ้นช้ากว่าหน้าผลไม่กี่ ms (ไม่มีช่องว่างสำรองที่) — Dev แจ้งไว้แล้ว ไม่เห็นกระพริบในภาพ ยอมรับได้
+- L4 ไม่ได้รันชุด PostgreSQL รอบนี้ — ยืนยันแล้วว่า diff ไม่แตะ `src/server`/`supabase`
+
+## ไฟล์ที่ QA เพิ่ม (`evidence/qa-dev4/`)
+- `run-qa.sh`, `run-qa.out`, `logs/` (lint/typecheck/vitest/build-on/off/bundle-on/off/e2e-on/off ×2 ขนาด/full-route-off ×2/full-route-ON/server-*), ภาพ `raw/` (360×800) และ `320x700/`

@@ -1,0 +1,46 @@
+
+ RUN  v3.2.7 /Users/jeddilok/c/allproject/เคมี/app
+
+ ✓ src/store/mock-store-multitab.test.ts (11 tests) 49ms
+ ✓ src/export/xlsx.test.ts (21 tests) 44ms
+ ✓ src/student/xray/xray.test.ts (28 tests) 27ms
+ ✓ src/core/lab-sim.test.ts (36 tests) 216ms
+ ✓ src/core/scoring.test.ts (115 tests) 24ms
+ ✓ src/core/exam.test.ts (17 tests) 28ms
+ ✓ src/student/lab/mission34.test.ts (19 tests) 14ms
+ ✓ scripts/check-client-bundle.test.ts (27 tests) 395ms
+ ✓ src/store/mock-lock.test.ts (10 tests) 433ms
+ ✓ src/student/screens-step8.test.ts (20 tests) 27ms
+ ✓ src/projector/logic.test.ts (47 tests) 17ms
+ ✓ src/student/lab/lab-logic.test.ts (15 tests) 22ms
+ ✓ src/core/factor-label.test.ts (21 tests) 10ms
+ ✓ src/store/mock-store.test.ts (8 tests) 12ms
+ ✓ src/core/ranking.test.ts (16 tests) 3ms
+ ✓ src/store/derive.test.ts (31 tests) 13ms
+ ✓ src/core/config.test.ts (7 tests) 2ms
+ ✓ src/student/result-logic.test.ts (5 tests) 10ms
+ ✓ src/core/integration.test.ts (9 tests) 7ms
+ ✓ src/store/remote-store.test.ts (23 tests) 708ms
+   ✓ saveAttempt: ≤ 1 คำขอ/5 วินาที/ครั้งที่ทำ > ผู้เล่น 100 คน (RemoteStore คนละตัว) บันทึกทุก 200 ms เป็นเวลา 60 วินาที: ค่าเฉลี่ยรวม ≤ 100/5 = 20 คำขอ/วินาที และรายคน ≤ 1/5 วินาที  622ms
+ ✓ scripts/load-sim/rate.test.ts (20 tests) 12ms
+ ✓ src/server/broadcast.test.ts (4 tests) 5ms
+ ✓ src/teacher/results/model.test.ts (24 tests) 9ms
+ ✓ src/core/error-summary.test.ts (11 tests) 3ms
+ ✓ src/student/exam-logic.test.ts (9 tests) 4ms
+ ✓ src/teacher/control/logic.test.ts (34 tests) 7ms
+ ✓ src/core/excel-rows.test.ts (15 tests) 4ms
+ ✓ src/teacher/login/logic.test.ts (9 tests) 3ms
+ ✓ src/student/join-logic.test.ts (6 tests) 4ms
+ ↓ src/server/pg-store.integration.test.ts (90 tests | 90 skipped)
+ ✓ src/core/qa-edge.test.ts (89 tests) 1112ms
+   ✓ QA: ข้อมูลเสีย/สุดโต่ง ไม่โยน exception > ลำดับยาว 2,100 action ไม่ล้ม และ actionCount ถูก  1083ms
+ ✓ src/server/http.test.ts (40 tests) 6872ms
+   ✓ ล็อกอินครู: รหัสผิด / ถูกบล็อก / ไม่ตั้งค่า > รหัสผิด → 401 ไม่ออกคุกกี้ (รหัสว่าง/ชนิดผิด/ยาวเกิน ก็ 401)  2408ms
+   ✓ ล็อกอินครู: รหัสผิด / ถูกบล็อก / ไม่ตั้งค่า > รหัสผิดซ้ำหลายครั้งจาก IP เดียวกัน → 429 (แม้ครั้งต่อไปใส่รหัสถูกก็ยังถูกบล็อก) IP อื่นไม่ถูกกระทบ  402ms
+   ✓ ล็อกอินครู: รหัสผิด / ถูกบล็อก / ไม่ตั้งค่า > ลองผิดจริงผ่าน HTTP 10 ครั้งติด → ครั้งที่ 11 = 429  4021ms
+
+ Test Files  31 passed | 1 skipped (32)
+      Tests  747 passed | 90 skipped (837)
+   Start at  04:33:46
+   Duration  7.24s (transform 696ms, setup 0ms, collect 1.95s, tests 10.10s, environment 2ms, prepare 1.17s)
+

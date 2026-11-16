@@ -1,0 +1,20 @@
+HEAD 3a926f1 Tue Nov 17 04:33:41 +07 2026
+=== gates
+lint exit=0
+typecheck exit=0
+vitest exit=0
+=== A1 flag on build + bundle
+build-on exit=0
+bundle-on exit=0
+=== A2 flag off build + bundle
+build-off exit=0
+bundle-off exit=0
+=== B1 flag on e2e :3600
+e2e-on 360x800 exit=0
+e2e-on 320x700 exit=0
+=== B2 flag off e2e + full-route :3610
+e2e-off 360x800 exit=0
+e2e-off 320x700 exit=0
+full-route-off 360x800 exit=0
+full-route-off 320x700 exit=0
+=== จบ Tue Nov 17 04:39:27 +07 2026
