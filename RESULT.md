@@ -64,3 +64,68 @@ npm run build       → ✓ Compiled successfully · Finished TypeScript · Rout
 2. เทียบ `src/core/scoring-config.ts` กับ docs/SCORING.md ทีละค่า (`SCORE_TABLE` = ตารางข้อ 2-5 ทุกแถว, `TOLERANCE`, `SOLUTE_LOSS`, `ACCEPTED_ANSWERS`, `REMEDIAL_ADVICE`; ส่วน `ASSUMPTION` คือค่าที่ SCORING.md ไม่ได้กำหนด)
 3. คำนวณมือซ้ำ: ด่าน 2 = 0.40 × 100/1000 × 58.44 = 2.3376 g; ด่าน 3 = 0.040 × 100/1000 = 0.0040 mol → ÷ 0.4001 × 1000 = 9.9975 ≈ 10 mL; ด่าน 4 = 0.003 × 100/1000 = 3×10⁻⁴ mol → ÷ 0.050 × 1000 = 6 mL
 4. เพิ่มกรณีขอบที่ Dev ไม่ได้ทำ แล้วเขียน `QA-REPORT.md` ระบุ commit sha ที่ตรวจ
+
+
+---
+
+# RESULT — Dev 2 หน้าจอฝั่งนักเรียน (การ์ด t_de3c820c → 2a t_de3c820c, 2b t_47c6d85c, 2c t_2964bdb2, 2d t_aeab9967)
+
+ผู้ทำ: มะลิ·Dev · โฟลเดอร์ `app/` (git local เท่านั้น ไม่ push/deploy/สร้างบัญชี/เรียกบริการภายนอก ไม่แก้ไฟล์นอก `app/` ไม่แก้ `src/core/`)
+**commit ของโค้ดที่ตรวจ: `ada8901`** · commit ถัดไปมีเฉพาะ RESULT.md, PROGRESS.md และ `evidence/dev2/` (ยืนยัน: `git diff --stat ada8901 HEAD`) · ภาพหลักฐานถ่ายหลัง ada8901
+commit รายขั้น: ขั้น 1 `6cb90aa` · 2-3 `86e3931`,`b2fb361` · 4-5 `23fe414`,`515e3fe`,`7218196`,`42b8a92` · 6-7 `aa6972b`,`0fcd15f` · 8 `3bc9c93` · 9-10 `ada8901`
+
+## สิ่งที่ทำ (ตามขอบเขตการ์ด Dev 2)
+| ขั้น | งาน | ไฟล์หลัก |
+|---|---|---|
+| 1 | ชั้นข้อมูล `GameStore` + mock localStorage + `/dev` (ไม่ถูก build ใน production) | `src/store/*`, `src/dev/*` |
+| 2-3 | เข้าห้อง (PIN, เลขที่, ซ้ำ, QR, รอครู, เน็ตหลุด/กลับเอง, เข้าสาย) · สอบก่อน/หลัง 10 ข้อ 10 นาที | `src/student/screens/{JoinFlow,WaitingScreen,ExamScreen}.tsx` |
+| 4-5 | ด่าน 2 เต็ม (Builder → โต๊ะแล็บ → ชั่ง → หยดปรับ → ส่งผล) · ด่าน 1 · หน้าผล | `src/student/lab/*`, `screens/{LabMissionScreen,Mission1Screen,ResultScreen}.tsx` |
+| 6-7 | ด่าน 3 (2 ขั้น ปิเปตต์ 10 mL) · ด่าน 4 (แผน, 2 ขั้น, ปิเปตต์ 6 mL, แบ่งใช้ 75 mL) | `lab/{PlanView,mission4,builder-data}.ts(x)` |
+| 8 | หน้ารอระหว่างด่าน (07) · เฉลยรายด่าน (08) · จบเกม (09: ด่านที่ขาดนับ 0 + ข้อความบอก) | `screens/{BetweenScreen,AnswersScreen,AnswerContent,FinishScreen}.tsx`, `between-logic.ts`, `answers-logic.ts`, `finish-logic.ts` |
+| 9 | สคริปต์ Playwright เส้นทางเต็ม (ผู้เล่น 2 คน นับถอยหลังปิดด่านจริง) | `e2e/full-route.mjs`, `e2e/play.mjs`, `e2e/helpers.mjs` (+`startClosing/closeNow/botsFinish`) |
+| 10 | lint/typecheck/test/build · ภาพหลักฐาน · ภาพเทียบกับแบบ | `evidence/dev2/`, `scripts/compare-shots.mjs` |
+
+## คำสั่งที่รันและผลจริง (ที่ commit ada8901)
+```
+npm run lint        → eslint 0 error 0 warning
+npm run typecheck   → tsc --noEmit ผ่าน
+npm test            → Test Files 17 passed · Tests 418 passed (418)  [336 เดิมของ core ยังผ่านทั้งหมด; ขั้น 8 เพิ่ม 20 ใน src/student/screens-step8.test.ts]
+npm run build       → ✓ Compiled · Route: ○ / และ ○ /_not-found (ไม่มี /dev)
+next start -p 3200  → GET /dev = 404, GET / = 200 · grep "DevPanel|dev-bots" ใน .next/server และ .next/static = ไม่พบ
+node e2e/full-route.mjs 360 800  → ผ่านทุกขั้น (20 ขั้น)
+node e2e/full-route.mjs 320 700  → ผ่านทุกขั้น (20 ขั้น)
+```
+(e2e ต้องรัน `npm run dev -- -p 3100` ค้างไว้ก่อน; ผลสองขนาดรันซ้ำอีกครั้งหลัง commit สุดท้ายเพื่อถ่ายภาพหลักฐาน ผลเหมือนกัน — ดูหัวข้อภาพหลักฐาน) ก่อนหน้านี้สคริปต์ย่อย `join-exam.mjs`, `missions-1-2.mjs`, `missions-3-4.mjs` ผ่านที่ 360×800 และ 320×700 ตามที่การ์ด 2a-2c รายงาน (ไม่ได้รันซ้ำทั้งชุดในการ์ดนี้ ยกเว้นเส้นทางเต็มที่ครอบคลุมเส้นทางเดียวกัน)
+
+## เทียบเกณฑ์ผ่านใน handoffs/DEV2-STUDENT-CARD.md
+| เกณฑ์ | ผล | หลักฐาน |
+|---|---|---|
+| lint/typecheck/test/build ผ่าน เทสต์เดิม 336 ข้อผ่าน | ผ่าน | ข้างบน |
+| เดินครบ เข้าห้อง → สอบก่อน → ด่าน 1 → 2 → 3 → 4 → สอบหลัง → จบเกม (mock, Chrome จริง, 360×800 และมีสคริปต์ใน repo) | ผ่าน | `e2e/full-route.mjs` (+320×700) |
+| ด่าน 2 เล่นถูก ชั่ง 2.338 g → 0.4001 mol/L บนจอ | ผ่าน (ความแม่นยำ 99.98) | full-route ขั้น "ด่าน 2" |
+| ไม่ชะบีกเกอร์ → คำใบ้ Procedural · เกินขีดต้องเททิ้งทำใหม่ | ผ่าน | `missions-1-2.mjs` (การ์ด 2b) |
+| รีเฟรชกลางด่านทำต่อจากจุดเดิม | ผ่าน | `missions-1-2.mjs`, `missions-3-4.mjs`, และ full-route (รีเฟรชกลางนับถอยหลัง/จบเกม) |
+| ไม่มีข้อความลำดับขั้นตอน/นาฬิกา/ชื่อนักเรียนในหน้าแล็บ | ผ่าน | ทุกสคริปต์ (regex ตรวจทุกหน้าแล็บ; หน้าผล/จบเกมมีเวลาที่ใช้ได้ตามแบบ) |
+| 320×700 ไม่ล้นด้านข้าง เป้าแตะ ≥ 44 px | ผ่านทุกหน้าใหม่ของขั้น 8 และทุกหน้าที่เดินผ่าน | `layoutProblems` ใน full-route 320×700 |
+| จบเกมกรณีขาดด่านมีอันดับรวม ด่านที่ขาดนับ 0 พร้อมข้อความ | ผ่าน (เลขที่ 16: เข้าสายตอนด่าน 3, ด่าน 4 ไม่เสร็จ → "39 จาก 39 คน" รวม 99.98 จาก 400 + ข้อความ) | full-route + `screens-step8.test.ts` |
+| ภาพจริงเทียบแบบ ≥ 1 ภาพต่อไฟล์แบบ | ดูหัวข้อภาพหลักฐาน (9 ไฟล์เทียบได้ + ภาพที่ 10 เป็นหลักฐานว่าไม่มีปุ่ม X-Ray ตามขอบเขต) | `evidence/dev2/`, `evidence/dev2/compare/` |
+
+## ภาพหลักฐาน (`app/evidence/dev2/`, ถ่ายหลัง ada8901 ด้วย `SHOTS_DIR=… node e2e/full-route.mjs`)
+- 360×800: `01-join-4` `02-test-2` `03-m1-equipment-4` `04-m2-nacl-6` `05-m3-dilute-7` `06-m4-kmno4-9` `07-between-1…5, 4b` `08-answers-0,1,2,3,4` `09-finish-1,2` `10-xray-flag-off` — 320×700 ชุดเดียวกันที่ `evidence/dev2/320x700/`
+- `evidence/dev2/compare/*.png` = ภาพวางคู่ "แบบที่อนุมัติ | แอปจริง" (สร้างด้วย `node scripts/compare-shots.mjs`) ชื่อภาพตรงกับภาพในแบบที่ `design/r2-full/shots/student/`
+- ความต่างที่ตั้งใจ/ยอมรับได้: ข้อมูลผู้เล่น (อันดับ ค่าที่ได้ เวลา) ต่างจากตัวอย่างในแบบ · หน้าเฉลยมีปุ่มย้อนที่หัวจอ (แบบเป็นหน้าลิงก์) · 07-between-1 ถ่ายตอนผู้เล่นอยู่หน้า Builder ด่าน 2 (แบบวาดบนหน้าหยดปรับของด่าน 3) แถบสีส้มเหมือนกัน · 09-finish-2 ตามคำตอบเจ้าของ (มีอันดับรวม ด่านที่ขาดนับ 0) ไม่ใช่ "ยังไม่มีอันดับรวม" ตามแบบ · 10-xray: ไม่ได้ทำ X-Ray (นอกขอบเขต) ภาพที่ 10 จึงเป็นเฉลยด่าน 3 แสดงว่าไม่มีปุ่ม (Q36)
+
+## จุดที่ต้องให้เจ้าของ/CTO ตัดสิน (รายละเอียดใน OPEN-QUESTIONS.md Q19-Q36)
+- Q19/Q34(ข): เฉลยข้อสอบและเฉลยด่านอยู่ในบันเดิลฝั่งผู้เล่น (ล็อกด้วยหน้าจอ) — ควรตัดสินก่อนใช้จริง
+- Q30: แผนด่าน 4 → ภาชนะใน core (บีกเกอร์แทนขวด 100 mL ไม่ถึงขีด)
+- Q35(ก): core `rankOverall` ไม่ให้อันดับผู้เล่นที่ไม่มีผลเลยแม้ด่านเดียว (หน้าจอบอก "ยังไม่มีอันดับรวม" ไม่แต่งอันดับ)
+- ข้อความที่ทีมเขียนใหม่ (ด่านที่ขาดนับ 0, สิ่งที่พบในครั้งแรก, หน้ารอกรณีขอบ Q33) รอเจ้าของตรวจ
+
+## ยังไม่ได้ทำ / ข้อจำกัด
+- Molecular X-Ray (ซ่อนหลัง flag ปิด ตามขอบเขต) · หน้าครู/จอโปรเจกเตอร์/Supabase/Excel (การ์ด Dev 3)
+- ทดสอบเฉพาะโหมด mock localStorage ในเบราว์เซอร์เดียว (หลายแท็บ) ยังไม่ได้ทดสอบกับมือถือจริงหรือ Supabase
+- e2e เส้นทางเต็มใช้เวลา ~3-4 นาที เพราะรอนับถอยหลังปิดด่านจริง 30 วินาทีสองครั้ง
+- `LabBench.tsx` (464 บรรทัด) และ `lab-logic.ts` เป็น hotspot (ด่าน 2-4 ใช้ร่วมกัน) ถ้าเพิ่มต่อให้แยกไฟล์ต่อด่าน
+
+## ให้ QA ตรวจ (same-card ตาม handoffs/DEV2-STUDENT-CARD.md)
+รัน lint/typecheck/test/build เองจาก `ada8901` · เล่นจริงครบเส้นทางที่ 360×800 และ 320×700 เทียบ `evidence/dev2/compare/` · ลองทำผิด ≥ 5 แบบแล้วตรวจคะแนน/รหัสกับ docs/SCORING.md · รีเฟรช/ปิดเปิดแท็บกลางด่าน · ตรวจไม่มีชื่อนักเรียน/ลำดับขั้นตอน/นาฬิกาในแล็บ และ `/dev` ไม่อยู่ใน production build · เขียนต่อใน `QA-REPORT.md` (ระบุ commit sha)

@@ -31,9 +31,9 @@
 | 5 | ด่าน 1 `Mission1Screen` + `ResultScreen` ทุกด่าน (student/03, หน้าผลของ 04-06) | เสร็จ (เทสต์ 5 + e2e ผ่าน) — การ์ด Dev 2b | ดู git log |
 | 6 | ด่าน 3 (student/05): Builder 2 ขั้น (`BUILDER_M3`), ปิเปตต์ 10 mL ได้ 0.04001 mol/L, ข้อความหน้าปิเปตต์ตามแบบ, แก้ "ดูดออกด้วยปิเปตต์" ไม่เติมสารลงขวด (Q32) | เสร็จ (เทสต์ `mission34.test.ts` 19 ข้อ + e2e `missions-3-4.mjs` 360×800 และ 320×700 ผ่าน, ภาพเทียบแบบแล้ว) — การ์ด Dev 2c | ดู git log (feat(student): ด่าน 3 และ 4) |
 | 7 | ด่าน 4 (student/06): หน้าแผน `PlanView` (3 ตัวเลือกสลับด้วย seed, Q30-31), `BUILDER_M4`, แบ่งใช้ 75 mL (`split-off`) + ฉากหลังแบ่ง, ภาชนะตามแผน | เสร็จ (เทสต์+e2e เดียวกับขั้น 6) — การ์ด Dev 2c | ดู git log (feat(student): ด่าน 3 และ 4) |
-| 8 | `BetweenScreen` (07), `AnswersScreen` (08), `FinishScreen` (09: ด่านที่ขาดนับ 0 + ข้อความบอก) | ยังไม่ทำ | |
-| 9 | สคริปต์ Playwright เส้นทางเต็ม `app/e2e/` (channel chrome, 360×800 และ 320×700, เช็กไม่ล้นข้าง/เป้าแตะ ≥ 44 px) | ยังไม่ทำ | |
-| 10 | รัน lint/typecheck/test/build, ภาพหลักฐาน 10 ภาพที่ `app/evidence/dev2/` หลัง commit สุดท้าย, เขียน RESULT.md ส่วน Dev 2, `kanban_request_review(reviewer="qa")` | ยังไม่ทำ | |
+| 8 | `BetweenScreen` (07), `AnswersScreen` (08), `FinishScreen` (09: ด่านที่ขาดนับ 0 + ข้อความบอก) — เทสต์ 20 ข้อ `screens-step8.test.ts`, OPEN-QUESTIONS Q33-Q35 | เสร็จ | 3bc9c93 |
+| 9 | สคริปต์ Playwright เส้นทางเต็ม `e2e/full-route.mjs` (+`play.mjs`; ผู้เล่น 2 คน นับถอยหลังปิดด่านจริง; channel chrome, 360×800 และ 320×700, ไม่ล้นข้าง/เป้าแตะ ≥ 44 px) | เสร็จ (ผ่านทุกขั้นทั้งสองขนาด) | ada8901 |
+| 10 | lint 0/0, typecheck, test 418/418, build ผ่าน (/dev = 404 ใน production), ภาพหลักฐานที่ `evidence/dev2/` (+`320x700/`, `compare/`) ถ่ายหลัง ada8901, RESULT.md ส่วน Dev 2, ส่ง QA (`kanban_request_review`) | เสร็จ | ada8901 (โค้ด) + commit เอกสาร/ภาพถัดมา |
 
 ## สรุปการ์ด Dev 2a (ขั้น 2-3: เข้าห้อง + สอบ) — เสร็จ
 - ไฟล์: `screens/JoinFlow.tsx` (PIN → เลขที่ → เข้าห้อง, มาจาก QR `?pin=`, เลขที่ซ้ำ, ห้องเต็ม/ปิด/เน็ตขัดข้องตอนเข้า), `screens/WaitingScreen.tsx` (รอครู เน็ตหลุด กลับเข้าเอง + `LateJoinScreen` เข้าสาย), `screens/ExamScreen.tsx` (อธิบาย → 10 ข้อ → สรุปก่อนส่ง → ยืนยัน → ส่งแล้ว/หมดเวลา; ก่อนและหลังเรียนใช้ส่วนประกอบเดียว), `join-logic.ts`, `exam-logic.ts` (ฟังก์ชันบริสุทธิ์), `ui.tsx` (Brand/RoomChip/NetBanner ใช้ซ้ำ), `hooks.ts` (`useNetStatus`, `useRemainingSec`), `src/ui/wait-art.tsx` (ภาพโต๊ะแล็บว่างจากแบบ), `context.tsx` เพิ่ม `net`, `StudentApp.tsx` ใช้ `NetBanner` (ไม่แสดงซ้ำบนหน้ารอครู)
