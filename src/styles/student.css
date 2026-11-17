@@ -310,10 +310,7 @@ body.over .sub-btn{opacity:.45;pointer-events:none}
 .rules li{display:flex;gap:10px;align-items:flex-start;font-size:var(--text-md);line-height:1.45}
 .rules svg{flex:none;margin-top:3px;color:var(--accent)}
 
-/* countdown + wait */
-.cd{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:10px 0}
-.cd .n{font-size:5.5rem;line-height:1;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink)}
-.cd .u{font-size:var(--text-lg);color:var(--ink-2)}
+/* แถบความคืบหน้าในแถบปิดด่าน */
 .cdbar{width:100%;height:10px;border-radius:5px;background:var(--rule-2);overflow:hidden}
 .cdbar i{display:block;height:100%;background:var(--accent);transform-origin:left center;transform:scaleX(var(--p,1))}
 /* กรอบหน้าผู้เล่น: แถบปิดด่านอยู่ในขั้นตอนปกติด้านบน (ไม่ลอยทับ) หน้าอยู่ใต้แถบใน #stu-body — ไม่มีแถบ = พื้นที่เท่าเดิมทุกพิกเซล */
