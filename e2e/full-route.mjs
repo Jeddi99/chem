@@ -294,10 +294,11 @@ await step("จบเกม เลขที่ 14: อันดับรวม +
   assert.match(t, /อันดับรวม 4 ด่านของเลขที่ 14/);
   assert.match(await rid(A, "finish-rank-value").innerText(), /^\d+\s*จาก \d+ คน$/);
   assert.equal(await A.locator('[data-testid="finish-table"] tbody tr[data-row="result"]').count(), 4);
-  assert.match(await rid(A, "finish-total").innerText(), /^\d+\.\d\d จาก 400$/);
-  assert.match(t, /เวลารวม\s*\d\d:\d\d/);
-  assert.match(t, /อันดับรวม = ผลรวมความแม่นยำของครั้งที่ดีที่สุดในแต่ละด่าน ถ้าเท่ากัน ดูเวลารวมของครั้งเหล่านั้น/);
-  assert.equal(await A.locator('[data-testid="finish-missing-note"]').count(), 0, "ครบ 4 ด่านไม่ต้องมีข้อความด่านขาด");
+  assert.match(await rid(A, "finish-total").innerText(), /^\d+\.\d จาก 400$/);
+  assert.match(await rid(A, "finish-rank-sub").innerText(), /เวลารวม\s*\d\d:\d\d/);
+  assert.match(t, /อันดับรวมคิดอย่างไร[\s\S]*เรียงจากผลรวมคะแนนด่านของ 4 ด่าน เต็ม 400[\s\S]*ด่านที่ขาดนับ 0 ถ้าเท่ากัน ดูความแม่นยำรวม แล้วดูเวลารวม/);
+  assert.equal((await A.locator('[data-testid="finish-table"] thead th').allInnerTexts()).join("|"), "ด่าน|คะแนนด่าน|ความแม่นยำ|อันดับด่าน|คำใบ้ (ข้อ)");
+  assert.doesNotMatch(await rid(A, "finish-rank-sub").innerText(), /ด่านที่ขาดนับ 0/, "ครบ 4 ด่านไม่ต้องมีข้อความด่านขาด");
   assert.doesNotMatch(t, /คะแนนสอบ|ก่อนเรียน.*คะแนน|\d+\s*\/\s*10/);
   await noNames(A, "จบเกม");
   await shot(A, "09-finish-1");
@@ -314,11 +315,10 @@ await step("จบเกม เลขที่ 16 (เข้าสาย + ท�
   assert.equal(await C.locator('[data-testid="finish-table"] tbody tr[data-row="blank"]').count(), 2);
   assert.equal(await C.locator('[data-testid="finish-table"] tbody tr[data-row="incomplete"]').count(), 1);
   assert.equal(await C.locator('[data-testid="finish-table"] tbody tr[data-row="result"]').count(), 1);
-  assert.match(t, /ค่าว่าง นับเป็น 0/);
-  assert.match(t, /ไม่เสร็จ นับเป็น 0/);
-  assert.match(t, /ด่านที่ขาดนับเป็น 0 ในอันดับรวม: ด่าน 1 และ 2 เป็นค่าว่าง \(ไม่ได้ทำ\)/);
-  assert.match(t, /ด่าน 4 เป็นไม่เสร็จ/);
-  assert.match(await rid(C, "finish-total").innerText(), /^9\d\.\d\d จาก 400$/); // ด่าน 3 อย่างเดียว ≈ 99.98
+  assert.match(t, /ค่าว่าง นับ 0 ในอันดับรวม/);
+  assert.match(t, /ไม่เสร็จ นับ 0 ในอันดับรวม/);
+  assert.match(await rid(C, "finish-rank-sub").innerText(), /มี 2 ด่านที่เป็นค่าว่าง[\s\S]*มี 1 ด่านที่ไม่เสร็จ[\s\S]*ด่านที่ขาดนับ 0/);
+  assert.match(await rid(C, "finish-total").innerText(), /^\d+\.\d จาก 400$/); // ด่าน 3 อย่างเดียว = คะแนนด่านของด่าน 3 (ไม่ใช่ผลรวมความแม่นยำ)
   assert.match(t, /ดูเฉลยด่านที่ทำ/);
   await noNames(C, "จบเกม ขาดด่าน");
   await shot(C, "09-finish-2");
