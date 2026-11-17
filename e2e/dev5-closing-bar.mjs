@@ -111,6 +111,7 @@ async function probe(P, label, selector, mission, { shotName } = {}) {
     return document.querySelectorAll('.scrim, [role="dialog"], [role="alertdialog"]').length;
   }, selector);
   const before = { dialogs: marked, snap: await P.evaluate(SNAP) };
+  await P.waitForTimeout(300); // ให้การคืนโฟกัสจากปุ่มที่เพิ่งถูกปิดการใช้งานเสร็จก่อน (ไม่เกี่ยวกับแถบ)
   const focusBefore = await P.evaluate(() => document.activeElement?.outerHTML.slice(0, 60) ?? null);
   await setClosing(mission);
   await P.waitForSelector(BANNER, { timeout: 8000 });
@@ -281,14 +282,10 @@ await A.close();
 await ctx.close();
 ctx = await newContext(browser, W, H);
 dev = await Dev.open(ctx);
-// ───────────────────────── ส่วน 2: นับถอยหลังจริง 30 วินาที ─────────────────────────
-await ctx.close();
-ctx = await newContext(browser, W, H);
-dev = await Dev.open(ctx);
 await dev.reset();
 const PIN2 = await dev.createRoom("ม.4/5");
 const P1 = await joinAs(ctx, PIN2, 21); // A: ส่งผลทันก่อนหมดเวลา
-const P2 = await joinAs(ctx, PIN2, 22); // B: ไม่ส่ง
+const P2 = await joinAs(ctx, PIN2, 22, "b"); // B: ไม่ส่ง (คนละเครื่องในบริบทเดียวกัน)
 await dev.next(4); // lobby → pretest → mission-1 → mission-2 → mission-3
 
 const LITE = () => {

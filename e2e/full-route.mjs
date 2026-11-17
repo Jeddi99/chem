@@ -1,6 +1,6 @@
 /**
  * เส้นทางเต็ม (การ์ด Dev 2d) ในโหมด mock ด้วย Chrome จริง: เข้าห้อง → สอบก่อน → ด่าน 1 → 2 → 3 → 4 → สอบหลัง → จบเกม
- * รวมหน้ารอระหว่างด่าน (นับถอยหลัง 30 วินาทีจริง ทั้งมี/ไม่มีครั้งที่ค้าง, ไม่เสร็จ, รอด่านถัดไป) เฉลยรายด่าน (ล็อก/เปิด) และหน้าจบเกม
+ * รวมแถบ "ครูกำลังปิดด่าน" ด้านบน (นับถอยหลัง 30 วินาทีจริง ผู้เล่นอยู่หน้าเดิม ทั้งมี/ไม่มีครั้งที่ค้าง) และหน้าหลังปิดด่าน (ไม่เสร็จ, รอด่านถัดไป) เฉลยรายด่าน (ล็อก/เปิด) และหน้าจบเกม
  * ผู้เล่น 2 คนในห้องเดียวกัน: เลขที่ 14 เล่นครบทุกด่าน · เลขที่ 16 เข้าห้องสายตอนด่าน 3 (ด่าน 1-2 เป็นค่าว่าง) แล้วทิ้งด่าน 4 (ไม่เสร็จ)
  *   → ตรวจหน้าจบเกมที่ด่านขาดนับ 0 พร้อมข้อความ (คำตอบเจ้าของ)
  *   ใช้: npm run dev -- -p 3100   แล้ว   node e2e/full-route.mjs [กว้าง] [สูง]      (ค่าเริ่มต้น 360 800; ใช้เวลา ~3-4 นาที เพราะนับถอยหลังปิดด่านจริง 2 ครั้ง)
@@ -138,36 +138,29 @@ await step("ด่าน 2: เล่นถูกทุกขั้น ชั่
   await check(A, "ผลด่าน 2");
 });
 
-await step("ครูกดปิดด่าน 2 ขณะผู้เล่นเริ่มครั้งที่ 2 ค้างอยู่: หน้านับถอยหลัง (07-2) บอกครั้งที่ค้างและผลครั้งที่ 1 ยังนับ ปุ่ม 'กลับไปทำต่อ'", async () => {
+await step("ครูกดปิดด่าน 2 ขณะผู้เล่นเริ่มครั้งที่ 2 ค้างอยู่: อยู่หน้า Builder เดิม เห็นแถบเล็ก 'ครูกำลังปิดด่าน 2' พร้อมวินาที ไม่มีหน้าเต็มจอ/ปุ่ม 'กลับไปทำต่อ' (07-1)", async () => {
   await rid(A, "repeat").click();
   await A.waitForSelector('[data-testid="builder"]');
   await dev.startClosing();
-  await between(A, "countdown");
+  await A.waitForSelector('[data-testid="closing-banner"]');
+  assert.equal(await rid(A, "builder").count(), 1, "ต้องอยู่หน้า Builder เดิม");
+  assert.equal(await rid(A, "between").count(), 0, "ห้ามมีหน้า between เต็มจอ");
+  assert.equal(await rid(A, "between-back").count(), 0);
   const t = await bodyText(A);
   assert.match(t, /ครูกำลังปิดด่าน 2/);
-  assert.match(t, /วินาทีก่อนปิดด่าน/);
-  assert.match(t, /ครั้งที่ 2 ของเธอยังไม่ได้ผล ถ้าส่งผลไม่ทันเมื่อหมดเวลา จะบันทึกเป็น ไม่เสร็จ/);
-  assert.match(t, /ผลครั้งที่ 1 ที่ได้แล้ว ยังนับตามปกติ/);
-  const sec = Number((await rid(A, "between-count").innerText()).trim());
+  assert.match(t, /ถ้ายังไม่ได้ผล ครั้งนี้จะบันทึกเป็น ไม่เสร็จ/);
+  assert.doesNotMatch(t, /กลับไปทำต่อ|วินาทีก่อนปิดด่าน/);
+  const sec = Number((await rid(A, "closing-seconds").innerText()).trim());
   assert.ok(sec >= 1 && sec <= 30, `ตัวเลขนับถอยหลังต้อง 1-30 ได้ ${sec}`);
-  assert.equal(await A.locator('[data-testid="between-back"]').innerText(), "กลับไปทำต่อ");
-  await noNames(A, "นับถอยหลัง");
-  await shot(A, "07-between-2");
-  await check(A, "นับถอยหลัง มีครั้งที่ค้าง");
-  await A.reload(); // รีเฟรชระหว่างนับถอยหลัง: ยังอยู่หน้านี้ เวลาไม่เริ่มใหม่
-  await between(A, "countdown");
-  const sec2 = Number((await rid(A, "between-count").innerText()).trim());
-  assert.ok(sec2 <= sec, `เวลาต้องต่อเนื่องหลังรีเฟรช: ${sec} → ${sec2}`);
-});
-
-await step("'กลับไปทำต่อ' → กลับหน้าด่านพร้อมแถบนับถอยหลังสีส้มบนหน้าแล็บ (07-1) ไม่มีนาฬิกาใช้ทำแล็บ", async () => {
-  await rid(A, "between-back").click();
-  await A.waitForSelector('[data-testid="closing-banner"]');
-  const t = await bodyText(A);
-  assert.match(t, /ครูกำลังปิดด่าน 2 ถ้ายังไม่ได้ผล ครั้งนี้จะบันทึกเป็น ไม่เสร็จ/);
+  assert.equal(await rid(A, "closing-banner").getAttribute("aria-live"), "polite");
   await noClockOrOrder(A, "แล็บมีแถบปิดด่าน");
   await shot(A, "07-between-1");
-  await check(A, "แล็บมีแถบปิดด่าน");
+  await check(A, "Builder มีแถบปิดด่าน");
+  await A.reload(); // รีเฟรชระหว่างนับถอยหลัง: อยู่หน้าเดิม เวลาไม่เริ่มใหม่
+  await A.waitForSelector('[data-testid="builder"]');
+  await A.waitForSelector('[data-testid="closing-banner"]');
+  const sec2 = Number((await rid(A, "closing-seconds").innerText()).trim());
+  assert.ok(sec2 <= sec, `เวลาต้องต่อเนื่องหลังรีเฟรช: ${sec} → ${sec2}`);
 });
 
 await step("หมดเวลา (นับจริงไม่เกิน 30 วินาที): ครั้งที่ 2 บันทึกเป็น ไม่เสร็จ ครั้งที่ 1 ยังมีผล (07-4)", async () => {
@@ -228,15 +221,15 @@ await step("เลขที่ 16 เข้าห้องสายตอนด�
   assert.equal(await rid(C, "result-value").innerText(), "0.04001");
 });
 
-await step("ครูกดปิดด่าน 3 ขณะทุกคนได้ผลแล้ว: หน้านับถอยหลังแบบไม่มีครั้งที่ค้าง (07-3) ไม่มีปุ่มให้กด", async () => {
+await step("ครูกดปิดด่าน 3 ขณะทุกคนได้ผลแล้ว: อยู่หน้าผลเดิม เห็นแถบเดียวกัน ไม่มีหน้าเต็มจอ/ปุ่มให้กด (07-3) แล้วหมดเวลา → รอด่านถัดไป", async () => {
   await dev.startClosing();
-  await between(A, "countdown");
-  const t = await bodyText(A);
-  assert.match(t, /ผลครั้งที่ทำของเธอถูกเก็บครบแล้ว ไม่ต้องทำอะไร/);
-  assert.match(t, /หน้านี้จะเปลี่ยนเองเมื่อครบเวลา/);
-  assert.equal(await A.locator('[data-testid="between-back"]').count(), 0);
+  await A.waitForSelector('[data-testid="closing-banner"]');
+  assert.equal(await rid(A, "result").count(), 1, "ต้องอยู่หน้าผลเดิม");
+  assert.equal(await rid(A, "between").count(), 0);
+  assert.equal(await rid(A, "repeat").count(), 0);
+  assert.doesNotMatch(await bodyText(A), /หน้านี้จะเปลี่ยนเองเมื่อครบเวลา|กลับไปทำต่อ|เข้าไปทำด่านนี้/);
   await shot(A, "07-between-3");
-  await check(A, "นับถอยหลัง ไม่มีครั้งที่ค้าง");
+  await check(A, "หน้าผลมีแถบปิดด่าน");
   await between(A, "waiting-next"); // หมดเวลา → ปิดด่านจริง
   assert.match(await bodyText(A), /รอครูเปิดด่าน 4/);
 });

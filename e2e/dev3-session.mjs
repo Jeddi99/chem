@@ -170,6 +170,11 @@ const runMission = async (m, play, label) => {
     await T.locator('[role="alertdialog"] [data-testid="close-confirm"]').click();
     await tid(T, "countdown").waitFor();
     const t0 = Date.now();
+    for (const p of players) { // ผู้เล่นอยู่หน้าเดิม เห็นแถบเล็ก ไม่มีหน้า between เต็มจอ (Dev 5)
+      await p.waitForSelector('[data-testid="closing-banner"]', { timeout: 15000 });
+      assert.equal(await tid(p, "between").count(), 0, "ระหว่างนับถอยหลังต้องไม่มีหน้า between เต็มจอ");
+      assert.equal(await tid(p, "closing-banner").getAttribute("aria-live"), "polite");
+    }
     assert.equal(await T.locator("button", { hasText: /ยกเลิก/ }).count(), 0, "ห้ามมีปุ่มยกเลิก");
     await tid(P, "closing-seconds").waitFor({ timeout: 15000 });
     if (m === 1) await shot(P, "projector-02-progress");
@@ -177,6 +182,7 @@ const runMission = async (m, play, label) => {
     const sec = (Date.now() - t0) / 1000;
     assert.ok(sec >= 24, `ปิดเร็วเกินไป ${sec}s`);
     console.log(`      (ด่าน ${m} ปิดหลัง ${sec.toFixed(1)} วินาที)`);
+    for (const p of players) await p.waitForSelector('[data-testid="between"][data-state="waiting-next"]', { timeout: 30000 }); // หมดเวลา → หน้ารอด่านถัดไปเหมือนเดิม
   });
   await step(`ด่าน ${m}: แท่นรางวัลรายด่านบนจอโปรเจกเตอร์ แสดงเฉพาะเลขที่ ≤ 3 อันดับ ไม่มีชื่อ/คะแนน`, async () => {
     await podiumCheck(`podium m${m}`, `m${m}`);
