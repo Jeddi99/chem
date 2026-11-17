@@ -12,6 +12,16 @@ export function normalizePin(raw: string): string {
 }
 export const isPinComplete = (pin: string): boolean => /^\d{6}$/.test(pin);
 
+/**
+ * ที่อยู่ปัจจุบันที่ตัด ?pin= ออก (ที่เหลือ เช่น ?device= ของ mock, hash คงเดิม) — ใช้ตอนออกจากห้องเกมบนเครื่องนี้
+ * เพื่อให้รีเฟรชแล้วหน้า PIN ว่าง ไม่เติม PIN ของห้องที่จบแล้วกลับมาเอง
+ */
+export function urlWithoutPin(href: string): string {
+  const u = new URL(href);
+  u.searchParams.delete("pin");
+  return u.toString();
+}
+
 /** เลขที่: เฉพาะตัวเลข ไม่เกิน 2 หลัก */
 export function normalizeNumberInput(raw: string): string {
   return raw.replace(/\D/g, "").slice(0, MAX_NUMBER_DIGITS);

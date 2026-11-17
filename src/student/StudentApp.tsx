@@ -11,6 +11,7 @@ import type { PlayerSession, RoomState } from "@/store";
 import { ClosingFrame } from "./ClosingFrame";
 import { activeClosing } from "./closing-logic";
 import { StudentProvider, useStudent } from "./context";
+import { urlWithoutPin } from "./join-logic";
 import { NetBanner } from "./ui";
 import { Icon } from "@/ui/icons";
 import { AnswersScreen } from "./screens/AnswersScreen";
@@ -58,6 +59,9 @@ export function StudentApp() {
   }, []);
 
   const onLeave = useCallback(() => {
+    // ออกจากห้อง (หน้าจบเกม/ห้องถูกลบ/ครูปลดล็อก): ?pin= ในลิงก์ QR ไม่เติมกลับมาเองเมื่อรีเฟรช (ส่วนอื่นของที่อยู่ เช่น ?device= คงเดิม)
+    const clean = urlWithoutPin(window.location.href);
+    if (clean !== window.location.href) window.history.replaceState(null, "", clean);
     setBoot({ kind: "join", pin: null, deviceToken: getDeviceToken() });
   }, []);
 

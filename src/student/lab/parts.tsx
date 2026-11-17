@@ -7,6 +7,7 @@ import { Icon } from "@/ui/icons";
 import { useStudent } from "../context";
 import { closingAnnounceSec } from "../closing-logic";
 import { useRemainingSec } from "../hooks";
+import { useModalDialog } from "../modal-dialog";
 import type { SceneData } from "./svg-kit";
 
 /** KMnO4 → KMnO₄ (ตัวห้อย) */
@@ -176,7 +177,10 @@ export function ClosingBanner({ mission, endsAtMs }: { mission: number; endsAtMs
   );
 }
 
-/** หน้าต่างยืนยัน (ปุ่มที่ปลอดภัย "ยังไม่ส่ง ทำต่อ" อยู่ซ้าย) */
+/**
+ * หน้าต่างยืนยัน (ปุ่มที่ปลอดภัย "ยังไม่ส่ง ทำต่อ" อยู่ซ้าย)
+ * ค่าเริ่มต้นคือหน้าต่างยืนยันส่งผลของด่านแล็บเหมือนเดิมทุกอย่าง · ส่ง modal = เปิดโฟกัสที่ปุ่มที่ปลอดภัย กักโฟกัสในหน้าต่าง กด Esc = onStay (หน้าจบเกม "ออกจากห้องเกม" การ์ด Dev 6)
+ */
 export function ConfirmSheet({
   title,
   detail,
@@ -184,6 +188,12 @@ export function ConfirmSheet({
   go,
   onStay,
   onGo,
+  label = "ยืนยันส่งผล",
+  testId = "confirm-sheet",
+  stayTestId,
+  goTestId = "confirm-go",
+  modal = false,
+  returnFocusTo,
 }: {
   title: string;
   detail: string;
@@ -191,20 +201,29 @@ export function ConfirmSheet({
   go: string;
   onStay: () => void;
   onGo: () => void;
+  label?: string;
+  testId?: string;
+  stayTestId?: string;
+  goTestId?: string;
+  modal?: boolean;
+  /** modal: ปุ่มที่ต้องได้โฟกัสคืนเมื่อปิดหน้าต่าง (ปุ่มที่เปิดหน้าต่าง) */
+  returnFocusTo?: React.RefObject<HTMLElement | null>;
 }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useModalDialog(ref, modal, onStay, returnFocusTo);
   return (
     <>
       <div className="scrim" />
-      <div className="sheet-over" role="dialog" aria-label="ยืนยันส่งผล" data-testid="confirm-sheet">
+      <div ref={ref} className="sheet-over" role="dialog" aria-modal={modal ? true : undefined} aria-label={label} data-testid={testId}>
         <h2 className="h3">{title}</h2>
         <p className="sub" style={{ fontSize: "var(--text-md)", color: "var(--ink)" }}>
           {detail}
         </p>
         <div className="acts">
-          <button className="act primary" type="button" onClick={onStay} style={{ justifyContent: "center" }}>
+          <button className="act primary" type="button" data-autofocus={modal ? "" : undefined} data-testid={stayTestId} onClick={onStay} style={{ justifyContent: "center" }}>
             {stay}
           </button>
-          <button className="act" type="button" data-testid="confirm-go" onClick={onGo} style={{ justifyContent: "center" }}>
+          <button className="act" type="button" data-testid={goTestId} onClick={onGo} style={{ justifyContent: "center" }}>
             {go}
           </button>
         </div>
@@ -213,18 +232,23 @@ export function ConfirmSheet({
   );
 }
 
-/** เมื่อมีหน้าต่างครอบ (overlay) เลื่อนหน้าจอขึ้นบนสุดและล็อกการเลื่อน เพื่อให้แผ่นยืนยันอยู่ในกรอบที่เห็น */
-export function useOverlayLock(ref: React.RefObject<HTMLElement | null>, active: boolean): void {
+/**
+ * เมื่อมีหน้าต่างครอบ (overlay) เลื่อนหน้าจอขึ้นบนสุดและล็อกการเลื่อน เพื่อให้แผ่นยืนยันอยู่ในกรอบที่เห็น
+ * restoreScroll = ปิดหน้าต่างแล้วเลื่อนกลับไปตำแหน่งเดิม (หน้ายาวอย่างหน้าจบเกม ที่ปุ่มเปิดหน้าต่างอยู่ล่างจอ) — ค่าเริ่มต้นไม่คืน เหมือนเดิม
+ */
+export function useOverlayLock(ref: React.RefObject<HTMLElement | null>, active: boolean, restoreScroll = false): void {
   useEffect(() => {
     const el = ref.current;
     if (!el || !active) return;
+    const top = el.scrollTop;
     el.scrollTo({ top: 0 });
     const prev = el.style.overflowY;
     el.style.overflowY = "hidden";
     return () => {
       el.style.overflowY = prev;
+      if (restoreScroll) el.scrollTo({ top });
     };
-  }, [ref, active]);
+  }, [ref, active, restoreScroll]);
 }
 
 /** กดค้าง: เรียก onTick ทุก intervalMs จนปล่อย (pointer up/cancel/leave) — ติ๊กแรกเรียกทันที */
