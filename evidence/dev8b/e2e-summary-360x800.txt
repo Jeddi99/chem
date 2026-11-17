@@ -1,0 +1,9 @@
+full-route 360 800 exit 0
+join-exam 360 800 exit 0
+dev8b-exam-clock 360 800 exit 0
+dev7b-hints 360 800 exit 0
+dev7c-results 360 800 exit 0
+play  exit 0
+missions-1-2  exit 0
+missions-3-4  exit 0
+dev3-session  exit 1

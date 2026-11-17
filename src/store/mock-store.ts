@@ -573,7 +573,7 @@ function snapshotOf(db: MockDb, roomId: string): TeacherSnapshot | null {
   for (const [k, e] of Object.entries(db.exams)) {
     if (!k.startsWith(`${roomId}|`)) continue;
     const n = Number(k.split("|")[1]);
-    if (e.submittedAtMs !== null) exams.push({ player: { classroom: room.classroom, studentNumber: n }, phase: e.phase, answers: structuredClone(e.answers) });
+    if (e.submittedAtMs !== null) exams.push({ player: { classroom: room.classroom, studentNumber: n }, phase: e.phase, answers: structuredClone(e.answers), score: gradeExam(e.answers).score });
     else if (e.startedAtMs !== null) examDrafts.push({ studentNumber: n, phase: e.phase });
   }
   return { room: toRoomState(db, room), players, attempts, exams, examDrafts };

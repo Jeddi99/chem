@@ -2,6 +2,7 @@
  * นาฬิกาสอบรวมทั้งห้อง (การ์ด Dev 8b) — ฟังก์ชันบริสุทธิ์ + mock store (กติกาเดียวกับ PgStore; ฝั่ง PostgreSQL ดู src/server/exam-clock.integration.test.ts)
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { TEST_ITEMS, correctOptionId } from "@/core/server";
 import { examAcceptsAt, examClockForRoom, examClockOf, examRemainingMs, finalizeExamAtDeadline } from "./exam-clock";
 import { mockStore as store } from "./mock-store";
 import { EXAM_DURATION_MS, EXAM_GRACE_MS } from "./types";
@@ -147,5 +148,19 @@ describe("mock store: นาฬิกาสอบรวมทั้งห้อ�
     expect((await store.getRoom(room.id))!.examClock).toBeUndefined();
     advance(3 * EXAM_DURATION_MS);
     await expect(store.saveExamDraft(s, "pre", { startedAtMs: 1, answers: [{ itemId: 1, optionId: "a" }] })).resolves.toMatchObject({ phase: "pre" });
+  });
+
+  it("snapshot ของครู: ข้อสอบที่ส่งแล้วมี score ที่ mock ตรวจให้ (หน้าผล/Excel ใช้ ไม่ใช่ช่องว่าง) — ร่างที่ยังไม่ส่งไม่มีใน exams", async () => {
+    const { room } = await openPretest();
+    const a = await join(room, 1);
+    const b = await join(room, 2);
+    const right = TEST_ITEMS.slice(0, 4).map((it) => ({ itemId: it.id, optionId: correctOptionId(it) }));
+    await store.saveExamDraft(a, "pre", { startedAtMs: Date.now(), answers: right });
+    await store.submitExam(a, "pre", "player");
+    await store.saveExamDraft(b, "pre", { startedAtMs: Date.now(), answers: right });
+    const snap = (await store.teacher.getSnapshot(room.id))!;
+    expect(snap.exams).toHaveLength(1);
+    expect(snap.exams[0]).toMatchObject({ player: { studentNumber: 1 }, phase: "pre", score: 4 });
+    expect(snap.examDrafts).toEqual([{ studentNumber: 2, phase: "pre" }]);
   });
 });

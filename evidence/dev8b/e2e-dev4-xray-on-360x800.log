@@ -1,0 +1,36 @@
+Molecular X-Ray โหมด เปิดธง ที่ 360×800 · PIN 788104 · http://localhost:3100
+  ✗ ด่าน 3 กรณี 1 (ปิเปตต์ตรงขีด 10 mL): หน้าผลมีปุ่ม 'ดูภาพโมเลกุล' ใต้คำใบ้ 3 ด้าน เหนือข้อความล็อกเฉลย; ยังไม่โหลดโค้ด X-Ray
+      locator.waitFor: Timeout 10000ms exceeded.
+      Call log:
+        - waiting for locator('[data-testid="xray-entry"]') to be visible
+      
+  ✗ เปิด X-Ray จากผลด่าน 3 กรณี 1: สถานะ 3 (ถึงขีด 100 mL) 16 จุด = 0.0040 mol ความเข้มข้น 0.040; โหลดโค้ดตอนกดเท่านั้น
+      locator.click: Timeout 30000ms exceeded.
+      Call log:
+        - waiting for locator('[data-testid="xray-entry"]')
+      
+  ✗ สถานะ 2 (40 mL กลางทาง): จุดเท่าเดิม 16 ความเข้มข้น 0.10 กล่องเล็กลงตามพื้นที่ · สถานะ 1 (10 mL ก่อนเติมน้ำ): 0.40
+      locator.fill: Timeout 30000ms exceeded.
+      Call log:
+        - waiting for locator('[data-testid="xray-slider"]')
+      
+  ✗ แป้นพิมพ์: Tab ถึงแถบเลื่อน ลูกศรเปลี่ยนปริมาตร · Esc ปิด โฟกัสกลับที่ปุ่มเปิด · ระหว่างเปิดหน้าข้างล่างเป็น inert
+      หน้าผลข้างล่างต้อง inert ระหว่างเปิด X-Ray
+      
+      false !== true
+      
+  ✗ prefers-reduced-motion: ปกติจุดขยับ (jig) · ตั้ง reduce แล้วหยุด (animation none)
+      locator.click: Timeout 30000ms exceeded.
+      Call log:
+        - waiting for locator('[data-testid="xray-entry"]')
+      
+  ✗ ด่าน 3 กรณี 2 (ทำซ้ำ ปิเปตต์คลาด +1.4 mL = 11.4 mL): จำนวนจุดเปลี่ยนตามสถานะแล็บเป็น 18 จุด โมล/ความเข้มข้นตรงหน้าผล
+      locator.click: Timeout 30000ms exceeded.
+      Call log:
+        - waiting for locator('[data-testid="xray-entry"]')
+      
+  ✗ ด่าน 4 กรณี 1 (ปิเปตต์ 6 mL): หน้าผลมีปุ่ม · X-Ray สถานะ 4 (100 mL) 12 จุดสีม่วง = 3 × 10⁻⁴ mol ความเข้มข้น 0.0030
+      locator.waitFor: Timeout 10000ms exceeded.
+      Call log:
+        - waiting for locator('[data-testid="xray-entry"]') to be visible
+      

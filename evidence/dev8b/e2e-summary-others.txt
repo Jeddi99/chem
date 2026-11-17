@@ -1,0 +1,6 @@
+dev3-teacher  exit 0
+dev3-projector  exit 1
+dev3-results  exit 1
+dev7d-teacher  exit 0
+dev5-closing-bar 360 800 exit 0
+dev6-leave 360 800 exit 0
