@@ -4,3 +4,6 @@ dev3-results  exit 1
 dev7d-teacher  exit 0
 dev5-closing-bar 360 800 exit 0
 dev6-leave 360 800 exit 0
+dev4-xray-on on 360 800 exit 1
+dev4-xray-off off 360 800 exit 1
+done

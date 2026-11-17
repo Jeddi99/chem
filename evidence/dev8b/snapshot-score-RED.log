@@ -1,0 +1,50 @@
+
+ RUN  v3.2.7 /Users/jeddilok/c/allproject/เคมี/app
+
+ ❯ src/store/exam-clock.test.ts (10 tests | 1 failed) 15ms
+   ✓ ฟังก์ชันนาฬิกาสอบ > examClockOf: หมดเวลา = เวลาเปิด + 10 นาที 1ms
+   ✓ ฟังก์ชันนาฬิกาสอบ > examAcceptsAt: รับจนถึงจุดสิ้นสุด + 3 วินาที พอดี เลยแล้วปฏิเสธ 0ms
+   ✓ ฟังก์ชันนาฬิกาสอบ > examRemainingMs: ไม่ขึ้นกับนาฬิกาเครื่อง (เร็ว/ช้า/ผิดปี) และไม่ติดลบ 0ms
+   ✓ ฟังก์ชันนาฬิกาสอบ > examClockForRoom: เฉพาะชุดที่ห้องอยู่ 0ms
+   ✓ ฟังก์ชันนาฬิกาสอบ > finalizeExamAtDeadline: ส่งตามที่เลือกไว้ ณ จุดสิ้นสุด (timeout) ไม่แตะคำตอบ; ส่งแล้วคืนเดิม 0ms
+   ✓ mock store: นาฬิกาสอบรวมทั้งห้อง (เวลา = Date.now() ปรับด้วยนาฬิกาจำลอง) > เปิดขั้นสอบ = เริ่มนับ: examClock มีจุดเริ่ม/จุดสิ้นสุด 10 นาที · เลยขั้นสอบแล้วไม่มี · สอบหลังมีจุดเริ่มใหม่ 3ms
+   ✓ mock store: นาฬิกาสอบรวมทั้งห้อง (เวลา = Date.now() ปรับด้วยนาฬิกาจำลอง) > เข้าสาย/รีเฟรช: จุดสิ้นสุดเดิม ไม่เริ่มใหม่ (กด 'เริ่มสอบ' เองก็ไม่ขยับ) 1ms
+   ✓ mock store: นาฬิกาสอบรวมทั้งห้อง (เวลา = Date.now() ปรับด้วยนาฬิกาจำลอง) > หลังหมดเวลา + 3 วินาที: ส่ง/บันทึกร่างถูกปฏิเสธ ร่างที่ค้างถูกส่งให้ตามที่เลือกไว้ (timeout) ณ จุดสิ้นสุด; ภายใน 3 วินาทียังรับ 2ms
+   ✓ mock store: นาฬิกาสอบรวมทั้งห้อง (เวลา = Date.now() ปรับด้วยนาฬิกาจำลอง) > ห้องเก่า (ไม่มีจุดเริ่มนาฬิกา): ไม่มี examClock ไม่บังคับเวลา 0ms
+   × mock store: นาฬิกาสอบรวมทั้งห้อง (เวลา = Date.now() ปรับด้วยนาฬิกาจำลอง) > snapshot ของครู: ข้อสอบที่ส่งแล้วมี score ที่ mock ตรวจให้ (หน้าผล/Excel ใช้ ไม่ใช่ช่องว่าง) — ร่างที่ยังไม่ส่งไม่มีใน exams 6ms
+     → expected { Object (player, phase, ...) } to match object { player: { studentNumber: 1 }, …(2) }
+(1 matching property omitted from actual)
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/store/exam-clock.test.ts > mock store: นาฬิกาสอบรวมทั้งห้อง (เวลา = Date.now() ปรับด้วยนาฬิกาจำลอง) > snapshot ของครู: ข้อสอบที่ส่งแล้วมี score ที่ mock ตรวจให้ (หน้าผล/Excel ใช้ ไม่ใช่ช่องว่าง) — ร่างที่ยังไม่ส่งไม่มีใน exams
+AssertionError: expected { Object (player, phase, ...) } to match object { player: { studentNumber: 1 }, …(2) }
+(1 matching property omitted from actual)
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[2m  {[22m
+[2m    "phase": "pre",[22m
+[2m    "player": {[22m
+[2m      "studentNumber": 1,[22m
+[2m    },[22m
+[32m-   "score": 4,[39m
+[2m  }[22m
+
+ ❯ src/store/exam-clock.test.ts:163:27
+    161|     const snap = (await store.teacher.getSnapshot(room.id))!;
+    162|     expect(snap.exams).toHaveLength(1);
+    163|     expect(snap.exams[0]).toMatchObject({ player: { studentNumber: 1 }…
+       |                           ^
+    164|     expect(snap.examDrafts).toEqual([{ studentNumber: 2, phase: "pre" …
+    165|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 9 passed (10)
+   Start at  18:40:22
+   Duration  386ms (transform 119ms, setup 0ms, collect 160ms, tests 15ms, environment 0ms, prepare 38ms)
+

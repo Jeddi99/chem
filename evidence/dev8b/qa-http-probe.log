@@ -1,0 +1,9 @@
+probe ล้มเหลว: Error: ENOENT: no such file or directory, open '/Users/jeddilok/c/allproject/%E0%B9%80%E0%B8%84%E0%B8%A1%E0%B8%B5/app/supabase/tests/00-emulate-supabase-roles.sql'
+    at readFileSync (node:fs:624:20)
+    at main (/Users/jeddilok/c/allproject/เคมี/app/evidence/dev8b/qa-http-probe.ts:58:20)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+  errno: -2,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: '/Users/jeddilok/c/allproject/%E0%B9%80%E0%B8%84%E0%B8%A1%E0%B8%B5/app/supabase/tests/00-emulate-supabase-roles.sql'
+}

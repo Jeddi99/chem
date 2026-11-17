@@ -1,0 +1,10 @@
+dev3-results-360x800 exit 1
+dev3-projector-360x800 exit 1
+dev4-xray-on-360x800 exit 1
+dev4-xray-off-360x800 exit 1
+full-route-320x700 exit 1
+join-exam-320x700 exit 1
+dev8b-exam-clock-320x700 exit 1
+dev7b-hints-320x700 exit 1
+dev7c-results-320x700 exit 1
+dev5-closing-bar-320x700 exit 1

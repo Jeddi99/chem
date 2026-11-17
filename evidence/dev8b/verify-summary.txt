@@ -1,0 +1,10 @@
+tsc exit 0
+lint exit 0 ✖ 5 problems (0 errors, 5 warnings)
+snapshot score test: ถอดการแก้ exit 1 (ต้องไม่ใช่ 0) · คืนการแก้ exit 0
+vitest+PG exit 0
+ Test Files  44 passed (44)
+      Tests  1063 passed (1063)
+build mock exit 0
+check:client-bundle exit 0
+check:secrets (build Supabase + สแกน) exit 0
+qa-http-probe exit 2 
