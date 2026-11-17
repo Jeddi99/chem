@@ -799,8 +799,9 @@ describe.skipIf(!BASE_URL)("PgStore + PostgreSQL จริง", () => {
       await expect(store.saveExamDraft(s, "pre", { cursor: 1 })).resolves.toMatchObject({ phase: "pre", cursor: 1 });
       await toPhase(room, "posttest");
       await expect(store.saveExamDraft(s, "post", { cursor: 2 })).resolves.toMatchObject({ phase: "post", cursor: 2 });
-      // สอบก่อนยังเขียน/ส่งได้ในขั้นหลัง (ไม่ปิดตามขั้น — เหมือน mock)
-      await expect(store.saveExamDraft(s, "pre", { cursor: 3 })).resolves.toMatchObject({ cursor: 3 });
+      // ครูเลยขั้นสอบก่อนเรียนไปแล้ว (QA Dev 8 H1): ชุดก่อนเรียนปิดรับคำตอบทันที ไม่รอครบ 10 นาที — ร่างที่ค้างถูกปิดเป็น timeout ตามคำตอบที่บันทึกไว้
+      await expect(store.saveExamDraft(s, "pre", { cursor: 3 })).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(store.getExamState(s, "pre")).resolves.toMatchObject({ cursor: 1, submittedBy: "timeout" });
     });
 
     it("เริ่มสอบ: เวลาเริ่ม = เวลาเซิร์ฟเวอร์ (ไม่ใช่ที่ client ส่ง) เริ่มใหม่ไม่ได้; เลือกคำตอบ/เลื่อนข้อบันทึกต่อเนื่อง; คำตอบที่ไม่ถูกต้องถูกทิ้ง", async () => {

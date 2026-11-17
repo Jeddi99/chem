@@ -168,15 +168,15 @@ describe.skipIf(!BASE_URL)("เนื้อหาลับไม่หลุด�
     }
 
     it("ฐานข้อมูลไม่มีเนื้อหาลับ: แถวข้อมูล/ซอร์สฟังก์ชัน/คอมเมนต์ ไม่มีข้อความเฉลยข้อสอบ คำใบ้ หรือเฉลยวิธีคิดเลย แม้หลังเล่นครบทุกขั้น", async () => {
-      const room = await newRoomAt("mission-2");
+      const room = await newRoomAt("pretest");
       const s = await join(room, 1);
+      await takeExam(s, "pre", 10); // สอบก่อนเรียนในขั้นสอบ (เลยขั้นแล้วชุดก่อนเรียนไม่รับคำตอบ — QA Dev 8 H1)
+      await advanceTo(room, "mission-2");
       await store.saveAttempt(s, attemptOf(s, 2, 1, missingRinse(), calc2(), true));
       await store.openHint(s, ref(2, 1), 1);
       await store.openHint(s, ref(2, 1), 2);
       await store.openHint(s, ref(2, 1), 3);
       await store.saveAttempt(s, attemptOf(s, 2, 1, s2Actions(), calc2(), false));
-      await takeExam(s, "pre", 10);
-
       const dump = [
         ...(await q<{ t: string }>("select to_jsonb(x)::text as t from public.rooms x")).map((r) => r.t),
         ...(await q<{ t: string }>("select to_jsonb(x)::text as t from public.players x")).map((r) => r.t),
