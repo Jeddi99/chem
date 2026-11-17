@@ -120,6 +120,31 @@ describe("mock store: นาฬิกาสอบรวมทั้งห้อ�
     expect((await store.getRoom(early.roomId))!.examClock).toEqual(opened.examClock); // สองเครื่อง จุดสิ้นสุดเดียวกัน
   });
 
+  it("ครูปิดสอบก่อนหมดเวลา (เหมือน PgStore, QA H1): ร่างที่ค้างถูกปิดเป็น timeout ทันที เขียน/ส่งเพิ่มไม่ได้ แม้เฉลยออกแล้วก็คัดลอกมาส่งไม่ได้", async () => {
+    const { room } = await openPretest();
+    const a = await join(room, 1);
+    const b = await join(room, 2);
+    // ไปสอบหลังเรียน: A ส่งครบ B ค้าง
+    for (let i = 0; i < 5; i++) await store.teacher.openNextPhase(room.id); // pretest → mission-1..4 → posttest
+    expect((await store.getRoom(room.id))!.phase).toBe("posttest");
+    const right = TEST_ITEMS.map((it) => ({ itemId: it.id, optionId: correctOptionId(it) }));
+    await store.saveExamDraft(a, "post", { startedAtMs: 1, answers: right });
+    await store.submitExam(a, "post", "player");
+    await store.saveExamDraft(b, "post", { startedAtMs: 1, answers: right.slice(0, 3) });
+    advance(3 * 60_000); // ผ่านไป 3 นาที ครูปิด
+    await store.teacher.openNextPhase(room.id);
+    const resA = await store.getExamResult(a, "post");
+    expect(resA.kind).toBe("full");
+    const copied = resA.kind === "full" ? resA.items.map((i) => ({ itemId: i.itemId, optionId: i.correctOptionId })) : [];
+    await expect(store.saveExamDraft(b, "post", { answers: copied })).rejects.toThrow("หมดเวลา");
+    await expect(store.submitExam(b, "post", "player")).rejects.toThrow("หมดเวลา");
+    expect(await store.getExamState(b, "post")).toMatchObject({ submittedBy: "timeout", answers: right.slice(0, 3) });
+    expect(await store.getExamResult(b, "post")).toMatchObject({ kind: "full", score: 3 });
+    // ครูอ่านภาพรวม: ไม่มีร่างค้างของสอบหลัง (นับเป็นส่งแล้วโดยหมดเวลา)
+    const snap = (await store.teacher.getSnapshot(room.id))!;
+    expect(snap.examDrafts.filter((d) => d.phase === "post")).toEqual([]);
+  });
+
   it("หลังหมดเวลา + 3 วินาที: ส่ง/บันทึกร่างถูกปฏิเสธ ร่างที่ค้างถูกส่งให้ตามที่เลือกไว้ (timeout) ณ จุดสิ้นสุด; ภายใน 3 วินาทียังรับ", async () => {
     const { room, opened } = await openPretest();
     const a = await join(room, 1);

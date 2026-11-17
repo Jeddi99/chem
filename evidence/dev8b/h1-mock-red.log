@@ -1,0 +1,93 @@
+
+ RUN  v3.2.7 /Users/jeddilok/c/allproject/เคมี/app
+
+ ❯ src/store/exam-clock.test.ts (11 tests | 1 failed) 11ms
+   ✓ ฟังก์ชันนาฬิกาสอบ > examClockOf: หมดเวลา = เวลาเปิด + 10 นาที 1ms
+   ✓ ฟังก์ชันนาฬิกาสอบ > examAcceptsAt: รับจนถึงจุดสิ้นสุด + 3 วินาที พอดี เลยแล้วปฏิเสธ 0ms
+   ✓ ฟังก์ชันนาฬิกาสอบ > examRemainingMs: ไม่ขึ้นกับนาฬิกาเครื่อง (เร็ว/ช้า/ผิดปี) และไม่ติดลบ 0ms
+   ✓ ฟังก์ชันนาฬิกาสอบ > examClockForRoom: เฉพาะชุดที่ห้องอยู่ 0ms
+   ✓ ฟังก์ชันนาฬิกาสอบ > finalizeExamAtDeadline: ส่งตามที่เลือกไว้ ณ จุดสิ้นสุด (timeout) ไม่แตะคำตอบ; ส่งแล้วคืนเดิม 0ms
+   ✓ mock store: นาฬิกาสอบรวมทั้งห้อง (เวลา = Date.now() ปรับด้วยนาฬิกาจำลอง) > เปิดขั้นสอบ = เริ่มนับ: examClock มีจุดเริ่ม/จุดสิ้นสุด 10 นาที · เลยขั้นสอบแล้วไม่มี · สอบหลังมีจุดเริ่มใหม่ 2ms
+   ✓ mock store: นาฬิกาสอบรวมทั้งห้อง (เวลา = Date.now() ปรับด้วยนาฬิกาจำลอง) > เข้าสาย/รีเฟรช: จุดสิ้นสุดเดิม ไม่เริ่มใหม่ (กด 'เริ่มสอบ' เองก็ไม่ขยับ) 0ms
+   × mock store: นาฬิกาสอบรวมทั้งห้อง (เวลา = Date.now() ปรับด้วยนาฬิกาจำลอง) > ครูปิดสอบก่อนหมดเวลา (เหมือน PgStore, QA H1): ร่างที่ค้างถูกปิดเป็น timeout ทันที เขียน/ส่งเพิ่มไม่ได้ แม้เฉลยออกแล้วก็คัดลอกมาส่งไม่ได้ 5ms
+     → promise resolved "{ phase: 'post', startedAtMs: 1, …(4) }" instead of rejecting
+   ✓ mock store: นาฬิกาสอบรวมทั้งห้อง (เวลา = Date.now() ปรับด้วยนาฬิกาจำลอง) > หลังหมดเวลา + 3 วินาที: ส่ง/บันทึกร่างถูกปฏิเสธ ร่างที่ค้างถูกส่งให้ตามที่เลือกไว้ (timeout) ณ จุดสิ้นสุด; ภายใน 3 วินาทียังรับ 1ms
+   ✓ mock store: นาฬิกาสอบรวมทั้งห้อง (เวลา = Date.now() ปรับด้วยนาฬิกาจำลอง) > ห้องเก่า (ไม่มีจุดเริ่มนาฬิกา): ไม่มี examClock ไม่บังคับเวลา 0ms
+   ✓ mock store: นาฬิกาสอบรวมทั้งห้อง (เวลา = Date.now() ปรับด้วยนาฬิกาจำลอง) > snapshot ของครู: ข้อสอบที่ส่งแล้วมี score ที่ mock ตรวจให้ (หน้าผล/Excel ใช้ ไม่ใช่ช่องว่าง) — ร่างที่ยังไม่ส่งไม่มีใน exams 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/store/exam-clock.test.ts > mock store: นาฬิกาสอบรวมทั้งห้อง (เวลา = Date.now() ปรับด้วยนาฬิกาจำลอง) > ครูปิดสอบก่อนหมดเวลา (เหมือน PgStore, QA H1): ร่างที่ค้างถูกปิดเป็น timeout ทันที เขียน/ส่งเพิ่มไม่ได้ แม้เฉลยออกแล้วก็คัดลอกมาส่งไม่ได้
+AssertionError: promise resolved "{ phase: 'post', startedAtMs: 1, …(4) }" instead of rejecting
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- Error {[39m
+[32m-   "message": "rejected promise",[39m
+[31m+ {[39m
+[31m+   "answers": [[39m
+[31m+     {[39m
+[31m+       "itemId": 1,[39m
+[31m+       "optionId": "c",[39m
+[31m+     },[39m
+[31m+     {[39m
+[31m+       "itemId": 2,[39m
+[31m+       "optionId": "b",[39m
+[31m+     },[39m
+[31m+     {[39m
+[31m+       "itemId": 3,[39m
+[31m+       "optionId": "b",[39m
+[31m+     },[39m
+[31m+     {[39m
+[31m+       "itemId": 4,[39m
+[31m+       "optionId": "a",[39m
+[31m+     },[39m
+[31m+     {[39m
+[31m+       "itemId": 5,[39m
+[31m+       "optionId": "c",[39m
+[31m+     },[39m
+[31m+     {[39m
+[31m+       "itemId": 6,[39m
+[31m+       "optionId": "b",[39m
+[31m+     },[39m
+[31m+     {[39m
+[31m+       "itemId": 7,[39m
+[31m+       "optionId": "c",[39m
+[31m+     },[39m
+[31m+     {[39m
+[31m+       "itemId": 8,[39m
+[31m+       "optionId": "d",[39m
+[31m+     },[39m
+[31m+     {[39m
+[31m+       "itemId": 9,[39m
+[31m+       "optionId": "a",[39m
+[31m+     },[39m
+[31m+     {[39m
+[31m+       "itemId": 10,[39m
+[31m+       "optionId": "c",[39m
+[31m+     },[39m
+[31m+   ],[39m
+[31m+   "cursor": 0,[39m
+[31m+   "phase": "post",[39m
+[31m+   "startedAtMs": 1,[39m
+[31m+   "submittedAtMs": null,[39m
+[31m+   "submittedBy": null,[39m
+[2m  }[22m
+
+ ❯ src/store/exam-clock.test.ts:139:69
+    137|     expect(resA.kind).toBe("full");
+    138|     const copied = resA.kind === "full" ? resA.items.map((i) => ({ ite…
+    139|     await expect(store.saveExamDraft(b, "post", { answers: copied })).…
+       |                                                                     ^
+    140|     await expect(store.submitExam(b, "post", "player")).rejects.toThro…
+    141|     expect(await store.getExamState(b, "post")).toMatchObject({ submit…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 10 passed (11)
+   Start at  19:14:07
+   Duration  335ms (transform 89ms, setup 0ms, collect 115ms, tests 11ms, environment 0ms, prepare 35ms)
+

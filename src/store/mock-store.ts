@@ -376,20 +376,35 @@ function defaultExam(phase: ExamPhaseId): ExamState {
 }
 
 /** จุดสิ้นสุดของชุดนี้ตามจุดเริ่มนาฬิกาของห้อง (null = ห้องเก่า/ยังไม่เปิดขั้น → ไม่บังคับเวลา) */
-function examEndsOf(roomId: string, phase: ExamPhaseId): number | null {
-  const opened = getRecord<MockRoom>("room", roomId)?.examOpenedAtMs?.[phase];
+function examEndsOfRoom(room: Pick<MockRoom, "examOpenedAtMs"> | undefined, phase: ExamPhaseId): number | null {
+  const opened = room?.examOpenedAtMs?.[phase];
   return opened === undefined ? null : examClockOf(phase, opened).endsAtMs;
+}
+function examEndsOf(roomId: string, phase: ExamPhaseId): number | null {
+  return examEndsOfRoom(getRecord<MockRoom>("room", roomId), phase);
 }
 
 /**
- * เลยเวลา + เผื่อ 3 วินาที: ไม่รับร่าง/คำตอบใหม่ (โยนข้อผิดพลาด) แต่ปิดร่างที่ค้างให้ตามที่เลือกไว้ก่อน — กติกาเดียวกับ PgStore
+ * ชุดนี้ปิดรับคำตอบหรือยัง (กติกาเดียวกับ PgStore.examClosed — QA Dev 8 H1): ครูเลยขั้นสอบนั้นไปแล้ว หรือเลยเวลาห้อง + เผื่อ 3 วินาที
+ * คืนเวลาที่ใช้ปิดร่างที่ค้าง (จุดสิ้นสุดของห้อง ถ้าครูปิดก่อนจุดนั้นใช้เวลาตอนนี้) · null = ยังเปิดรับ
+ */
+function examClosedAt(room: Pick<MockRoom, "phase" | "examOpenedAtMs"> | undefined, phase: ExamPhaseId, nowMs: number): number | null {
+  if (!room) return null;
+  const ends = examEndsOfRoom(room, phase);
+  if (ends !== null && !examAcceptsAt(ends, nowMs)) return ends;
+  const passed = PHASE_ORDER.indexOf(room.phase) > PHASE_ORDER.indexOf(phase === "pre" ? "pretest" : "posttest");
+  return passed ? (ends === null ? nowMs : Math.min(ends, nowMs)) : null;
+}
+
+/**
+ * ชุดนี้ปิดรับแล้ว (เลยเวลา + เผื่อ 3 วินาที หรือครูเลยขั้นสอบไปแล้ว): ไม่รับร่าง/คำตอบใหม่ (โยนข้อผิดพลาด) แต่ปิดร่างที่ค้างให้ตามที่เลือกไว้ก่อน — กติกาเดียวกับ PgStore
  * (mock ไม่มีเซิร์ฟเวอร์จริง เวลา = Date.now() ของเครื่องที่รัน mock จึงใช้ทดสอบ/สาธิตในเครื่องเท่านั้น)
  */
 function rejectIfExamExpired(roomId: string, phase: ExamPhaseId, key: string): void {
-  const ends = examEndsOf(roomId, phase);
-  if (ends === null || examAcceptsAt(ends, Date.now())) return;
+  const closedAt = examClosedAt(getRecord<MockRoom>("room", roomId), phase, Date.now());
+  if (closedAt === null) return;
   const e = getRecord<ExamState>("exam", key);
-  if (e && e.submittedAtMs === null) putRecord("exam", key, finalizeExamAtDeadline(e, ends));
+  if (e && e.submittedAtMs === null) putRecord("exam", key, finalizeExamAtDeadline(e, closedAt));
   throw new Error("หมดเวลาสอบแล้ว");
 }
 
@@ -573,7 +588,9 @@ function snapshotOf(db: MockDb, roomId: string): TeacherSnapshot | null {
   for (const [k, e] of Object.entries(db.exams)) {
     if (!k.startsWith(`${roomId}|`)) continue;
     const n = Number(k.split("|")[1]);
-    if (e.submittedAtMs !== null) exams.push({ player: { classroom: room.classroom, studentNumber: n }, phase: e.phase, answers: structuredClone(e.answers), score: gradeExam(e.answers).score });
+    // ร่างที่ค้างของชุดที่ปิดรับแล้ว (ครูปิดสอบ/หมดเวลา) นับเป็นส่งแล้วโดยหมดเวลา (เหมือน PgStore.getSnapshot) — แสดงผลเท่านั้น ไม่เขียนกลับ
+    const closed = e.submittedAtMs === null && examClosedAt(room, e.phase, Date.now()) !== null;
+    if (e.submittedAtMs !== null || closed) exams.push({ player: { classroom: room.classroom, studentNumber: n }, phase: e.phase, answers: structuredClone(e.answers), score: gradeExam(e.answers).score });
     else if (e.startedAtMs !== null) examDrafts.push({ studentNumber: n, phase: e.phase });
   }
   return { room: toRoomState(db, room), players, attempts, exams, examDrafts };
@@ -733,10 +750,10 @@ export const mockStore: GameStore = {
     await ensureMigrated();
     const key = ek(session.roomId, session.studentNumber, phase);
     const e = getRecord<ExamState>("exam", key);
-    // เปิดหน้าสอบ/รีเฟรชหลังหมดเวลา: ร่างที่ค้างถูกปิดเป็น "หมดเวลา" ตามคำตอบที่บันทึกไว้ (เหมือน PgStore)
-    const ends = examEndsOf(session.roomId, phase);
-    if (e && ends !== null && e.submittedAtMs === null && !examAcceptsAt(ends, Date.now())) {
-      const done = finalizeExamAtDeadline(e, ends);
+    // เปิดหน้าสอบ/รีเฟรชหลังหมดเวลาหรือหลังครูปิดสอบ: ร่างที่ค้างถูกปิดเป็น "หมดเวลา" ตามคำตอบที่บันทึกไว้ (เหมือน PgStore)
+    const closedAt = examClosedAt(getRecord<MockRoom>("room", session.roomId), phase, Date.now());
+    if (e && closedAt !== null && e.submittedAtMs === null) {
+      const done = finalizeExamAtDeadline(e, closedAt);
       putRecord("exam", key, done);
       return structuredClone(done);
     }
@@ -774,7 +791,14 @@ export const mockStore: GameStore = {
     if (!room) return { kind: "locked" };
     const over = phase === "pre" ? PHASE_ORDER.indexOf(room.phase) > PHASE_ORDER.indexOf("pretest") : room.phase === "closed";
     if (!over) return { kind: "locked" };
-    const e = getRecord<ExamState>("exam", ek(session.roomId, session.studentNumber, phase));
+    const ek0 = ek(session.roomId, session.studentNumber, phase);
+    let e = getRecord<ExamState>("exam", ek0);
+    // เหมือน PgStore: เฉลยออกได้เมื่อชุดนั้นปิดรับแล้วเท่านั้น — ร่างที่ค้างถูกปิดเป็น timeout ก่อนอ่านผล
+    const closedAt = examClosedAt(room, phase, Date.now());
+    if (e && closedAt !== null && e.submittedAtMs === null) {
+      e = finalizeExamAtDeadline(e, closedAt);
+      putRecord("exam", ek0, e);
+    }
     if (!e || e.submittedAtMs === null) return { kind: "none" };
     const g = gradeExam(e.answers);
     if (room.phase !== "closed") return { kind: "score", score: g.score, total: g.total };
