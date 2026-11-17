@@ -284,6 +284,18 @@ describe("computeStandings (ผู้เล่นเห็นเฉพาะอ�
     expect(computeStandings(attempts, ref(3)).byMission[1]).toMatchObject({ rank: 2, of: 3 });
   });
 
+  it("คะแนนด่าน (score/totalScore) = (ความคิด + ทักษะ) ÷ 2 ไม่ใช่ความแม่นยำ · อันดับจัดตามคะแนนด่าน ไม่ใช่ความแม่นยำ (7c)", () => {
+    // เลขที่ 1: ความแม่นยำ 99 แต่คะแนนด่าน (60 + 91) ÷ 2 = 75.5 · เลขที่ 2: ความแม่นยำ 80 แต่คะแนนด่าน 80
+    const two: Attempt[] = [
+      fakeAttempt({ no: 1, mission: 1, accuracy: 99, cognitive: 60, procedural: 91 }),
+      fakeAttempt({ no: 2, mission: 1, accuracy: 80, cognitive: 80, procedural: 80 }),
+    ];
+    const s1 = computeStandings(two, ref(1));
+    expect(s1.byMission[1]).toMatchObject({ rank: 2, of: 2, accuracyPct: 99, score: 75.5 });
+    expect(s1.overall).toMatchObject({ rank: 2, of: 2, totalAccuracy: 99, totalScore: 75.5 });
+    expect(computeStandings(two, ref(2)).byMission[1]).toMatchObject({ rank: 1, of: 2, accuracyPct: 80, score: 80 });
+  });
+
   it("ผู้เล่นที่ไม่มีผลเลย: ทุกด่านและรวมเป็น null (ไม่ติดอันดับ)", () => {
     const s = computeStandings([...attempts, fakeAttempt({ no: 9, mission: 1, status: "incomplete" })], ref(9));
     expect(s.byMission).toEqual({ 1: null, 2: null, 3: null, 4: null });

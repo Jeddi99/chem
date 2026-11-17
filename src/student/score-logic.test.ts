@@ -195,6 +195,14 @@ describe("กล่อง 'คำใบ้ที่เธอเปิดใน�
     expect(box.footer).toContain("หลังหักคำใบ้ 100 จาก 100");
   });
 
+  it("ข้อที่ได้ครึ่งคะแนนแล้วเปิดคำใบ้: แถวเฉลยเขียน 'ทำได้บางส่วน' ไม่ใช่ 'ทำถูก' · หัก 1.5 เหลือ 8.5 จาก 20", () => {
+    const a = attempt(2, 1, { levels: { "s2.weigh": 1 }, awarded: { "s2.weigh": 10 } });
+    const box = buildAnswerHintBox(2, [a], [open(2, "s2.weigh", 1, 1)])!;
+    expect(box.rows[0].level).toContain("ทำได้บางส่วน หลังเปิดคำใบ้");
+    expect(box.rows[0].level).not.toContain("ทำถูก");
+    expect(box.rows[0]).toMatchObject({ cut: "\u22121.5", remain: "เหลือ 8.5 จาก 20" });
+  });
+
   it("เปิดคำใบ้แต่ไม่มีครั้งที่จบมีผล → แสดงรายการ ไม่มีตัวเลขหัก", () => {
     const box = buildAnswerHintBox(3, [], [open(3, "s3.swirl", 2, 1)])!;
     expect(box).toMatchObject({ count: 1, none: "ด่านนี้ยังไม่มีผลที่นับคะแนน จึงไม่มีคะแนนให้หัก", sumValue: null, footer: null });
