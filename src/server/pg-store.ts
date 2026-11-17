@@ -7,13 +7,17 @@
  * ยังไม่ได้ทดสอบกับ Supabase จริง — ทดสอบกับ PostgreSQL ในเครื่อง (src/server/pg-store.integration.test.ts)
  */
 import { createHash } from "node:crypto";
-import { scoreAttempt } from "@/core";
-import type { Attempt, AttemptResult, AttemptStatus, MissionId, PlayerRef, RoomPhase } from "@/core";
+import { hintLevelsAt, scoreAttempt } from "@/core";
+import type { Attempt, AttemptResult, AttemptStatus, HintLevel, HintOpenRecord, MissionId, PlayerRef, RoomPhase } from "@/core";
 import { computeProjectorState, computeStandings } from "@/store/derive";
+import { openHint as openHintOp, peekHint as peekHintOp } from "@/store/hint-ops";
+import type { HintContext } from "@/store/hint-ops";
 import { CLOSING_COUNTDOWN_MS, PHASE_ORDER, ROOM_CAPACITY, missionOfPhase } from "@/store/types";
 import type {
   ExamPhaseId,
   ExamState,
+  HintRef,
+  HintReply,
   JoinResult,
   PlayerSession,
   ProjectorState,
@@ -24,7 +28,7 @@ import type {
   StoredAttempt,
   TeacherSnapshot,
 } from "@/store/types";
-import { BadRequestError, cleanAttemptInput, cleanClassroom, cleanDeviceToken, cleanExamAnswers, cleanRoomId, cleanStudentNumber } from "./validate";
+import { BadRequestError, cleanAttemptInput, cleanClassroom, cleanDeviceToken, cleanExamAnswers, cleanHintRef, cleanRoomId, cleanStudentNumber } from "./validate";
 
 // ───────── ชนิดของ pool (ตรงกับ pg.Pool เท่าที่ใช้) ─────────
 export interface QueryResult<T> {
@@ -134,6 +138,39 @@ function toCoreAttempt(r: AttemptRow, roomId: string, classroom: string, full: b
 }
 
 const LIGHT_ATTEMPT_COLS = "id, student_number, mission, attempt_no, seed, started_at_ms, ended_at_ms, duration_sec, status, in_progress, result";
+
+// ───────── บันทึกการเปิดคำใบ้ (ตาราง hint_opens — เซิร์ฟเวอร์เขียนเองเท่านั้น) ─────────
+interface HintRow {
+  student_number: number;
+  mission: number;
+  row_id: string;
+  level: number;
+  attempt_no: number;
+  opened_at_ms: string | number;
+}
+const HINT_COLS = "student_number, mission, row_id, level, attempt_no, opened_at_ms";
+
+const toHintRecord = (r: HintRow): HintOpenRecord => ({ mission: r.mission as MissionId, rowId: r.row_id, level: r.level as HintLevel, attemptNo: r.attempt_no, atMs: Number(r.opened_at_ms) });
+
+/**
+ * ติด hintLevels ลงทุกครั้งที่ทำจาก hint_opens ของเซิร์ฟเวอร์เอง (ระดับสูงสุดต่อข้อสะสมถึงครั้งที่ทำนั้น ด่านเดียวกัน)
+ * คะแนนด่านหลังหักคิดจากค่านี้เท่านั้น — ตาราง attempts ไม่มีคอลัมน์ระดับคำใบ้ และ saveAttempt ไม่อ่านระดับคำใบ้จาก client เลย
+ */
+export function stampHintLevels<T extends Attempt>(attempts: readonly T[], rows: readonly HintRow[]): T[] {
+  if (rows.length === 0) return [...attempts];
+  const byPlayer = new Map<number, HintOpenRecord[]>();
+  for (const r of rows) {
+    const list = byPlayer.get(r.student_number) ?? [];
+    list.push(toHintRecord(r));
+    byPlayer.set(r.student_number, list);
+  }
+  return attempts.map((a) => {
+    const recs = byPlayer.get(a.player.studentNumber);
+    if (!recs) return a;
+    const levels = hintLevelsAt(recs, a.mission, a.attemptNo);
+    return Object.keys(levels).length > 0 ? { ...a, hintLevels: levels } : a;
+  });
+}
 
 interface ExamRow {
   student_number: number;
@@ -321,11 +358,12 @@ export class PgStore {
   // ───────── ครั้งที่ทำ ─────────
   async listMyAttempts(session: PlayerSession): Promise<StoredAttempt[]> {
     const { room } = await this.authPlayer(this.pool, session);
-    const { rows } = await this.pool.query<AttemptRow>(
-      `select ${LIGHT_ATTEMPT_COLS}, calc, actions, ui from public.attempts where room_id = $1 and student_number = $2 order by mission, attempt_no`,
-      [room.id, session.studentNumber],
-    );
-    return rows.map((r) => ({ ...toCoreAttempt(r, room.id, room.classroom, true), inProgress: r.in_progress, ui: r.ui ?? undefined }));
+    const [{ rows }, hints] = await Promise.all([
+      this.pool.query<AttemptRow>(`select ${LIGHT_ATTEMPT_COLS}, calc, actions, ui from public.attempts where room_id = $1 and student_number = $2 order by mission, attempt_no`, [room.id, session.studentNumber]),
+      this.pool.query<HintRow>(`select ${HINT_COLS} from public.hint_opens where room_id = $1 and student_number = $2`, [room.id, session.studentNumber]),
+    ]);
+    const mine = rows.map((r) => ({ ...toCoreAttempt(r, room.id, room.classroom, true), inProgress: r.in_progress, ui: r.ui ?? undefined }));
+    return stampHintLevels(mine, hints.rows);
   }
 
   /**
@@ -396,9 +434,78 @@ export class PgStore {
 
   async getStandings(session: PlayerSession): Promise<Standings> {
     const { room } = await this.authPlayer(this.pool, session);
-    const { rows } = await this.pool.query<AttemptRow>(`select ${LIGHT_ATTEMPT_COLS} from public.attempts where room_id = $1`, [room.id]);
-    const attempts = rows.map((r) => toCoreAttempt(r, room.id, room.classroom, false));
+    const [{ rows }, hints] = await Promise.all([
+      this.pool.query<AttemptRow>(`select ${LIGHT_ATTEMPT_COLS} from public.attempts where room_id = $1`, [room.id]),
+      this.pool.query<HintRow>(`select ${HINT_COLS} from public.hint_opens where room_id = $1`, [room.id]),
+    ]);
+    // อันดับ = คะแนนด่านหลังหักคำใบ้ ระดับคำใบ้มาจากตารางของเซิร์ฟเวอร์ (ผู้เล่นปลอมไม่ได้)
+    const attempts = stampHintLevels(
+      rows.map((r) => toCoreAttempt(r, room.id, room.classroom, false)),
+      hints.rows,
+    );
     return computeStandings(attempts, { classroom: room.classroom, studentNumber: session.studentNumber } as PlayerRef);
+  }
+
+  // ───────── คำใบ้แลกคะแนน (ด่าน 1-4; ADR 0003) ─────────
+  /**
+   * ข้อมูลที่ตรรกะเลือกข้อ/เปิดระดับต้องใช้ — อ่านจากสิ่งที่เซิร์ฟเวอร์เก็บเอง (ครั้งที่ทำที่บันทึกไว้ + hint_opens + สถานะปิดด่าน)
+   * ผู้เล่นส่งมาแค่ (ด่าน, ครั้งที่ทำ) จึงชี้ข้อเองหรือปลอมระดับที่เคยเปิดไม่ได้
+   */
+  private async hintContext(q: Queryable, room: RoomRow, studentNumber: number, ref: HintRef, lockAttempt: boolean): Promise<HintContext> {
+    const [{ rows: ar }, { rows: hr }] = await Promise.all([
+      q.query<AttemptRow>(
+        `select ${LIGHT_ATTEMPT_COLS}, calc, actions from public.attempts where room_id = $1 and student_number = $2 and mission = $3 and attempt_no = $4${lockAttempt ? " for share" : ""}`,
+        [room.id, studentNumber, ref.mission, ref.attemptNo],
+      ),
+      q.query<HintRow>(`select ${HINT_COLS} from public.hint_opens where room_id = $1 and student_number = $2`, [room.id, studentNumber]),
+    ]);
+    const a = ar[0];
+    return {
+      attempt: a ? { mission: a.mission as MissionId, attemptNo: a.attempt_no, calc: a.calc as Attempt["calc"], actions: (a.actions ?? []) as Attempt["actions"], seed: a.seed, inProgress: a.in_progress } : null,
+      records: hr.map(toHintRecord),
+      missionClosed: room.closed_missions.includes(ref.mission),
+    };
+  }
+
+  /** ดูสถานะคำใบ้ของครั้งที่ทำนี้ (ไม่บันทึก ไม่หักคะแนน) */
+  async peekHint(session: PlayerSession, ref: HintRef): Promise<HintReply> {
+    const clean = cleanHintRef(ref);
+    const { room } = await this.authPlayer(this.pool, session);
+    return peekHintOp(await this.hintContext(this.pool, room, session.studentNumber, clean, false));
+  }
+
+  /**
+   * เปิดคำใบ้ระดับ level ของข้อที่ "เซิร์ฟเวอร์เลือก" (ข้อแรกที่ยังขาดหรือผิดจากครั้งที่ทำที่เก็บไว้) — เปิดทีละระดับ อ่านซ้ำไม่เสียเพิ่ม
+   *  - ล็อกร่วมแถวห้อง (ครูปิดด่านต้องรอ) + ล็อก advisory ต่อผู้เล่นต่อด่าน (กดซ้ำพร้อมกันไม่ข้ามระดับ/ไม่เกิดแถวซ้ำ) + ล็อกแถวครั้งที่ทำ (ปิดครั้งนี้ต้องรอ)
+   *  - ครั้งที่ทำที่ปิดแล้ว / ด่านที่ครูปิดแล้ว / ไม่มีครั้งที่ทำนี้ = unavailable (ไม่บันทึก ไม่หักคะแนน)
+   *  - เวลาที่เปิด = เวลาของเซิร์ฟเวอร์
+   */
+  async openHint(session: PlayerSession, ref: HintRef, level: HintLevel): Promise<HintReply> {
+    const clean = cleanHintRef(ref);
+    const roomId = cleanRoomId(session.roomId);
+    const n = cleanStudentNumber(session.studentNumber);
+    return this.tx(async (q) => {
+      await q.query("select 1 from public.rooms where id = $1 for share", [roomId]);
+      await q.query("select pg_advisory_xact_lock(hashtextextended($1, 0))", [`hint:${roomId}:${n}:${clean.mission}`]);
+      const { room } = await this.authPlayer(q, session);
+      const ctx = await this.hintContext(q, room, n, clean, true);
+      const { reply, record } = openHintOp(ctx, level, Math.round(room.now_ms));
+      if (record) {
+        await q.query(
+          `insert into public.hint_opens (room_id, student_number, mission, row_id, level, attempt_no, opened_at_ms)
+           values ($1, $2, $3, $4, $5, $6, $7) on conflict do nothing`,
+          [room.id, n, record.mission, record.rowId, record.level, record.attemptNo, record.atMs],
+        );
+      }
+      return reply;
+    });
+  }
+
+  /** บันทึกการเปิดคำใบ้ของผู้เล่นคนนี้ทุกด่าน (ไม่มีข้อความคำใบ้) */
+  async listMyHintOpens(session: PlayerSession): Promise<HintOpenRecord[]> {
+    const { room } = await this.authPlayer(this.pool, session);
+    const { rows } = await this.pool.query<HintRow>(`select ${HINT_COLS} from public.hint_opens where room_id = $1 and student_number = $2 order by mission, attempt_no, level`, [room.id, session.studentNumber]);
+    return rows.map(toHintRecord);
   }
 
   // ───────── ข้อสอบ ─────────
@@ -572,15 +679,20 @@ export class PgStore {
       await this.finalizeIfDue(id);
       const room = await this.roomRow(this.pool, id);
       if (!room) return null;
-      const [players, attempts, exams] = await Promise.all([
+      const [players, attempts, exams, hints] = await Promise.all([
         this.pool.query<{ student_number: number; device_hash: string; joined_phase: RoomPhase }>("select student_number, device_hash, joined_phase from public.players where room_id = $1 order by student_number", [id]),
         this.pool.query<AttemptRow>(`select ${LIGHT_ATTEMPT_COLS} from public.attempts where room_id = $1 order by student_number, mission, attempt_no`, [id]),
         this.pool.query<ExamRow>("select student_number, phase, started_at_ms, answers, cursor, submitted_at_ms, submitted_by from public.exams where room_id = $1", [id]),
+        this.pool.query<HintRow>(`select ${HINT_COLS} from public.hint_opens where room_id = $1`, [id]),
       ]);
       const snap: TeacherSnapshot = {
         room: toRoomState(room),
         players: players.rows.map((p) => ({ classroom: room.classroom, studentNumber: p.student_number, deviceLocked: p.device_hash !== "", joinedPhase: p.joined_phase })),
-        attempts: attempts.rows.map((r) => toCoreAttempt(r, id, room.classroom, false)),
+        // ระดับคำใบ้รายข้อของแต่ละครั้งที่ทำ = จากตารางของเซิร์ฟเวอร์ (ครูแยก 3 กลุ่ม คะแนนด่าน และ Excel ใช้ค่านี้)
+        attempts: stampHintLevels(
+          attempts.rows.map((r) => toCoreAttempt(r, id, room.classroom, false)),
+          hints.rows,
+        ),
         exams: [],
         examDrafts: [],
       };

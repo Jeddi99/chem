@@ -3,15 +3,29 @@
  *  - คำสั่งผู้เล่น: ยืนยันด้วย token เครื่อง (ใน PgStore) ไม่ต้องมีคุกกี้
  *  - คำสั่งครู: route handler ต้องตรวจคุกกี้รหัสครูก่อนเรียก dispatchTeacher (ไม่มีรหัส = ไม่ถึงที่นี่)
  */
-import type { MissionId } from "@/core";
-import type { ExamPhaseId, PlayerSession, ProjectorView } from "@/store/types";
+import type { HintLevel, MissionId } from "@/core";
+import type { ExamPhaseId, HintRef, PlayerSession, ProjectorView } from "@/store/types";
 import { PgStore } from "./pg-store";
 import type { PoolLike } from "./pg-store";
 import { BadRequestError } from "./validate";
 import { dbUrl } from "./env";
 import { flushDoorbells, makeDoorbell } from "./broadcast";
 
-export const PLAYER_OPS = ["findRoomByPin", "getRoom", "joinRoom", "validateSession", "listMyAttempts", "saveAttempt", "getStandings", "getExamState", "saveExamDraft", "submitExam"] as const;
+export const PLAYER_OPS = [
+  "findRoomByPin",
+  "getRoom",
+  "joinRoom",
+  "validateSession",
+  "listMyAttempts",
+  "saveAttempt",
+  "getStandings",
+  "peekHint",
+  "openHint",
+  "listMyHintOpens",
+  "getExamState",
+  "saveExamDraft",
+  "submitExam",
+] as const;
 export type PlayerOp = (typeof PLAYER_OPS)[number];
 
 export const TEACHER_OPS = [
@@ -51,6 +65,12 @@ export async function dispatchPlayer(store: PgStore, op: unknown, args: unknown)
       return store.saveAttempt(a[0] as PlayerSession, a[1] as never);
     case "getStandings":
       return store.getStandings(a[0] as PlayerSession);
+    case "peekHint":
+      return store.peekHint(a[0] as PlayerSession, a[1] as HintRef);
+    case "openHint":
+      return store.openHint(a[0] as PlayerSession, a[1] as HintRef, a[2] as HintLevel);
+    case "listMyHintOpens":
+      return store.listMyHintOpens(a[0] as PlayerSession);
     case "getExamState":
       return store.getExamState(a[0] as PlayerSession, a[1] as ExamPhaseId);
     case "saveExamDraft":

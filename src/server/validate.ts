@@ -67,6 +67,15 @@ export function cleanAttemptInput(raw: unknown): CleanAttemptInput {
   return { mission, attemptNo, calc, actions: actions as LabAction[], startedAtMs, claimsClosed: raw.inProgress === false, ui };
 }
 
+/** ที่ผู้เล่นอ้างถึงเมื่อขอคำใบ้: ด่าน + ครั้งที่ทำ เท่านั้น (ข้อและระดับสะสมเซิร์ฟเวอร์กำหนดเอง) */
+export function cleanHintRef(raw: unknown): { mission: MissionId; attemptNo: number } {
+  if (!isObj(raw)) throw new BadRequestError("รูปแบบคำขอคำใบ้ไม่ถูกต้อง");
+  const { mission, attemptNo } = raw;
+  if (mission !== 1 && mission !== 2 && mission !== 3 && mission !== 4) throw new BadRequestError("ด่านไม่ถูกต้อง");
+  if (typeof attemptNo !== "number" || !Number.isInteger(attemptNo) || attemptNo < 1 || attemptNo > 200) throw new BadRequestError("ครั้งที่ทำไม่ถูกต้อง");
+  return { mission, attemptNo };
+}
+
 const ITEM_IDS = new Set<number>(TEST_ITEMS.map((i) => i.id));
 
 export function cleanExamAnswers(raw: unknown): ExamAnswer[] {
