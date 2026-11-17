@@ -12,7 +12,7 @@ import {
   type ExamAnswer,
   type OptionId,
 } from "@/core";
-import { fakeAttempt } from "@/core/test-helpers";
+import { fakeAttempt, realAttempt, s2Actions } from "@/core/test-helpers";
 import { EXTRA_ADVICE } from "@/content/addendum";
 import type { TeacherSnapshot } from "@/store/types";
 import { ADDENDUM_CODES, adviceTextFor, buildIndividualTable, buildKpis, formatPin, hasAnyResult, missionIsOpen, summarizeDomains } from "./model";
@@ -207,6 +207,96 @@ describe("buildIndividualTable", () => {
     const row = buildIndividualTable(s, "first")[0];
     expect(row.cells[2].cognitive).toBe(100);
     expect(row.cells[2].procedural).toBe(72);
+  });
+});
+
+describe("buildIndividualTable — คะแนนด่านหลังคำใบ้ / ครั้งดีสุด / ป้ายทำถูกหลังใช้คำใบ้ (Dev 7d)", () => {
+  const RB = "s2.rinseBeaker";
+  const cell = (rows: ReturnType<typeof buildIndividualTable>, no: number, m: 1 | 2 | 3 | 4) => rows.find((r) => r.studentNumber === no)!.cells[m];
+
+  it("ช่อง score ถือคะแนนด่านหลังหักคำใบ้: ด่าน 2 เปิด P-RINSE-B (ชะบีกเกอร์) ระดับ 3 → Procedural 94 → คะแนนด่าน 97, เปิด 1 ข้อ; Cognitive/Procedural ในช่องยังเป็นค่าก่อนหัก", () => {
+    const s = snap([A(1, 2, [], { cognitive: 100, procedural: 100, hintLevels: { [RB]: 3 } }), A(2, 2, [], { cognitive: 100, procedural: 72 })], {}, [1, 2]);
+    for (const view of ["first", "best"] as const) {
+      const rows = buildIndividualTable(s, view);
+      expect(cell(rows, 1, 2), view).toEqual({ kind: "score", cognitive: 100, procedural: 100, score: 97, hints: 1 });
+      expect(cell(rows, 2, 2), view).toEqual({ kind: "score", cognitive: 100, procedural: 72, score: 86, hints: 0 }); // ไม่เปิดคำใบ้ = (100+72)/2
+    }
+  });
+
+  it("หลายข้อ: นับเป็นจำนวนข้อ (ไม่ใช่ระดับ) และหักแยกข้อ — ระดับ 3 ของ P-RINSE-B (−6) + ระดับ 2 ของข้อละลาย (10→7, −3) → Procedural 91 → 95.5 เปิด 2 ข้อ", () => {
+    const s = snap([A(1, 2, [], { cognitive: 100, procedural: 100, hintLevels: { [RB]: 3, "s2.dissolve": 2 } })], {}, [1]);
+    expect(cell(buildIndividualTable(s, "first"), 1, 2)).toEqual({ kind: "score", cognitive: 100, procedural: 100, score: 95.5, hints: 2 });
+  });
+
+  it("ช่องที่ไม่ใช่ score (ไม่เสร็จ/ค่าว่าง) ไม่มีคะแนนด่านและคำใบ้เป็น 0", () => {
+    const s = snap([A(1, 3, [], { status: "incomplete", hintLevels: { "s3.equipment": 1 } })], {}, [1, 2]);
+    const rows = buildIndividualTable(s, "first");
+    expect(cell(rows, 1, 3)).toMatchObject({ kind: "incomplete", score: null, hints: 0 });
+    expect(cell(rows, 2, 3)).toMatchObject({ kind: "blank", score: null, hints: 0 });
+  });
+
+  it("ครั้งดีสุดเลือกครั้งที่คะแนนด่านหลังหักคำใบ้สูงกว่า แม้ความแม่นยำต่ำกว่า (ครั้งแรกดิบ 100/100 แต่เปิดคำใบ้ข้อชั่งระดับ 3 → 95; ครั้งที่ 2 ดิบ 100/96 ไม่เปิด → 98)", () => {
+    const s = snap(
+      [
+        A(1, 2, [], { attemptNo: 1, accuracy: 99, cognitive: 100, procedural: 100, hintLevels: { "s2.weigh": 3 } }),
+        A(1, 2, [], { attemptNo: 2, accuracy: 60, cognitive: 100, procedural: 96 }),
+      ],
+      {},
+      [1],
+    );
+    expect(cell(buildIndividualTable(s, "first"), 1, 2)).toEqual({ kind: "score", cognitive: 100, procedural: 100, score: 95, hints: 1 });
+    // ครั้งที่ 2 ความแม่นยำต่ำกว่ามากแต่คะแนนด่านสูงกว่า (98 > 95) → ตารางครั้งดีสุดแสดงครั้งที่ 2 ทั้ง Cognitive/Procedural, คะแนนด่านและจำนวนข้อคำใบ้
+    expect(cell(buildIndividualTable(s, "best"), 1, 2)).toEqual({ kind: "score", cognitive: 100, procedural: 96, score: 98, hints: 0 });
+  });
+
+  it("ครั้งดีสุด: คะแนนด่านเท่ากัน → ความแม่นยำสูงกว่าชนะ; ครั้งแรกดีกว่าครั้งหลัง → ครั้งดีสุด = ครั้งแรก", () => {
+    const tie = snap([A(1, 2, [], { attemptNo: 1, accuracy: 70, cognitive: 90, procedural: 90 }), A(1, 2, [], { attemptNo: 2, accuracy: 95, cognitive: 80, procedural: 100 })], {}, [1]);
+    expect(cell(buildIndividualTable(tie, "best"), 1, 2)).toMatchObject({ cognitive: 80, procedural: 100, score: 90 });
+    const firstBest = snap([A(1, 2, [], { attemptNo: 1, accuracy: 80, cognitive: 100, procedural: 100 }), A(1, 2, [], { attemptNo: 2, accuracy: 99, cognitive: 90, procedural: 90 })], {}, [1]);
+    expect(cell(buildIndividualTable(firstBest, "best"), 1, 2)).toMatchObject({ score: 100 });
+  });
+
+  it("ป้ายรหัส: ข้อที่ผิด (hinted:false) แยกจากข้อที่ทำถูกหลังใช้คำใบ้ (hinted:true); ข้อที่เปิดคำใบ้แล้วยังผิดเป็นป้ายผิด ไม่ซ้ำเป็นป้ายทำถูกหลังใช้คำใบ้", () => {
+    const s = snap(
+      [
+        // 1: ข้อชะแท่งแก้วผิด (ผลจากตัวให้คะแนนจริง) แต่เปิดคำใบ้ข้อนั้นแล้ว (ยังผิด) + เปิดคำใบ้ข้อชะบีกเกอร์ซึ่งทำถูก
+        realAttempt({ no: 1, mission: 2, actions: s2Actions({ rinseRod: false }), hintLevels: { "s2.rinseRod": 1, [RB]: 3 } }),
+        // 2: ทำถูกหมด เปิดคำใบ้ 2 ข้อ — ข้อที่ถูกมี codes ว่างใน breakdown จริง ป้ายต้องหารหัสหลักจากตารางข้อให้คะแนน
+        realAttempt({ no: 2, mission: 2, hintLevels: { [RB]: 3, "s2.dissolve": 1 } }),
+        // 3: ผิดข้อชะแท่งแก้ว ไม่เปิดคำใบ้
+        realAttempt({ no: 3, mission: 2, actions: s2Actions({ rinseRod: false }) }),
+      ],
+      {},
+      [1, 2, 3],
+    );
+    const [r1, r2, r3] = buildIndividualTable(s, "first");
+    expect(r1.codes).toEqual(["P-RINSE-R"]);
+    expect(r1.chips).toEqual([
+      { code: "P-RINSE-R", hinted: false },
+      { code: "P-RINSE-B", hinted: true },
+    ]);
+    expect(r2.codes).toEqual([]);
+    expect(r2.chips).toEqual([
+      { code: "P-DISSOLVE", hinted: true }, // เรียงตามลำดับข้อใน SCORING (ละลาย ก่อน ชะบีกเกอร์)
+      { code: "P-RINSE-B", hinted: true },
+    ]);
+    expect(r3.chips).toEqual([{ code: "P-RINSE-R", hinted: false }]);
+    // คะแนนด่านหลังหักตรงกับที่แสดง (ตัวคูณ 0.50 ของ P-RINSE-B ระดับ 3 = ตัวอย่างในการ์ด: Procedural 94 → 97)
+    expect(cell(buildIndividualTable(s, "first"), 1, 2).hints).toBe(2);
+    expect(cell(buildIndividualTable(s, "first"), 2, 2)).toMatchObject({ cognitive: 100, procedural: 100, hints: 2 });
+  });
+
+  it("ป้ายนับจากครั้งแรกของแต่ละด่านเท่านั้น: เปิดคำใบ้ข้อเดียวกันในครั้งที่ 2 ไม่ขึ้นป้าย; ข้อที่ถูกหลังใช้คำใบ้ในด่านอื่นขึ้นตามด่าน", () => {
+    const s = snap(
+      [
+        realAttempt({ no: 1, mission: 2, attemptNo: 1 }),
+        realAttempt({ no: 1, mission: 2, attemptNo: 2, hintLevels: { [RB]: 2 } }),
+        realAttempt({ no: 1, mission: 3, hintLevels: { "s3.equipment": 1 } }),
+      ],
+      {},
+      [1],
+    );
+    expect(buildIndividualTable(s, "first")[0].chips).toEqual([{ code: "E-BEAKER", hinted: true }]);
   });
 });
 
