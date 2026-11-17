@@ -171,3 +171,14 @@ A เข้าห้อง+รอ+เข้าสาย · B สอบ · C ด�
 - บั๊กที่เจอระหว่างทำและแก้แล้ว: โฟกัสไม่กลับที่ปุ่มหลังปิดหน้าต่าง เพราะ `inert` บนพื้นหลังทำให้ปุ่มเสียโฟกัสก่อน effect ของหน้าต่างอ่าน `document.activeElement` → ส่งปุ่มผ่าน `returnFocusTo` (ref) แทน
 - ที่ยังไม่ทำ/เปิดไว้: Supabase จริงและชุด PG ไม่ได้รัน · ไม่ได้ลองโปรแกรมอ่านจอ/Safari · หัวข้อหน้าต่างเป็นข้อความที่เพิ่มเอง
 - ข้อควรรู้เครื่องมือ: `execute_code` และคำสั่งลบแบบ recursive ถูกบล็อกในโหมดไม่มีผู้ใช้ (เขียนไฟล์ด้วย patch/write_file, เขียนหลักฐานทับของเดิมแทนการลบ) · `e2e/dev6-leave.mjs` ต้องรัน dev server ด้วย `TEACHER_CODE=chem-demo-2026` (ส่วน Export ใช้ครูจริง)
+
+---
+
+# PROGRESS — Dev 7a คำใบ้แลกคะแนน: แกนคะแนน ไม่มีหน้าจอ (การ์ด t_a3970251) — ปิดงาน
+
+**เสร็จและ commit local** (ไม่ push): ชนิดข้อมูลคำใบ้ · ตัวคูณ 0.85/0.70/0.50 · คะแนนด่าน = (Cognitive หลังคูณ + Procedural หลังคูณ) ÷ 2 ไม่ปัด · ระบบเลือกข้อจากสถานะ 4 ด่าน · ครั้งที่ดีที่สุดและอันดับแบบใหม่ (ตามคะแนนด่าน → ความแม่นยำ → เวลา) · ไฟล์ข้อความคำใบ้จาก docs/HINTS.md 33 ข้อ × 3 ระดับ
+- โค้ด: `src/core/hints.ts` (ตรรกะ ไม่มีข้อความ) · `src/core/hints.data.ts` (สร้าง ห้ามแก้มือ) + `hints-text.ts` (ทางอ่านข้อความ — ไม่อยู่ใน `core/index`) · `scripts/gen-hints.mjs [--check]` · `scoring-config.ts` (`HINT`, `MISSION_SCORE`, `RANKING.scoreTieDigits`) · `types.ts` (`HintLevel(s)`, `Attempt.hintLevels?`) · `ranking.ts` เขียนใหม่ตามคะแนนด่าน (`RankEntry.accuracyPct`, `MissionRankEntry.bestAttemptNo`) · `store/derive.ts` ใช้ค่าจาก core แทนการคำนวณซ้ำ (รูปทรง `Standings` เดิม)
+- เทสต์: `hints.test.ts` 47 + `hints-data.test.ts` 11 · แก้เทสต์เก่า 3 ไฟล์ที่เขียนไว้สำหรับกติกา "ความแม่นยำมาก่อน" (ranking/qa-edge/derive) โดยคงเจตนา ไม่ลบ · mutation ตรวจแล้ว: เปลี่ยนตัวคูณ / ลำดับเลือกข้อ / ตัดคะแนนออกจากการเทียบ → เทสต์ล้ม
+- ข้อสมมติ/คำถามเจ้าของ: OPEN-QUESTIONS Q37 (ครึ่งคะแนนถือว่ายังขาด · เลือกข้อตามลำดับตาราง · ระดับต่อครั้งที่ทำ · Standings ยังไม่เปลี่ยนรูป · ข้อความคำใบ้ฝั่งผู้เล่น)
+- ถึงการ์ดถัดไป: **7b** ต้องเก็บ `HintOpenRecord[]` ใน GameStore (mock + Supabase) เรียก `pickHintRowId`/`canOpenHintLevel`/`hintTextOf` ผ่าน method ของ store และใส่ `hintLevels: hintLevelsAt(records, mission, attemptNo)` ลงทุก `Attempt` ที่บันทึก · **7c** เพิ่มคะแนนด่านลง `Standings` (ใช้ `rankMission(...).entries[].score`/`rankOverall`) แสดงด้วย `formatMissionScore` · **7d** เซิร์ฟเวอร์ต้องกำหนด `hintLevels` เอง (`sanitizeHintLevels` + `canOpenHintLevel`), Excel/สรุป 3 กลุ่มใช้ `applyHints`/`firstOpenedAttemptNo`, `teacher/results/model.ts` "ด่านคะแนนเฉลี่ยต่ำสุด" ยังใช้ค่าก่อนคูณ
+- ข้อควรรู้เครื่องมือ: heredoc เข้า python ถูกบล็อก (ใช้ patch/write_file) · regex ของ `integration.test.ts` จับ `import "…"` ในคอมเมนต์ของไฟล์ src/core ด้วย (อย่าเขียนข้อความ import ในคอมเมนต์) · PG ทดสอบที่ 127.0.0.1:54329 รันอยู่แล้ว (`TEST_DATABASE_URL=postgres://postgres@127.0.0.1:54329/postgres`)

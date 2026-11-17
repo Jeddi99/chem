@@ -1,0 +1,10 @@
+
+ RUN  v3.2.7 /Users/jeddilok/c/allproject/เคมี/app
+
+ ✓ src/server/pg-store.integration.test.ts (90 tests) 777ms
+
+ Test Files  1 passed (1)
+      Tests  90 passed (90)
+   Start at  12:09:13
+   Duration  1.19s (transform 128ms, setup 0ms, collect 172ms, tests 777ms, environment 0ms, prepare 45ms)
+

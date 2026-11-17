@@ -5,6 +5,7 @@
 import { toErrorRecord } from "./error-codes";
 import { givenBlock, qty, ratioBlock } from "./factor-label";
 import { MISSIONS } from "./missions";
+import { scoreAttempt } from "./scoring";
 import type {
   Attempt,
   AttemptStatus,
@@ -191,5 +192,53 @@ export function fakeAttempt(o: FakeAttemptOpts): Attempt {
           breakdown: [],
         }
       : null,
+  };
+}
+
+// ───────── ผ่านตัวให้คะแนนจริง (ใช้ทดสอบคำใบ้/อันดับที่ต้องมี breakdown รายข้อ) ─────────
+/** ลำดับ "ทำถูกทุกขั้น" ของแต่ละด่านที่ได้ Cognitive และ Procedural เต็ม 100 ทั้งคู่ (ยังไม่ต่อ action finish จาก prefix ได้ด้วย finish:false) */
+export function perfectRun(mission: MissionId, o: { finish?: boolean } = {}): { calc: CalcSubmission | null; actions: LabAction[] } {
+  const finish = o.finish;
+  if (mission === 1) return { calc: null, actions: s1Actions({ finish }) };
+  if (mission === 2) return { calc: calc2(2.3), actions: s2Actions({ mass: 2.338, finish }) };
+  return { calc: calc34(mission), actions: dilActions(mission, { finish }) };
+}
+
+export interface RealAttemptOpts {
+  classroom?: string;
+  no: number;
+  mission: MissionId;
+  attemptNo?: number;
+  calc?: CalcSubmission | null;
+  actions?: LabAction[];
+  durationSec?: number | null;
+  hintLevels?: Attempt["hintLevels"];
+  seed?: string;
+}
+
+/** สร้าง Attempt จากการกระทำจริงผ่าน scoreAttempt (ค่าเริ่มต้น = ทำถูกทุกขั้น) */
+export function realAttempt(o: RealAttemptOpts): Attempt {
+  const run = perfectRun(o.mission);
+  const calc = o.calc === undefined ? run.calc : o.calc;
+  const actions = o.actions ?? run.actions;
+  const seed = o.seed ?? "t";
+  const scored = scoreAttempt({ mission: o.mission, calc, actions, seed });
+  fakeSeq += 1;
+  const durationSec = o.durationSec === undefined ? 100 : o.durationSec;
+  return {
+    id: `r${fakeSeq}`,
+    roomId: "room1",
+    player: { classroom: o.classroom ?? "ม.4/2", studentNumber: o.no },
+    mission: o.mission,
+    attemptNo: o.attemptNo ?? 1,
+    seed,
+    calc,
+    actions,
+    startedAtMs: 1_000_000,
+    endedAtMs: durationSec === null ? null : 1_000_000 + durationSec * 1000,
+    durationSec,
+    status: scored.status,
+    result: scored.result,
+    ...(o.hintLevels ? { hintLevels: o.hintLevels } : {}),
   };
 }
