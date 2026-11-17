@@ -21,3 +21,6 @@ join-exam-320x700 exit 0
 dev8b-exam-clock-320x700 exit 0
 dev7b-hints-320x700 exit 0
 dev7c-results-320x700 exit 0
+dev5-closing-bar-320x700 exit 0
+dev6-leave-320x700 exit 0
+done

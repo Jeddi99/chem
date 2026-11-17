@@ -1,0 +1,6 @@
+e2e main finished: done
+xray-on-3500 exit 0
+load-sim exit 0
+build-mock exit 0
+check-client-bundle exit 0
+done

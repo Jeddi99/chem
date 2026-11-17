@@ -531,3 +531,22 @@ H1/M1 ตามเกณฑ์ใน `handoffs/DEV3-FIX1-CARD.md`: รัน pro
 - `dev3-session` ล้มรอบแรกแล้วผ่านเมื่อรันซ้ำ exit 0 (`e2e-summary-session.txt`; log ของรอบแรกไม่ได้เก็บไว้ — สาเหตุไม่ได้วิเคราะห์).
 
 **ไม่ได้ตรวจ:** Supabase จริง (migration 0004 ทดสอบกับ PG ในเครื่องเท่านั้น) · PostgREST จริงด้วย anon key (ใช้ role จำลอง anon/authenticated ใน PG แทน) · Safari/iOS · e2e `play`/`missions-*`/`dev3-*`/`dev7d-teacher`/`dev4-xray` ที่ 320×700 (ชุด 320 รันเฉพาะ 7 สคริปต์ข้างต้น). ฐานข้อมูลชั่วคราว `chemcraft_qa8_mwkmfk0y` ค้างอยู่ใน PG ในเครื่อง (จากรอบ probe แรกที่ล้มก่อนลบ — ลบเองไม่ได้เพราะระบบบล็อกคำสั่ง DROP; ไม่กระทบอะไร). ข้อจำกัดที่รู้: OPEN-QUESTIONS Dev 8b-1..6.
+
+
+## Dev 8b — แก้ตาม QA Dev 8 รอบ 1 (H1: เฉลยออกขณะยังรับคำตอบ)
+**แก้:** ห้องเลยขั้นสอบเมื่อไร = ชุดนั้นปิดรับทันที (`examClosed = examPassed || examExpired` ใน `pg-store.ts`; ปิดร่างที่ค้างเป็น `timeout` ด้วยคำตอบที่บันทึกไว้ + ปฏิเสธ save/submit 403) ใช้กับ save/submit/getExamState/getExamResult/getSnapshot ทั้งชุดก่อน/หลังเรียน และห้องเก่าที่ไม่มีนาฬิกา · mock-store ใช้กติกาเดียวกัน (OPEN-QUESTIONS 8b-2 เขียนใหม่).
+
+| ตรวจ | ผลจริง |
+|---|---|
+| PG `exam-clock.integration.test.ts` เพิ่มหัวข้อ H (5 เคส: P1 สอบหลัง, P2 สอบก่อน, ไม่มีแถว, ห้องเก่า, ค่าคงที่ทุกขั้น×ทั้งสองชุด) + เปลี่ยนเคส F | RED บนโค้ดเดิม: ล้ม 6 เคส (`h1-red.log`) → GREEN: 21 ผ่าน (`h1-green.log`) |
+| mock `exam-clock.test.ts` เพิ่ม 1 เคส | RED ล้ม 1 (`h1-mock-red.log`) → GREEN 11 ผ่าน (`h1-mock-green.log`) |
+| เทสต์เดิม 2 รายการที่เขียนข้อสอบหลังครูเลยขั้น (พฤติกรรมเดิมที่ H1 สั่งเปลี่ยน) | ปรับแล้ว: `pg-store.integration` (สอบก่อนในขั้น posttest ต้อง Forbidden) · `secrets.integration` (ตอบสอบก่อนในขั้น pretest) |
+| vitest รวม PG | 44 ไฟล์ **1069 ผ่าน** (เดิม 1063 + 6 เคสใหม่) `h1-vitest-pg.log` |
+| tsc / lint | exit 0 / 0 error (6 warning: 5 เดิม + 1 ในไฟล์ evidence/qa-dev7d-r2 ของ QA) |
+| check:secrets หลังแก้ | exit 0 (`check-secrets-h1.log`) |
+| qa-http-probe (HTTP จริง) เพิ่ม 7.1-7.7 (คัดลอกเฉลยของ A ไปส่งเป็น B → 403 ทั้ง save/submit, B ถูกปิดเป็น timeout ด้วยร่างเดิม, ชุดก่อนเรียนระหว่างด่าน/หลังจบเกม → 403) | ผ่าน 49 ล้ม 0 (`qa-http-probe.log`) — ไม่ได้รัน RED ทาง HTTP บนโค้ดเดิม (RED ทำที่ PG) |
+| e2e mock (รันใหม่ที่ HEAD นี้, 360x800 + 320x700) | full-route-360x800 exit 0;join-exam-360x800 exit 0;dev8b-exam-clock-360x800 exit 0;dev3-results-360x800 exit 0;dev3-teacher-360x800 exit 0;dev3-session-360x800 exit 0;dev7d-teacher-360x800 exit 0;dev7b-hints-360x800 exit 0;dev7c-results-360x800 exit 0;dev5-closing-bar-360x800 exit 0;dev6-leave-360x800 exit 0;play-360x800 exit 0;missions-1-2-360x800 exit 0;missions-3-4-360x800 exit 0;dev3-projector-360x800 exit 0;dev4-xray-on-360x800 exit 1;dev4-xray-off-360x800 exit 0;full-route-320x700 exit 0;join-exam-320x700 exit 0;dev8b-exam-clock-320x700 exit 0;dev7b-hints-320x700 exit 0;dev7c-results-320x700 exit 0;dev5-closing-bar-320x700 exit 0;dev6-leave-320x700 exit 0 · สคริปต์ที่ exit ≠ 0: 1 (`h1-e2e-summary.txt`; `dev4-xray on` ในรอบนี้รันผิดเซิร์ฟเวอร์ที่ไม่มีธง ต้องใช้พอร์ต 3500 — ดูแถวถัดไป) |
+| รอบต่อ: xray on (3500 ติดธง) / load-sim 100 / build mock / check:client-bundle | xray-on-3500 exit 0;load-sim exit 0;build-mock exit 0;check-client-bundle exit 0 |
+| load-sim 100 (สรุป) | ประเภท                  รวม  เฉลี่ย/วิ  สูงสุด/วิ ที่วินาที  p99/วิ|กลุ่ม                                                            รวม  เฉลี่ย/วิ  สูงสุด/วิ   p99  วินาทีที่ ≥100|การเชื่อมต่อ Realtime พร้อมกันสูงสุด: 104 (ผู้เล่น 100 + หน้าครู/จอโปรเจกเตอร์ 4) · Presence: 0 ข้อความ|ผลเทียบเพดาน:|  ✓ เกณฑ์ของโจทย์: peak ข้อความ/วินาที (progress-http + Realtime): 82 ข้อความ/วินาที (เพดาน 100) → ผ่าน|  ✓ Realtime อย่างเดียว (กริ่งส่ง + ส่งถึงผู้รับ) peak: 53 ข้อความ/วินาที (เพดาน 100) → ผ่าน|  ✓ Presence peak (ไม่ใช้ Presence): 0 ข้อความ/วินาที (เพดาน 20) → ผ่าน|  ✓ การเชื่อมต่อ Realtime พร้อมกันสูงสุด: 104 การเชื่อมต่อ (เพดาน 200) → ผ่าน (`h1-load-sim-100.log`) |
+
+**ไม่ได้ทำ:** ไม่แก้ L1 `--mass:2.338` (OPEN-QUESTIONS 8b-7) · ไม่ได้ทดสอบ Supabase/PostgREST จริง, Safari/iOS · e2e `play/missions/dev3-*/dev7d/xray` ที่ 320x700 ไม่ได้รันซ้ำ.

@@ -560,3 +560,12 @@ HEAD ที่ตรวจ: ดู `git log` ของ `app/` (ฐาน 8a = 03
 
 ## ไฟล์ที่ QA เพิ่ม (`evidence/qa-dev8/`)
 - `qa-close-early.integration.test.ts.txt` (probe P1-P3, นามสกุล .txt เพื่อไม่ให้ tsc ของแอปรวม), `tsc.log`, `lint.log`, `vitest-pg.log`, `check-secrets.log`
+
+
+---
+
+# Dev ตอบ QA อิสระ รอบ 1 — H1 แก้แล้ว (รอ QA ตรวจรอบ 2) · การ์ด t_a197ef9b
+**H1:** แก้ที่ต้นเหตุตามทาง (ก): ห้องเลยขั้นสอบ → ชุดนั้นปิดรับ (ปิดร่างเป็น timeout + 403) จึงไม่มีช่วงที่เฉลยรายข้อออกขณะที่ชุดนั้นยังรับคำตอบ ทั้งชุดหลังเรียน (P1) และก่อนเรียน (P2) และห้องเก่าไม่มีนาฬิกา; ปิด 8b-2 และ QA L2 ไปด้วย.
+หลักฐาน: PG RED 6 ล้ม → GREEN 21 ผ่าน (`evidence/dev8b/h1-red.log`, `h1-green.log`) · เคสค่าคงที่ "full ⇒ เขียนไม่ได้" วนทุกขั้น×ทั้งสองชุด · probe HTTP 7.1-7.7 ผ่าน (49/0) · vitest+PG 1069 ผ่าน · check:secrets exit 0 · tsc 0 · lint 0 error.
+**L1:** ไม่แก้ (บันทึก OPEN-QUESTIONS 8b-7 — เปลี่ยนค่าเริ่มเป็น 0 อาจกระทบฉากเครื่องชั่งนอก LabBench ต้องให้ UX ตัดสิน).
+ให้ QA ตรวจรอบ 2: คัดลอก `evidence/qa-dev8/qa-close-early.integration.test.ts.txt` ไปรันซ้ำ (ควรได้ ACCEPTED → REJECTED) · ผลรัน e2e/load-sim/build ดูตารางใน RESULT.md ส่วน "แก้ตาม QA Dev 8 รอบ 1".

@@ -288,3 +288,5 @@ A เข้าห้อง+รอ+เข้าสาย · B สอบ · C ด�
 
 ## Dev 8b (การ์ด t_a197ef9b) — ปิดงาน → ขอ QA ตรวจ 8a+8b รวม
 ครบตามการ์ด: นาฬิกาสอบรวมห้อง (เซิร์ฟเวอร์/migration 0004/mock/ExamScreen/ข้อความ 3 จุด) · เทสต์ PG 16 + mock 10 · lint/tsc/vitest+PG 44 ไฟล์ 1063/build/check:secrets/e2e 360×800 17 รายการ + 320×700 7 รายการ/load-sim 100 (82/100, 104/200) ผ่านทั้งหมด · QA โจมตีด้วย `qa-http-probe.ts` ผ่าน 42 ล้ม 0 · พบ+แก้ regression 8a ในโหมด mock (snapshot score). รายละเอียด/ข้อจำกัด: RESULT.md ส่วน Dev 8b, QA-REPORT.md ส่วน QA Dev 8, OPEN-QUESTIONS 8b-1..6, หลักฐาน `evidence/dev8b/`. ที่ไม่ได้ตรวจ: Supabase จริง, Safari/iOS. ข้อความ "ที่เหลือ/ยังไม่ใช่ candidate" ในหัวข้อ checkpoint ด้านบนล้าสมัยแล้ว (ใช้ข้อความนี้แทน).
+
+## Dev 8b รอบแก้ QA H1 — ปิดงาน → ขอ QA ตรวจรอบ 2 (ดู RESULT.md ส่วน "แก้ตาม QA Dev 8 รอบ 1" และ evidence/dev8b/h1-*)
