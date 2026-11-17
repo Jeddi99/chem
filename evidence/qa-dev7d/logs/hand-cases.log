@@ -1,0 +1,6 @@
+C1 raw C/P 100 100 breakdown [["s2.rinseBeaker",12,12]]
+C1 got {"cog":100,"proc":94,"score":97,"text":"97"} expect {"cog":100,"proc":94,"score":97,"text":"97"} PASS
+C2 raw C/P 100 100 breakdown [["s3.answer",30,30],["s3.pipette",35,35]]
+C2 got {"cog":95.5,"proc":89.5,"score":92.5,"text":"92.5"} expect {"cog":95.5,"proc":89.5,"score":92.5,"text":"92.5"} PASS
+C3 raw C/P 100 85 breakdown [["s4.moles",15,15],["s4.meniscus",15,30]]
+C3 got {"cog":97.75,"proc":77.5,"score":87.625,"text":"87.6"} expect {"cog":97.75,"proc":77.5,"score":87.625,"text":"87.6"} PASS

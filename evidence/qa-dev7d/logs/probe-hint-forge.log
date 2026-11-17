@@ -1,0 +1,52 @@
+
+ RUN  v3.2.7 /Users/jeddilok/c/allproject/เคมี/app
+
+stdout | evidence/qa-dev7d/probe-hint-forge.test.ts > QA forge probes > control: เปิดคำใบ้ที่ครั้ง 1 แล้วปิดครั้ง 1 → 97
+CONTROL {"rank":1,"of":1,"bestAttemptNo":1,"accuracyPct":99.98288843258042,"durationSec":10,"score":97}
+
+stdout | evidence/qa-dev7d/probe-hint-forge.test.ts > QA forge probes > A: เปิดคำใบ้ผ่านครั้งที่ 2 (ค้าง) แล้วปิดครั้งที่ 1 ที่ยังค้างด้วยคำตอบถูก
+A attempts [{"no":1,"inProgress":false,"hintLevels":null},{"no":2,"inProgress":true,"hintLevels":{"s2.rinseBeaker":3}}]
+A standings {"rank":1,"of":1,"bestAttemptNo":1,"accuracyPct":99.98288843258042,"durationSec":10,"score":100} teacher [{"no":1,"h":null},{"no":2,"h":{"s2.rinseBeaker":3}}]
+
+stdout | evidence/qa-dev7d/probe-hint-forge.test.ts > QA forge probes > B: ข้ามไปเริ่มครั้งที่ 50 เปิดคำใบ้ แล้วส่งครั้งที่ 1 ใหม่ที่ถูกทั้งหมด
+B standings {"rank":1,"of":1,"bestAttemptNo":1,"accuracyPct":99.98288843258042,"durationSec":10,"score":100}
+
+ ❯ evidence/qa-dev7d/probe-hint-forge.test.ts (3 tests | 2 failed) 129ms
+   ✓ QA forge probes > control: เปิดคำใบ้ที่ครั้ง 1 แล้วปิดครั้ง 1 → 97 19ms
+   × QA forge probes > A: เปิดคำใบ้ผ่านครั้งที่ 2 (ค้าง) แล้วปิดครั้งที่ 1 ที่ยังค้างด้วยคำตอบถูก 18ms
+     → ใช้คำใบ้ระดับ 3 แล้วต้องไม่ได้ 100: expected 100 to be less than 100
+   × QA forge probes > B: ข้ามไปเริ่มครั้งที่ 50 เปิดคำใบ้ แล้วส่งครั้งที่ 1 ใหม่ที่ถูกทั้งหมด 12ms
+     → expected 100 to be less than 100
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  evidence/qa-dev7d/probe-hint-forge.test.ts > QA forge probes > A: เปิดคำใบ้ผ่านครั้งที่ 2 (ค้าง) แล้วปิดครั้งที่ 1 ที่ยังค้างด้วยคำตอบถูก
+AssertionError: ใช้คำใบ้ระดับ 3 แล้วต้องไม่ได้ 100: expected 100 to be less than 100
+ ❯ evidence/qa-dev7d/probe-hint-forge.test.ts:56:74
+     54|     console.log("A attempts", JSON.stringify(mine.map((a) => ({ no: a.…
+     55|     console.log("A standings", JSON.stringify(st.byMission[2]), "teach…
+     56|     expect(st.byMission[2]?.score, "ใช้คำใบ้ระดับ 3 แล้วต้องไม่ได้ 100…
+       |                                                                          ^
+     57|   });
+     58| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  evidence/qa-dev7d/probe-hint-forge.test.ts > QA forge probes > B: ข้ามไปเริ่มครั้งที่ 50 เปิดคำใบ้ แล้วส่งครั้งที่ 1 ใหม่ที่ถูกทั้งหมด
+AssertionError: expected 100 to be less than 100
+ ❯ evidence/qa-dev7d/probe-hint-forge.test.ts:66:36
+     64|     const st = await store.getStandings(s);
+     65|     console.log("B standings", JSON.stringify(st.byMission[2]));
+     66|     expect(st.byMission[2]?.score).toBeLessThan(100);
+       |                                    ^
+     67|   });
+     68| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 1 passed (3)
+   Start at  16:10:56
+   Duration  403ms (transform 72ms, setup 0ms, collect 94ms, tests 129ms, environment 0ms, prepare 33ms)
+

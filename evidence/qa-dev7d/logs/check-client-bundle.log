@@ -1,0 +1,8 @@
+
+> app@0.1.0 check:client-bundle
+> node scripts/check-client-bundle.mjs
+
+คำเตือน: ไม่ได้ตั้ง CHECK_TEACHER_CODE — จะไม่ตรวจค่ารหัสครู (ตรวจเฉพาะชื่อ/รูปแบบความลับ)
+สแกน 66 ไฟล์ (1901 KB) ใน: /Users/jeddilok/c/allproject/เคมี/app/.next/static, /Users/jeddilok/c/allproject/เคมี/app/.next/server/app
+ผ่าน: ไม่พบความลับฝั่งเซิร์ฟเวอร์ในบันเดิลฝั่ง client
+check exit 0
