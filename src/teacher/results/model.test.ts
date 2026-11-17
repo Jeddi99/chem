@@ -76,81 +76,71 @@ describe("คำแนะนำสอนซ่อมเสริม 8 รหั�
       const s = summarizeDomains(attempts, m!);
       const col = s.columns.find((c) => c.advice.kind === "advice" && c.advice.code === code);
       expect(col, code).toBeDefined();
-      expect(col?.advice).toEqual({ kind: "advice", code, text: EXTRA_ADVICE[code], viaFallback: false });
+      expect(col?.advice).toMatchObject({ kind: "advice", code, text: EXTRA_ADVICE[code], viaFallback: false, counts: { wrong: 3, hinted: 0, base: 3 } });
     }
   });
 });
 
-describe("summarizeDomains", () => {
+describe("summarizeDomains (3 กลุ่มต่อข้อให้คะแนน — ADR 0003 ข้อ 8)", () => {
+  const H2 = { "s2.rinseRod": 2 } as const;
+  // ด่าน 2 ข้อ s2.rinseRod (P-RINSE-R): 1 ผิด, 2 ถูกหลังใช้คำใบ้, 3 ถูกเอง, 4 เปิดคำใบ้แล้วยังผิด (= ผิด), 5 ครั้งแรกถูกเอง/ครั้งที่ 2 ผิด (ไม่นับครั้งที่ 2)
   const attempts = [
-    A(1, 1, ["E-BEAKER", "C-REASON"]),
-    A(2, 1, ["E-BEAKER"]),
-    A(3, 1, ["P-READ"]),
-    A(4, 1, []),
-    A(1, 2, ["P-RINSE-R", "C-FACTOR"]),
-    A(2, 2, ["P-RINSE-R"]),
-    A(3, 2, ["C-FACTOR", "C-FACTOR"]),
-    // ครั้งที่ 2 ไม่นับ (นับจากครั้งแรก)
-    A(3, 2, ["E-SIZE"], { attemptNo: 2 }),
+    A(1, 2, ["P-RINSE-R"]),
+    A(2, 2, [], { hintLevels: H2 }),
+    A(3, 2, []),
+    A(4, 2, ["P-RINSE-R"], { hintLevels: { "s2.rinseRod": 1 } }),
+    A(5, 2, []),
+    A(5, 2, ["P-RINSE-R"], { attemptNo: 2 }),
   ];
+  const bar = (s: ReturnType<typeof summarizeDomains>, rowId: string) => s.columns.flatMap((c) => c.bars).find((x) => x.rowId === rowId);
 
-  it("ด่านเดียว: ตรงกับ recommendByDomain(summarizeErrors) ของ core ทุกด้าน และฐาน = playersByMission", () => {
-    const summary = summarizeErrors(attempts);
-    for (const m of [1, 2] as const) {
-      const s = summarizeDomains(attempts, m);
-      const recs = recommendByDomain(summary, m);
-      expect(s.base).toBe(summary.playersByMission[m]);
-      expect(s.columns.map((c) => c.domain)).toEqual(["calculation", "equipment", "procedural"]);
-      s.columns.forEach((col, i) => {
-        expect(col.bars.map((b) => [b.code, b.playerCount])).toEqual(recs[i].ranking.slice(0, 3).map((r) => [r.code, r.playerCount]));
-      });
-    }
+  it("แต่ละข้อมี 3 กลุ่ม: ผิด / ถูกหลังใช้คำใบ้ / ถูกเอง · เปิดคำใบ้แล้วยังผิดนับผิด · นับจากครั้งแรกของด่านเท่านั้น", () => {
+    const s = summarizeDomains(attempts, 2);
+    expect(s.base).toBe(5);
+    expect(bar(s, "s2.rinseRod")).toMatchObject({ code: "P-RINSE-R", wrong: 2, hinted: 1, own: 2, base: 5 });
   });
 
-  it("ร้อยละ = จำนวน/ฐาน ปัดจำนวนเต็ม และไม่เกิน 100", () => {
-    const s = summarizeDomains(attempts, 1);
-    expect(s.base).toBe(4);
-    const equip = s.columns.find((c) => c.domain === "equipment")!;
-    expect(equip.bars[0]).toMatchObject({ code: "E-BEAKER", playerCount: 2, pct: 50 });
-    for (const sc of ["all", 1, 2, 3, 4] as const) for (const c of summarizeDomains(attempts, sc).columns) for (const b of c.bars) expect(b.pct).toBeLessThanOrEqual(100);
+  it("แท่งอยู่ในคอลัมน์ตามด้านของรหัสหลัก และผลรวม 3 กลุ่ม = ฐาน", () => {
+    const s = summarizeDomains(attempts, 2);
+    const proc = s.columns.find((c) => c.domain === "procedural")!;
+    expect(proc.bars.map((x) => x.rowId)).toEqual(["s2.rinseRod"]);
+    for (const b of s.columns.flatMap((c) => c.bars)) expect(b.wrong + b.hinted + b.own).toBe(b.base);
   });
 
-  it("ทุกด่านรวม: ผู้เล่นพลาดรหัสเดียวกันหลายด่านนับ 1 คน และฐาน = ผู้เล่นที่มีผลอย่างน้อย 1 ด่าน", () => {
-    const multi = [A(1, 2, ["C-FACTOR"]), A(1, 3, ["C-FACTOR"]), A(2, 3, ["C-FACTOR"]), A(3, 1, [])];
+  it("เรียงตาม ผิด + ใช้คำใบ้ (ไม่ใช่เฉพาะผิด) และแสดงสูงสุด 3 ข้อต่อด้าน", () => {
+    const hintHeavy = [
+      A(1, 2, ["P-FUNNEL"]),
+      ...[1, 2, 3].map((n) => A(10 + n, 2, [], { hintLevels: { "s2.dissolve": 1 } })), // ถูกหลังใช้คำใบ้ 3 คน
+    ];
+    const s = summarizeDomains(hintHeavy, 2);
+    const proc = s.columns.find((c) => c.domain === "procedural")!;
+    expect(proc.bars.slice(0, 2).map((x) => [x.rowId, x.wrong + x.hinted])).toEqual([["s2.dissolve", 3], ["s2.funnel", 1]]);
+    expect(proc.bars.length).toBeLessThanOrEqual(3);
+  });
+
+  it("คำแนะนำสอนซ่อมมาจากรหัสหลักของข้ออันดับ 1 พร้อมนับรวมผิดกับใช้คำใบ้ (ผิด a + ใช้คำใบ้ b จาก N คน)", () => {
+    const s = summarizeDomains(attempts, 2);
+    const proc = s.columns.find((c) => c.domain === "procedural")!;
+    expect(proc.advice).toMatchObject({ kind: "advice", code: "P-RINSE-R", viaFallback: false, counts: { wrong: 2, hinted: 1, base: 5 } });
+    expect(proc.advice.kind === "advice" && proc.advice.text).toBe(adviceTextFor("P-RINSE-R"));
+  });
+
+  it("ทุกด่านรวม: ข้อเดียวกันคนละด่านแยกแท่ง ใช้ฐานของด่านตัวเอง; ฐานท้ายหน้า = ผู้เล่นที่มีผลอย่างน้อย 1 ด่าน", () => {
+    const multi = [A(1, 2, ["C-FACTOR"]), A(1, 3, ["C-FACTOR"]), A(2, 3, []), A(3, 1, [])];
     const s = summarizeDomains(multi, "all");
     expect(s.base).toBe(3);
     const calc = s.columns.find((c) => c.domain === "calculation")!;
-    expect(calc.bars[0]).toMatchObject({ code: "C-FACTOR", playerCount: 2, pct: 67 });
-    // core แบบไม่ระบุด่านนับ "ผู้เล่น-ด่าน" = 3 (ฐาน 3 → 100%) จึงไม่ใช้กับฐานจำนวนคน
-    expect(recommendByDomain(summarizeErrors(multi))[0].playerCount).toBe(3);
+    expect(calc.bars.map((x) => [x.rowId, x.base])).toEqual([["s2.factors", 1], ["s3.factor", 2]]);
   });
 
-  it("ทุกด่านรวมของข้อมูลด่านเดียวเท่ากับมุมมองด่านนั้น", () => {
-    const one = attempts.filter((a) => a.mission === 2 && a.attemptNo === 1);
-    const all = summarizeDomains(one, "all");
-    const m2 = summarizeDomains(one, 2);
-    expect(all.base).toBe(m2.base);
-    expect(all.columns).toEqual(m2.columns);
-  });
-
-  it("ด้านที่ไม่มีใครพลาด = ไม่มีแท่งและกล่องคำแนะนำ 'none'", () => {
+  it("ไม่มีข้อที่ผิดหรือใช้คำใบ้ในด้านนั้น = ไม่มีแท่งและกล่องคำแนะนำ none; ไม่มีข้อมูล ไม่หารศูนย์", () => {
     const s = summarizeDomains([A(1, 1, ["E-BEAKER"])], 1);
     const calc = s.columns.find((c) => c.domain === "calculation")!;
     expect(calc.bars).toEqual([]);
     expect(calc.advice).toEqual({ kind: "none" });
-  });
-
-  it("คำแนะนำของด้านมาจากรหัสอันดับ 1 (SCORING ข้อ 6) เช่น C-FACTOR", () => {
-    const s = summarizeDomains(attempts, 2);
-    const calc = s.columns.find((c) => c.domain === "calculation")!;
-    expect(calc.advice).toMatchObject({ kind: "advice", code: "C-FACTOR", viaFallback: false });
-    expect(calc.advice.kind === "advice" && calc.advice.text).toBe(adviceFor("C-FACTOR"));
-  });
-
-  it("ไม่มีข้อมูล: ฐาน 0 ไม่มีแท่ง ไม่หารศูนย์", () => {
-    const s = summarizeDomains([], "all");
-    expect(s.base).toBe(0);
-    expect(s.columns.every((c) => c.bars.length === 0 && c.advice.kind === "none")).toBe(true);
+    const e = summarizeDomains([], "all");
+    expect(e.base).toBe(0);
+    expect(e.columns.every((c) => c.bars.length === 0 && c.advice.kind === "none")).toBe(true);
   });
 });
 
@@ -170,15 +160,15 @@ describe("buildIndividualTable", () => {
   it("แถวละ 1 เลขที่ เรียงตามเลขที่ รวมผู้เล่นที่ไม่มีครั้งที่ทำ ไม่มีชื่อ", () => {
     const rows = buildIndividualTable(s, "first");
     expect(rows.map((r) => r.studentNumber)).toEqual([1, 2, 3]);
-    expect(Object.keys(rows[0]).sort()).toEqual(["cells", "codes", "post", "pre", "studentNumber"]);
+    expect(Object.keys(rows[0]).sort()).toEqual(["cells", "chips", "codes", "post", "pre", "studentNumber"]);
   });
 
   it("ค่าว่าง (ไม่ได้ทำ) ต่างจาก ไม่เสร็จ และมีคะแนนเป็น score", () => {
     const [r1, r2, r3] = buildIndividualTable(s, "first");
-    expect(r1.cells[1]).toEqual({ kind: "score", cognitive: 100, procedural: 100 });
-    expect(r1.cells[2]).toEqual({ kind: "score", cognitive: 100, procedural: 72 });
-    expect(r1.cells[3]).toEqual({ kind: "incomplete", cognitive: null, procedural: null });
-    expect(r1.cells[4]).toEqual({ kind: "blank", cognitive: null, procedural: null });
+    expect(r1.cells[1]).toMatchObject({ kind: "score", cognitive: 100, procedural: 100 });
+    expect(r1.cells[2]).toMatchObject({ kind: "score", cognitive: 100, procedural: 72 });
+    expect(r1.cells[3]).toMatchObject({ kind: "incomplete", cognitive: null, procedural: null });
+    expect(r1.cells[4]).toEqual({ kind: "blank", cognitive: null, procedural: null, score: null, hints: 0 });
     expect(r2.cells[1].kind).toBe("blank");
     expect(r2.cells[2].kind).toBe("blank");
     expect(r3.cells[1].kind).toBe("blank");
@@ -186,8 +176,8 @@ describe("buildIndividualTable", () => {
   });
 
   it("ครั้งแรก vs ครั้งดีสุด ของด่านที่ทำซ้ำ", () => {
-    expect(buildIndividualTable(s, "first")[1].cells[3]).toEqual({ kind: "score", cognitive: 50, procedural: 60 });
-    expect(buildIndividualTable(s, "best")[1].cells[3]).toEqual({ kind: "score", cognitive: 100, procedural: 100 });
+    expect(buildIndividualTable(s, "first")[1].cells[3]).toMatchObject({ kind: "score", cognitive: 50, procedural: 60 });
+    expect(buildIndividualTable(s, "best")[1].cells[3]).toMatchObject({ kind: "score", cognitive: 100, procedural: 100 });
   });
 
   it("คะแนนสอบก่อน/หลังจาก core gradeExam; ยังไม่ส่ง = null", () => {
@@ -239,7 +229,7 @@ describe("buildKpis", () => {
   it("ผู้เล่น / ทำครบ 4 ด่าน / จำนวนครั้งที่ทำทั้งห้อง", () => {
     expect(k.players).toBe(3);
     expect(k.completedAll).toBe(1);
-    expect(k.attemptsTotal).toBe(attempts.length);
+    expect(k.hints).toEqual({ rows: 0, players: 0 });
   });
   it("คะแนนสอบเฉลี่ยก่อน/หลังและจำนวนคนที่ส่ง", () => {
     expect(k.preAvg).toBe(5); // (4 + 6) / 2
@@ -251,9 +241,21 @@ describe("buildKpis", () => {
     // ด่าน 1: (100 + 50)/2 = 75, ด่าน 2: (100 + 30)/2 = 65, ด่าน 3: 100, ด่าน 4: 100
     expect(k.lowestMission).toEqual({ mission: 2, avg: 65 });
   });
+  it("คำใบ้ที่เปิด = นับข้อ (ไม่ใช่ระดับ) จากครั้งแรกของทุกด่าน และคะแนนด่านต่ำสุดใช้ค่าหลังหักคำใบ้", () => {
+    const withHints = [
+      A(1, 1, [], { cognitive: 100, procedural: 100, hintLevels: { "s1.read": 3 } }), // ด่าน 1 ข้อ P-READ 100 → 50 : ไม่มี breakdown ปรับตามจริงใน fakeAttempt (เต็ม 100)
+      A(1, 2, [], { hintLevels: { "s2.rinseRod": 2, "s2.rinseBeaker": 1 } }),
+      A(1, 2, [], { attemptNo: 2, hintLevels: { "s2.rinseRod": 3 } }), // ครั้งที่ 2 ไม่นับ
+      A(2, 2, []),
+    ];
+    const h = buildKpis(snap(withHints, {}, [1, 2]));
+    expect(h.hints).toEqual({ rows: 3, players: 1 });
+    // ไม่หักคำใบ้ ด่าน 1 และ 2 = (80+70)/2 = 75 เท่ากัน (เสมอ → ด่านน้อยก่อน = 1); หลังหักคำใบ้ต้องได้ต่ำกว่า 75 ที่ด่านใดด่านหนึ่ง
+    expect(h.lowestMission!.avg).toBeLessThan(75);
+  });
   it("ไม่มีผล/ไม่มีสอบ = null", () => {
     const e = buildKpis(snap([], {}, []));
-    expect(e).toMatchObject({ players: 0, completedAll: 0, preAvg: null, postAvg: null, lowestMission: null, attemptsTotal: 0 });
+    expect(e).toMatchObject({ players: 0, completedAll: 0, preAvg: null, postAvg: null, lowestMission: null, hints: { rows: 0, players: 0 } });
   });
 });
 
