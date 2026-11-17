@@ -19,7 +19,7 @@ export function snapshotToExportInput(s: Pick<TeacherSnapshot, "players" | "atte
   return {
     players: s.players.map((p) => ({ classroom: p.classroom, studentNumber: p.studentNumber })),
     attempts: s.attempts,
-    exams: s.exams.map((e) => ({ player: e.player, phase: e.phase, answers: e.answers })),
+    exams: s.exams.map((e) => ({ player: e.player, phase: e.phase, answers: e.answers, score: e.score })),
   };
 }
 

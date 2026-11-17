@@ -15,7 +15,7 @@ import {
   type ExamSubmission,
 } from "./excel-rows";
 import { codesOfMission } from "./error-summary";
-import { fakeAttempt } from "./test-helpers";
+import { fakeAttempt, graded } from "./test-helpers";
 import type { Attempt } from "./types";
 
 const P = (no: number, classroom = "ม.4/2") => ({ classroom, studentNumber: no });
@@ -66,7 +66,7 @@ describe("ชื่อแผ่นและหัวคอลัมน์ตา�
   it("ลำดับคีย์ของทุกแถวตรงกับ *_COLUMNS", () => {
     const attempts: Attempt[] = [fakeAttempt({ no: 1, mission: 2, codes: ["P-SWIRL"] })];
     const exams: ExamSubmission[] = [{ player: P(1), phase: "pre", answers: correct() }];
-    const sheets = buildExportSheets({ attempts, exams });
+    const sheets = buildExportSheets({ attempts, exams: graded(exams) });
     expect(Object.keys(sheets["รายบุคคล"][0])).toEqual(INDIVIDUAL_COLUMNS);
     expect(Object.keys(sheets["ทุกครั้งที่ทำ"][0])).toEqual(ATTEMPT_COLUMNS);
     expect(Object.keys(sheets["ข้อสอบ"][0])).toEqual(EXAM_COLUMNS);
@@ -90,7 +90,7 @@ describe("แผ่น รายบุคคล", () => {
     { player: P(5), phase: "pre", answers: wrongFirst3() }, // 7 คะแนน
     { player: P(5), phase: "post", answers: correct() }, // 10 คะแนน
   ];
-  const rows = buildIndividualRows({ players: [P(5), P(6), P(7)], attempts, exams });
+  const rows = buildIndividualRows({ players: [P(5), P(6), P(7)], attempts, exams: graded(exams) });
   const r5 = rows.find((r) => r["เลขที่"] === 5)!;
   const r6 = rows.find((r) => r["เลขที่"] === 6)!;
   const r7 = rows.find((r) => r["เลขที่"] === 7)!;

@@ -11,7 +11,7 @@ import {
   type OptionId,
 } from "@/core";
 import { TEST_ITEMS, answerKey } from "@/core/server";
-import { fakeAttempt, realAttempt, s2Actions } from "@/core/test-helpers";
+import { fakeAttempt, graded, realAttempt, s2Actions } from "@/core/test-helpers";
 import { EXTRA_ADVICE } from "@/content/addendum";
 import type { TeacherSnapshot } from "@/store/types";
 import { ADDENDUM_CODES, adviceTextFor, buildIndividualTable, buildKpis, formatPin, hasAnyResult, missionIsOpen, summarizeDomains } from "./model";
@@ -25,9 +25,10 @@ function snap(attempts: Attempt[], over: Partial<TeacherSnapshot> = {}, numbers?
     room: { id: "room1", pin: "482917", classroom: "ม.4/2", phase: "closed", closedMissions: [1, 2, 3, 4], closing: null, joinedCount: nos.length, full: false, serverNowMs: 0 },
     players: nos.map((n) => ({ classroom: "ม.4/2", studentNumber: n, deviceLocked: true, joinedPhase: "lobby" as const })),
     attempts,
-    exams: [],
+    // (exams ใส่ท้ายสุดด้านล่าง)
     examDrafts: [],
     ...over,
+    exams: graded(over.exams ?? []), // คะแนนสอบมาจากที่เก็บ (เซิร์ฟเวอร์/mock) ในระบบจริง — เทสต์ตรวจเองด้วยเฉลยฝั่งเซิร์ฟเวอร์
   };
 }
 

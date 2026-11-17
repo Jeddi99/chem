@@ -25,6 +25,8 @@ export const PLAYER_OPS = [
   "getExamState",
   "saveExamDraft",
   "submitExam",
+  "getExamResult",
+  "getMissionAnswer",
 ] as const;
 export type PlayerOp = (typeof PLAYER_OPS)[number];
 
@@ -77,6 +79,10 @@ export async function dispatchPlayer(store: PgStore, op: unknown, args: unknown)
       return store.saveExamDraft(a[0] as PlayerSession, a[1] as ExamPhaseId, (a[2] ?? {}) as never);
     case "submitExam":
       return store.submitExam(a[0] as PlayerSession, a[1] as ExamPhaseId, a[2] as "player" | "timeout");
+    case "getExamResult":
+      return store.getExamResult(a[0] as PlayerSession, a[1] as ExamPhaseId);
+    case "getMissionAnswer":
+      return store.getMissionAnswer(a[0] as PlayerSession, a[1] as MissionId);
   }
 }
 

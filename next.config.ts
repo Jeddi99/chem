@@ -9,7 +9,12 @@ const nextConfig: NextConfig = {
   devIndicators: false, // ป้าย "N" ของ next dev ไม่ติดภาพหน้าจอหลักฐาน
   partialPrefetching: true,
   // ธง Molecular X-Ray: ฝังค่าตอน build เสมอ (ไม่ตั้ง = "") เพื่อให้ bundler ย่อ `FEATURE_FLAGS.xray` เป็นค่าคงที่แล้วตัดโค้ด X-Ray ออกเมื่อปิด — ดู src/content/feature-flags.ts
-  env: { NEXT_PUBLIC_FEATURE_XRAY: process.env.NEXT_PUBLIC_FEATURE_XRAY ?? "" },
+  // ค่า ENV ของ Supabase ฝั่ง client: ตัดช่องว่างรอบค่าตอน build แล้ว (ไม่ตั้ง/ว่าง = "" → โหมด mock) เพื่อให้เงื่อนไขใน store/index.ts เป็นค่าคงที่ที่ bundler ตัดกิ่งได้
+  env: {
+    NEXT_PUBLIC_FEATURE_XRAY: process.env.NEXT_PUBLIC_FEATURE_XRAY ?? "",
+    NEXT_PUBLIC_SUPABASE_URL: (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").trim(),
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "").trim(),
+  },
   pageExtensions: isProd ? ["tsx", "ts", "jsx", "js"] : ["tsx", "ts", "jsx", "js", "dev.tsx"],
   turbopack: {
     rules: {

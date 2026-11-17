@@ -3,6 +3,8 @@
  * ใช้สร้างลำดับการกระทำ "ทำถูกทุกขั้น" ของแต่ละด่านพร้อมตัวแปรที่ปรับได้ทีละขั้น
  */
 import { toErrorRecord } from "./error-codes";
+import { gradeExam } from "./exam-key";
+import type { ExamAnswer } from "./exam";
 import { givenBlock, qty, ratioBlock } from "./factor-label";
 import { MISSION_KEYS } from "./missions-key";
 import { scoreAttempt } from "./scoring";
@@ -253,4 +255,9 @@ export function realAttempt(o: RealAttemptOpts): Attempt {
     result: scored.result,
     ...(o.hintLevels ? { hintLevels: o.hintLevels } : {}),
   };
+}
+
+/** เทสต์เท่านั้น: เติมคะแนนสอบที่ตรวจแล้ว (ผู้ตรวจ = เซิร์ฟเวอร์/mock — core สาธารณะไม่มีเฉลยจึงให้ excel-rows รับคะแนนมาแทนการตรวจเอง) */
+export function graded<T extends { answers: ExamAnswer[] }>(exams: readonly T[]): Array<T & { score: number }> {
+  return exams.map((e) => ({ ...e, score: gradeExam(e.answers).score }));
 }

@@ -8,6 +8,7 @@ import { hintLevelsForAttempt } from "@/core";
 import type { HintOpenRecord } from "@/core";
 import type { GameStore, PlayerSession, RoomState, Standings, StoredAttempt } from "@/store";
 import { clearSession } from "@/store";
+import { isAwaitingScore } from "./attempts";
 import { useNetStatus } from "./hooks";
 import type { NetStatus } from "./hooks";
 
@@ -97,14 +98,21 @@ export function StudentProvider({ store, session, room, onLeave, children }: { s
 
   const saveAttempt = useCallback(
     async (a: StoredAttempt) => {
-      setAttempts((prev) => {
-        const rest = prev.filter((x) => x.id !== a.id);
-        return [...rest, a].sort((x, y) => x.mission - y.mission || x.attemptNo - y.attemptNo);
-      });
-      await store.saveAttempt(session, a);
+      const put = (x: StoredAttempt) =>
+        setAttempts((prev) => {
+          const rest = prev.filter((y) => y.id !== x.id);
+          return [...rest, x].sort((p, q) => p.mission - q.mission || p.attemptNo - q.attemptNo);
+        });
+      // ครั้งที่ปิดรอให้คะแนน (completed + ยังไม่มีผล): เครื่องนี้ไม่มีเฉลยจึงให้คะแนนเองไม่ได้ — ไม่อัปเดตจอแบบ optimistic
+      // (กันหน้าผลว่าง/หน้าสร้างครั้งใหม่ซ้ำ) รอครั้งที่ที่เก็บให้คะแนนแล้วค่อยแทนที่
+      const awaiting = isAwaitingScore(a);
+      if (!awaiting) put(a);
+      const stored = await store.saveAttempt(session, a);
+      if (isAwaitingScore(stored)) await reloadAttempts();
+      else put(stored);
       setStandings(await store.getStandings(session));
     },
-    [store, session],
+    [store, session, reloadAttempts],
   );
 
   const value = useMemo<StudentCtx>(

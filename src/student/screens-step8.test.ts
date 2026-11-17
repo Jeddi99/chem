@@ -2,11 +2,10 @@ import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MISSION_IDS } from "@/core";
-import { referenceSolution } from "@/core/server";
+import { ANSWER_DOCS, answerDocOf, referenceSolution } from "@/core/server";
 import type { AttemptResult, ErrorCode, MissionId } from "@/core";
 import { toErrorRecord } from "@/core";
 import type { RoomState, Standings, StoredAttempt } from "@/store";
-import { ANSWER_NOTES } from "@/content/addendum";
 import { isAnswerUnlocked, mineRows, unlockedMissions } from "./answers-logic";
 import { buildBetweenModel, nextLabelOf } from "./between-logic";
 import { buildFinishModel } from "./finish-logic";
@@ -187,7 +186,7 @@ describe("เฉลยวิธีคิด (08-answers)", () => {
     expect(mineRows(3, [att(3, 1, { status: "redo" })])[0].text).toContain("เกินขีด");
   });
 
-  const html = (m: MissionId) => renderToStaticMarkup(createElement(AnswerContent, { mission: m, mine: [{ axis: "อุปกรณ์", text: "ตัวอย่าง" }] }));
+  const html = (m: MissionId) => renderToStaticMarkup(createElement(AnswerContent, { doc: answerDocOf(m), mine: [{ axis: "อุปกรณ์", text: "ตัวอย่าง" }] }));
   const text = (m: MissionId) => html(m).replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'");
   it("ตัวเลขของเฉลยด่าน 2-4 ตรงกับ chain/ค่าเฉลยของ core (referenceSolution)", () => {
     for (const m of [2, 3, 4] as const) {
@@ -213,8 +212,8 @@ describe("เฉลยวิธีคิด (08-answers)", () => {
     expect(text(4)).toContain("6 mL sol");
   });
   it("หมายเหตุ CONTENT-ADDENDUM ข้อ 4 ขึ้นในด่าน 1, 2, 4 (ด่าน 4 มีตัวห้อย KMnO₄) ด่าน 3 ไม่มี", () => {
-    expect(text(1)).toContain(ANSWER_NOTES[1]!);
-    expect(text(2)).toContain(ANSWER_NOTES[2]!);
+    expect(text(1)).toContain(ANSWER_DOCS[1].note!);
+    expect(text(2)).toContain(ANSWER_DOCS[2].note!);
     expect(html(4)).toContain("data-testid=\"answers-note\"");
     expect(text(4)).toContain("ไม่สามารถเตรียมสารละลาย KMnO4 ให้มีความเข้มข้นตามที่ต้องการได้");
     expect(html(4)).toContain("KMnO<sub>4</sub>");

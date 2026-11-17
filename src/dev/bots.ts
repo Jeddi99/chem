@@ -7,7 +7,7 @@ import { calc2, calc34, dilActions, s1Actions, s2Actions } from "@/core/test-hel
 import { mockInternals } from "@/store/mock-store";
 import type { ExamPhaseId, ExamState, MockSimulation, StoredAttempt } from "@/store";
 import { OPTION_IDS } from "@/core";
-import { TEST_ITEMS } from "@/core/server";
+import { TEST_ITEMS, scoreAttempt } from "@/core/server";
 import { createAttempt, finishAttempt } from "@/student/attempts";
 
 const { mutate, pk, ek } = mockInternals;
@@ -49,7 +49,9 @@ function botAttempt(roomId: string, classroom: string, n: number, mission: Missi
   let a = createAttempt(session, mission, 1, started, { calc });
   a = { ...a, actions };
   const dur = 120 + Math.floor(r() * 480);
-  return finishAttempt(a, started + dur * 1000);
+  const done = finishAttempt(a, started + dur * 1000);
+  const scored = scoreAttempt({ mission: done.mission, calc: done.calc, actions: done.actions, seed: done.seed }); // ที่เก็บให้คะแนนเอง (ผู้เล่นจำลองเขียนลงที่เก็บตรง ๆ จึงให้คะแนนที่นี่)
+  return { ...done, status: scored.status, result: scored.result };
 }
 
 export const mockSim: MockSimulation = {

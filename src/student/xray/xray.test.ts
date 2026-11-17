@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { scoreAttempt } from "@/core/server";
+import { answerDocOf, scoreAttempt } from "@/core/server";
 import type { LabAction, MissionId } from "@/core";
 import type { PlayerSession, StoredAttempt } from "@/store";
 import { FEATURE_FLAGS } from "@/content/feature-flags";
-import { createAttempt, finishAttempt, recordActions } from "../attempts";
+import { createAttempt, recordActions } from "../attempts";
+import { finishAttempt } from "../scored-finish";
 import { AnswerContent } from "../screens/AnswerContent";
 import { MAX_DOTS, XRAY_CONFIG, buildXrayModel, concAt, dotLayout, fmtConc, fmtVol, molParts, perDotParts, pickXrayModel, pickXrayModels, splitFraction, volumeAt } from "./xray-logic";
 import type { XrayModel } from "./xray-logic";
@@ -309,7 +310,7 @@ describe("Molecular X-Ray — 5 สถานะตามแบบ", () => {
 describe("แถวเปิด X-Ray ในเฉลย (slot)", () => {
   const mine = [{ axis: "การคำนวณ", text: "x" }];
   const slot = createElement("span", { "data-testid": "xray-slot" });
-  const html = (m: MissionId, x?: ReturnType<typeof createElement>) => renderToStaticMarkup(createElement(AnswerContent, { mission: m, mine, xray: x }));
+  const html = (m: MissionId, x?: ReturnType<typeof createElement>) => renderToStaticMarkup(createElement(AnswerContent, { doc: answerDocOf(m), mine, xray: x }));
   it("แทรกเฉพาะด่าน 3 และ 4 เมื่อผู้เรียกส่งมา ไม่ส่ง = ไม่มี", () => {
     for (const m of [1, 2, 3, 4] as MissionId[]) {
       expect(html(m)).not.toContain("xray-slot");

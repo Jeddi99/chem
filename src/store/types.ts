@@ -8,7 +8,7 @@
  * - ผู้เล่นอ่านได้เฉพาะครั้งที่ทำและคำตอบสอบของเลขที่ตนเอง + อันดับของตนเอง (getStandings) ไม่ได้รับคะแนนรายบุคคลของคนอื่น
  * - ไม่มีชื่อนักเรียนในข้อมูลใดเลย (ADR 0001)
  */
-import type { Attempt, ExamAnswer, HintLevel, HintOpenRecord, MissionId, PlayerRef, RoomPhase } from "@/core";
+import type { Attempt, ExamAnswer, HintLevel, HintOpenRecord, MissionAnswerReply, MissionId, PlayerRef, RoomPhase } from "@/core";
 // หมายเหตุ: ExamPhaseId ประกาศในไฟล์นี้ด้านล่าง
 
 export type Unsubscribe = () => void;
@@ -111,6 +111,16 @@ export interface ExamState {
 }
 
 export const EXAM_DURATION_MS = 10 * 60 * 1000;
+
+/** รายข้อของเฉลยข้อสอบ (ส่งเมื่อห้องจบเกมเท่านั้น) — ตัวเลือกใช้รหัสเดิม a-d ไม่ใช่ตำแหน่งที่สลับ */
+export interface ExamResultItem {
+  itemId: number;
+  chosen: ExamAnswer["optionId"] | null;
+  correct: boolean;
+  correctOptionId: NonNullable<ExamAnswer["optionId"]>;
+  rationaleTh: string;
+}
+export type ExamResultReply = { kind: "locked" } | { kind: "none" } | { kind: "score"; score: number; total: number } | { kind: "full"; score: number; total: number; items: ExamResultItem[] };
 export const CLOSING_COUNTDOWN_MS = 30 * 1000;
 
 export interface MissionStanding {
@@ -181,8 +191,10 @@ export interface GameStore {
   // ───────── ครั้งที่ทำ ─────────
   /** ครั้งที่ทำทั้งหมดของผู้เล่นคนนี้ (รวมที่ยังไม่จบ) */
   listMyAttempts(session: PlayerSession): Promise<StoredAttempt[]>;
-  /** บันทึกครั้งที่ทำ (สร้างหรือเขียนทับด้วย id เดิม) — เรียกทุกการกระทำ */
-  saveAttempt(session: PlayerSession, attempt: StoredAttempt): Promise<void>;
+  /** บันทึกครั้งที่ทำ (สร้างหรือเขียนทับด้วย id เดิม) — เรียกทุกการกระทำ
+   *  คืน "ครั้งที่ที่ที่เก็บบันทึกจริง" — ถ้าครั้งนี้ปิดแล้ว (inProgress = false) ที่เก็บให้คะแนนเอง (status/result/hintLevels มาจากที่เก็บ ไม่ใช่ค่าที่ส่งมา)
+   *  Dev 8: เครื่องนักเรียนไม่มีเฉลยจึงให้คะแนนเองไม่ได้ ใช้ค่าที่คืนมาแสดงหน้าผล (ถ้าส่งแบบหน่วงไว้ตามช่วง คืนฉบับที่ส่งเข้าไปเดิม) */
+  saveAttempt(session: PlayerSession, attempt: StoredAttempt): Promise<StoredAttempt>;
   /** อันดับของผู้เล่นคนนี้ (คำนวณจาก core ที่ฝั่งเก็บข้อมูล ไม่ส่งคะแนนคนอื่นให้ผู้เล่น) */
   getStandings(session: PlayerSession): Promise<Standings>;
 
@@ -203,6 +215,17 @@ export interface GameStore {
   /** บันทึกร่าง (เริ่มสอบ เลือกคำตอบ เลื่อนข้อ) — ห้ามแก้หลังส่ง */
   saveExamDraft(session: PlayerSession, phase: ExamPhaseId, patch: Partial<Pick<ExamState, "startedAtMs" | "answers" | "cursor">>): Promise<ExamState>;
   submitExam(session: PlayerSession, phase: ExamPhaseId, by: "player" | "timeout"): Promise<ExamState>;
+  /**
+   * คะแนนสอบ/เฉลยข้อสอบ (Dev 8) — เซิร์ฟเวอร์ตรวจและเก็บคะแนนตอนส่ง ส่งกลับเมื่อครูปิดขั้นสอบนั้นแล้วเท่านั้น:
+   *  - locked: ยังไม่ถึงเวลา (ขั้นสอบนั้นยังเปิดอยู่) · none: ไม่ได้ส่งข้อสอบชุดนี้
+   *  - score: คะแนนเท่านั้น (ห้องเลยขั้นสอบนั้นแล้ว แต่ยังไม่จบเกม) — ไม่มีเฉลยรายข้อ
+   *  - full: คะแนน + เฉลยรายข้อ ส่งเมื่อห้องจบเกม (phase closed) เท่านั้น เพราะข้อสอบก่อน/หลังเรียนใช้ชุดเดียวกัน (เฉลยก่อนเรียนห้ามหลุดก่อนสอบหลังเรียนจบ)
+   */
+  getExamResult(session: PlayerSession, phase: ExamPhaseId): Promise<ExamResultReply>;
+
+  // ───────── เฉลยวิธีคิดรายด่าน (Dev 8) ─────────
+  /** เฉลยวิธีคิดของด่าน — ส่งเนื้อหาได้ต่อเมื่อครูปิดด่านนั้นแล้ว (หรือห้องจบเกม) นอกนั้นตอบ locked โดยไม่มีเนื้อหา */
+  getMissionAnswer(session: PlayerSession, mission: MissionId): Promise<MissionAnswerReply>;
 
   /** ค่าว่างต่างจาก "ไม่เสร็จ": ผู้เล่นเข้าห้องหลังด่านเริ่มแล้ว — ด่านก่อนหน้าเป็นค่าว่าง */
   // (คำนวณจาก joinedPhase + ครั้งที่ทำ ที่ชั้นหน้าจอ ไม่ต้องมีเมธอดเฉพาะ)
@@ -243,7 +266,7 @@ export interface TeacherSnapshot {
   /** ครั้งที่ทำทั้งหมด (actions = [] calc = null เพื่อไม่ส่งข้อมูลหนัก ผลคะแนนอยู่ใน result) */
   attempts: Attempt[];
   /** ข้อสอบที่ส่งแล้ว (ใช้ให้คะแนนและ Export) */
-  exams: Array<{ player: PlayerRef; phase: ExamPhaseId; answers: ExamAnswer[] }>;
+  exams: Array<{ player: PlayerRef; phase: ExamPhaseId; answers: ExamAnswer[]; /** คะแนนที่ตรวจโดยเซิร์ฟเวอร์/mock (ข้อละ 1) — client ไม่มีเฉลยจึงตรวจเองไม่ได้ */ score?: number }>;
   /** ข้อสอบที่เริ่มแล้วแต่ยังไม่ส่ง (เลขที่) */
   examDrafts: Array<{ studentNumber: number; phase: ExamPhaseId }>;
 }

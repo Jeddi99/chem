@@ -9,7 +9,7 @@ import { ATTEMPT_COLUMNS, ERROR_COLUMNS, EXAM_COLUMNS, INDIVIDUAL_COLUMNS, SHEET
 import { TEST_ITEMS, answerKey, gradeExam } from "@/core/server";
 import type { Attempt, ExamAnswer, OptionId } from "@/core";
 import type { ExamSubmission, ExportInput } from "@/core/excel-rows";
-import { fakeAttempt } from "@/core/test-helpers";
+import { fakeAttempt, graded } from "@/core/test-helpers";
 import type { TeacherSnapshot } from "@/store/types";
 import { buildWorkbook, exportFileName, snapshotToExportInput, workbookBytes } from "./xlsx";
 
@@ -69,7 +69,7 @@ function scenario(): ExportInput {
     { player: P(3), phase: "post", answers: [{ itemId: 1, optionId: key[1] }, { itemId: 2, optionId: null }] }, // ตอบ 1 ข้อถูก ข้อ 2 ไม่ตอบ, ไม่มีสอบก่อน
   ];
   // เลขที่ 5 เข้าห้องแต่ไม่ได้ทำอะไรเลย (ไม่มีครั้งที่ทำ ไม่มีข้อสอบ) — อยู่ใน players
-  return { players: [P(5), P(4), P(3), P(2), P(1)], attempts, exams };
+  return { players: [P(5), P(4), P(3), P(2), P(1)], attempts, exams: graded(exams) };
 }
 
 // ───────── ตัวช่วยอ่านไฟล์ ─────────

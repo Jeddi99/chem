@@ -1,8 +1,10 @@
 /**
- * ตัวช่วยสร้าง/อัปเดต "ครั้งที่ทำ" ให้หน้าจอทุกด่านใช้ร่วมกัน — การให้คะแนนทั้งหมดเรียก core `scoreAttempt` เท่านั้น (ห้ามเขียนสูตรคะแนนในหน้าจอ)
+ * ตัวช่วยสร้าง/อัปเดต "ครั้งที่ทำ" ให้หน้าจอทุกด่านใช้ร่วมกัน
+ * การให้คะแนนอยู่ฝั่งที่เก็บข้อมูลเท่านั้น (Dev 8: `scoreAttempt` ไม่อยู่ในบันเดิลฝั่ง client — เฉลยค่าที่รับไม่ถูกส่งถึงเครื่องนักเรียน):
+ * ครั้งที่ "ปิดรอให้คะแนน" = status "completed" + result null + inProgress false → GameStore.saveAttempt ให้คะแนนแล้วคืนครั้งที่มีผลกลับมา
  * ทุกฟังก์ชันเป็น pure: คืนอ็อบเจ็กต์ใหม่ ผู้เรียกต้องส่งต่อให้ ctx.saveAttempt() (บันทึกทุกการกระทำ)
  */
-import { runLab, scoreAttempt } from "@/core";
+import { runLab } from "@/core";
 import type { CalcSubmission, LabAction, LabState, MissionId } from "@/core";
 import type { PlayerSession, StoredAttempt } from "@/store";
 
@@ -77,12 +79,12 @@ export function withUi(a: StoredAttempt, patch: Record<string, unknown>): Stored
   return { ...a, ui: { ...(a.ui ?? {}), ...patch } };
 }
 
-function close(a: StoredAttempt, nowMs: number): StoredAttempt {
-  const scored = scoreAttempt({ mission: a.mission, calc: a.calc, actions: a.actions, seed: a.seed });
+/** ปิดครั้งนี้เพื่อรอที่เก็บให้คะแนน: เกินขีด (lab = redo-required) → "redo" ไม่มีผล · อื่น ๆ → "completed" ผลว่างจนกว่าที่เก็บตอบกลับ */
+function close(a: StoredAttempt, nowMs: number, redo = false): StoredAttempt {
   return {
     ...a,
-    status: scored.status,
-    result: scored.result,
+    status: redo ? "redo" : "completed",
+    result: null,
     inProgress: false,
     endedAtMs: nowMs,
     durationSec: Math.max(0, Math.round((nowMs - a.startedAtMs) / 1000)),
@@ -97,7 +99,7 @@ export function recordAction(a: StoredAttempt, action: LabAction, nowMs: number)
   if (!a.inProgress) return a;
   const next: StoredAttempt = { ...a, actions: [...a.actions, action] };
   const lab = runLab(next.mission, next.actions, next.seed).state;
-  if (lab.status === "redo-required") return close(next, nowMs);
+  if (lab.status === "redo-required") return close(next, nowMs, true);
   return next;
 }
 
@@ -138,4 +140,9 @@ export function pendingRedo(all: readonly StoredAttempt[], mission: MissionId): 
 export function abandonAttempt(a: StoredAttempt, nowMs: number): StoredAttempt {
   if (!a.inProgress) return a;
   return { ...a, inProgress: false, status: "incomplete", result: null, endedAtMs: nowMs, durationSec: Math.max(0, Math.round((nowMs - a.startedAtMs) / 1000)) };
+}
+
+/** ครั้งที่ปิดแล้วแต่ที่เก็บยังไม่ให้คะแนน (รอคำตอบจาก saveAttempt) — หน้าจอห้ามแสดงหน้าผลจากครั้งนี้ */
+export function isAwaitingScore(a: Pick<StoredAttempt, "inProgress" | "status" | "result">): boolean {
+  return !a.inProgress && a.status === "completed" && a.result === null;
 }

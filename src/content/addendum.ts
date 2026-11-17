@@ -1,26 +1,29 @@
 /**
  * ข้อความเนื้อหาเพิ่มเติม จาก docs/CONTENT-ADDENDUM.md (ร่าง v1 รอเจ้าของตรวจ) — แก้ได้ในไฟล์นี้จุดเดียว
- * ใช้แทนข้อความตัวเลือกเหตุผลด่าน 1, ตัวเลือกแผนด่าน 4, คำแนะนำสอนซ่อมเสริม 8 รหัส และหมายเหตุในเฉลย (ตามคำตอบเจ้าของใน handoffs/OWNER_UX_R2_APPROVAL.md)
+ * ใช้แทนข้อความตัวเลือกเหตุผลด่าน 1, ตัวเลือกแผนด่าน 4, คำแนะนำสอนซ่อมเสริม 8 รหัส (ตามคำตอบเจ้าของใน handoffs/OWNER_UX_R2_APPROVAL.md)
  * ห้ามคัดลอกข้อความเหล่านี้ไปไว้ที่อื่น — import จากที่นี่
+ *
+ * Dev 8: ไฟล์นี้เข้าบันเดิลฝั่งนักเรียน จึงไม่มี "ตัวที่ถูก" (ธง correct) ใด ๆ — ตัวถูกของด่าน 1 อยู่ที่ core/missions-key.ts (STAGE1_CORRECT_REASON_ID)
+ * และแผนที่ถูกของด่าน 4 ตัดสินจากผลคำนวณ/การกระทำฝั่งเซิร์ฟเวอร์ · หมายเหตุในเฉลย (ANSWER_NOTES) ย้ายไป core/answer-docs.ts (ส่งหลังครูปิดด่านเท่านั้น)
  */
 import type { ErrorCode } from "@/core";
 
-/** ด่าน 1: ตัวเลือกเหตุผล 4 ข้อ (ข้อถูก id = STAGE1_CORRECT_REASON_ID ของ core) ลำดับในไฟล์ = ลำดับเดิม ต้องสลับต่อผู้เล่นด้วย seed ตอนแสดง */
+/** ด่าน 1: ตัวเลือกเหตุผล 4 ข้อ (ข้อถูก id = STAGE1_CORRECT_REASON_ID ของ core ฝั่งเซิร์ฟเวอร์) ลำดับในไฟล์ = ลำดับเดิม ต้องสลับต่อผู้เล่นด้วย seed ตอนแสดง */
 export const STAGE1_REASON_QUESTION = "เหตุผลที่เลือกอุปกรณ์นี้คือข้อใด";
-export const STAGE1_REASONS: ReadonlyArray<{ id: string; textTh: string; correct: boolean }> = [
-  { id: "fine-graduation", textTh: "ปิเปตต์มีขีดบอกปริมาตรที่ละเอียด ส่วนบีกเกอร์บอกปริมาตรได้โดยประมาณ", correct: true },
-  { id: "bigger-capacity", textTh: "บีกเกอร์ใส่สารละลายได้มากกว่า จึงตวงได้เร็วกว่า", correct: false },
-  { id: "wide-mouth", textTh: "บีกเกอร์ปากกว้าง จึงมองเห็นระดับสารละลายได้ชัดกว่า", correct: false },
-  { id: "equal-accuracy", textTh: "อุปกรณ์ทั้งสองมีขีดบอกปริมาตร จึงวัดได้แม่นยำเท่ากัน", correct: false },
+export const STAGE1_REASONS: ReadonlyArray<{ id: string; textTh: string }> = [
+  { id: "fine-graduation", textTh: "ปิเปตต์มีขีดบอกปริมาตรที่ละเอียด ส่วนบีกเกอร์บอกปริมาตรได้โดยประมาณ" },
+  { id: "bigger-capacity", textTh: "บีกเกอร์ใส่สารละลายได้มากกว่า จึงตวงได้เร็วกว่า" },
+  { id: "wide-mouth", textTh: "บีกเกอร์ปากกว้าง จึงมองเห็นระดับสารละลายได้ชัดกว่า" },
+  { id: "equal-accuracy", textTh: "อุปกรณ์ทั้งสองมีขีดบอกปริมาตร จึงวัดได้แม่นยำเท่ากัน" },
 ];
 
 /** ด่าน 4: โจทย์ตัดสินใจเรื่องขนาดขวด + ตัวเลือกแผน 3 ข้อ (ลำดับเดิม ต้องสลับต่อผู้เล่นด้วย seed ตอนแสดง ไม่เน้นข้อใด) */
 export const STAGE4_PLAN_PROBLEM = "ต้องการ KMnO4 0.003 mol/L ปริมาตร 75 mL จากสารละลาย 0.050 mol/L มีขวดกำหนดปริมาตรขนาด 100 mL เท่านั้น";
 export type Stage4PlanId = "flask100-split" | "beaker75" | "flask100-threequarter";
-export const STAGE4_PLANS: ReadonlyArray<{ id: Stage4PlanId; textTh: string; correct: boolean; code: ErrorCode | null }> = [
-  { id: "flask100-split", textTh: "เตรียม 100 mL ในขวดกำหนดปริมาตร 100 mL แล้วแบ่งมาใช้ 75 mL", correct: true, code: null },
-  { id: "beaker75", textTh: "เตรียม 75 mL ในบีกเกอร์ โดยเติมน้ำกลั่นถึงขีด 75 mL ของบีกเกอร์", correct: false, code: "E-NO75" },
-  { id: "flask100-threequarter", textTh: "เตรียมในขวดกำหนดปริมาตร 100 mL โดยเติมน้ำกลั่นเพียงประมาณสามในสี่ของขวด", correct: false, code: "E-NO75" },
+export const STAGE4_PLANS: ReadonlyArray<{ id: Stage4PlanId; textTh: string }> = [
+  { id: "flask100-split", textTh: "เตรียม 100 mL ในขวดกำหนดปริมาตร 100 mL แล้วแบ่งมาใช้ 75 mL" },
+  { id: "beaker75", textTh: "เตรียม 75 mL ในบีกเกอร์ โดยเติมน้ำกลั่นถึงขีด 75 mL ของบีกเกอร์" },
+  { id: "flask100-threequarter", textTh: "เตรียมในขวดกำหนดปริมาตร 100 mL โดยเติมน้ำกลั่นเพียงประมาณสามในสี่ของขวด" },
 ];
 
 /** คำแนะนำสอนซ่อมเสริมของรหัสที่ docs/SCORING.md ข้อ 6 ยังไม่มี (core `adviceFor` คืน null สำหรับรหัสเหล่านี้) */
@@ -35,10 +38,3 @@ export const EXTRA_ADVICE: Partial<Record<ErrorCode, string>> = {
   "P-NOSPLIT": "อภิปรายโจทย์ที่ต้องการปริมาตรซึ่งไม่มีขวดกำหนดปริมาตรขนาดนั้น ว่าต้องเตรียมให้มากกว่าแล้วแบ่งมาใช้ตามปริมาตรที่ต้องการ",
 };
 
-/** หมายเหตุในเฉลย (ข้อ 4 ของ CONTENT-ADDENDUM) — ใส่ในกรอบเส้นประแยกจากเนื้อหา */
-export const ANSWER_NOTES: Record<1 | 2 | 3 | 4, string | null> = {
-  1: "ภาพขยายปิเปตต์ในเกมเป็นภาพแทนเพื่อให้อ่านง่าย สเกลของปิเปตต์จริงอาจเรียงต่างจากนี้",
-  2: "คำตอบ 2.3 g เป็นค่าที่ปัดตามเลขนัยสำคัญ ค่าที่ยังไม่ปัดคือ 2.3376 g ในตัวอย่างของคู่มือชั่งได้จริง 2.338 g จึงได้ความเข้มข้น 0.4001 mol/L",
-  3: null,
-  4: "โจทย์นี้ใช้ฝึกการคำนวณ ในทางปฏิบัติจะไม่สามารถเตรียมสารละลาย KMnO4 ให้มีความเข้มข้นตามที่ต้องการได้ เนื่องจากเป็นสารที่ไม่บริสุทธิ์ (คู่มือหน้า 81)",
-};

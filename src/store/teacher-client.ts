@@ -5,7 +5,6 @@
  *  - โหมด mock: เซิร์ฟเวอร์ตอบ `{local:true}` (แค่ยืนยันสิทธิ์) แล้วฝั่งนี้ทำคำสั่งกับ localStorage ของเบราว์เซอร์เอง
  *    (ข้อมูล mock อยู่ในเบราว์เซอร์ จึงบังคับสิทธิ์จริงไม่ได้ — บังคับจริงเฉพาะโหมด Supabase)
  */
-import { mockStore } from "./mock-store";
 import type { TeacherOps } from "./types";
 
 export class TeacherUnauthorizedError extends Error {
@@ -62,6 +61,18 @@ async function callTeacher(op: string, args: unknown[]): Promise<{ local: true }
   return j.local ? { local: true } : { local: false, result: j.result };
 }
 
+/**
+ * โหมด mock เท่านั้น: เซิร์ฟเวอร์ตอบ `{local:true}` แล้วทำคำสั่งกับ mock store ในเบราว์เซอร์ — โหลดด้วย require ในกิ่งที่ตัดออกได้เมื่อ build โหมด Supabase
+ * (เงื่อนไขเขียนด้วย process.env.NEXT_PUBLIC_* ตรง ๆ ในไฟล์นี้ — ดูเหตุผลที่ store/index.ts; Dev 8: mock store มีเนื้อหาลับ ห้ามอยู่ในบันเดิลโหมด Supabase)
+ */
+function localTeacherOps(): Record<string, (...a: unknown[]) => Promise<unknown>> {
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    return (require("./mock-store") as typeof import("./mock-store")).mockStore.teacher as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>;
+  }
+  throw new Error("เซิร์ฟเวอร์ตอบโหมด mock แต่แอปถูก build โหมด Supabase");
+}
+
 const OPS = ["createRoom", "listRooms", "openNextPhase", "startClosing", "finalizeClosing", "closeNow", "unlockNumber", "deleteRoom", "listPlayers", "getSnapshot", "getProjectorState", "setProjectorView"] as const;
 
 /** คำสั่งครูทั้งชุด — ผ่านเซิร์ฟเวอร์ทุกครั้ง (ไม่มีคุกกี้ = TeacherUnauthorizedError และไม่แตะข้อมูลเลย แม้โหมด mock) */
@@ -70,7 +81,7 @@ export function getTeacherOps(): TeacherOps {
   for (const op of OPS) {
     ops[op] = async (...args: unknown[]) => {
       const r = await callTeacher(op, args);
-      if (r.local) return (mockStore.teacher as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>)[op](...args);
+      if (r.local) return localTeacherOps()[op](...args);
       return r.result;
     };
   }

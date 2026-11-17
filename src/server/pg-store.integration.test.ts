@@ -10,7 +10,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { scoreAttempt } from "@/core/server";
+import { gradeExam, scoreAttempt } from "@/core/server";
 import type { CalcSubmission, LabAction, MissionId } from "@/core";
 import { calc2, calc34, dilActions, s1Actions, s2Actions } from "@/core/test-helpers";
 import { ROOM_CAPACITY } from "@/store/types";
@@ -871,7 +871,7 @@ describe.skipIf(!BASE_URL)("PgStore + PostgreSQL จริง", () => {
       await store.submitExam(a, "pre", "player");
       await store.saveExamDraft(b, "pre", { startedAtMs: 1 });
       const snap = await store.teacher.getSnapshot(room.id);
-      expect(snap!.exams).toEqual([{ player: { classroom: "ม.4/1", studentNumber: 1 }, phase: "pre", answers: [{ itemId: 1, optionId: "a" }] }]);
+      expect(snap!.exams).toEqual([{ player: { classroom: "ม.4/1", studentNumber: 1 }, phase: "pre", answers: [{ itemId: 1, optionId: "a" }], score: gradeExam([{ itemId: 1, optionId: "a" }]).score }]);
       expect(snap!.examDrafts).toEqual([{ studentNumber: 2, phase: "pre" }]);
     });
   });

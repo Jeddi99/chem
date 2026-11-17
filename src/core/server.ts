@@ -8,3 +8,4 @@ export * from "./missions-key";
 export * from "./exam-key";
 export * from "./hints-pick";
 export { hintTextOf, hintTextRowIds, HINTS_SOURCE } from "./hints-text";
+export * from "./answer-docs";

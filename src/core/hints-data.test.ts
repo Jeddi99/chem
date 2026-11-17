@@ -82,7 +82,7 @@ describe("ข้อความคำใบ้มีแหล่งเดีย�
   it("core/index ไม่ export ข้อความหรือตัวอ่านข้อความ (ไม่ให้ทุกหน้าที่นำเข้า @/core พ่วงข้อความคำใบ้)", () => {
     const c = core as Record<string, unknown>;
     for (const name of ["HINT_TEXTS", "HINTS_SOURCE", "hintTextOf", "hintTextRowIds"]) expect(c[name], name).toBeUndefined();
-    expect(c.pickHintRowId).toBeDefined(); // ส่วนตรรกะ (ไม่มีข้อความ) export ตามปกติ
+    expect(c.pickHintRowId).toBeUndefined(); // ตัวเลือกข้อ (ต้องรู้ว่าข้อไหนขาด/ผิดตามเฉลย) ย้ายไป core/server (Dev 8) — ฝั่ง client ขอคำใบ้ผ่าน GameStore
   });
 
   it("ไม่มี component/หน้าใน src/student, teacher, projector, app, ui, dev นำเข้า hints.data หรือ hints-text (ขอข้อความผ่าน GameStore เท่านั้น)", () => {

@@ -140,7 +140,7 @@ describe("หลายแท็บเขียนพร้อมกัน — �
     switchTab(2);
     const db = mockInternals.readDb();
     expect(Object.keys(db.attempts).sort()).toEqual(["only-a", "only-b"]);
-    expect(db.attempts["only-a"].status).toBe("completed");
+    expect(db.attempts["only-a"].inProgress).toBe(false); // ที่เก็บให้คะแนนเอง (Dev 8) — ครั้งที่ปิดแล้วต้องไม่หาย
   });
 });
 

@@ -96,7 +96,7 @@ describe("saveAttempt: ≤ 1 คำขอ/5 วินาที/ครั้ง�
   it("เรียกถี่ 30 ครั้งใน 10 วินาที (ทุก ~333 ms) → คำขอ ≤ 3 ครั้ง (ที่ 0, 5, 10 วินาที) และห่างกันไม่ต่ำกว่า 5 วินาที", async () => {
     const h = harness();
     const s = session();
-    const saves: Promise<void>[] = [];
+    const saves: Promise<unknown>[] = [];
     for (let i = 1; i <= 30; i++) {
       saves.push(h.store.saveAttempt(s, attempt(s, 2, 1, i)));
       await advance(333);

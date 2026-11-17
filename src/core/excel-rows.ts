@@ -6,7 +6,7 @@
 import { scoreRowName } from "./score-row-names";
 import { ERROR_CODE_INFO } from "./error-codes";
 import { summarizeErrors, summarizeRowGroups } from "./error-summary";
-import { gradeExam, OPTION_IDS, OPTION_LABEL_TH, TEST_ITEMS, type ExamAnswer } from "./exam";
+import { OPTION_IDS, OPTION_LABEL_TH, PUBLIC_TEST_ITEMS, type ExamAnswer } from "./exam";
 import { HINT_ROW_IDS, hintLevelOf, missionScoreOf } from "./hints";
 import { bestAttempt, firstAttempt, groupAttempts } from "./ranking";
 import { EXPORT, SCORE_TABLE } from "./scoring-config";
@@ -29,6 +29,8 @@ export interface ExamSubmission {
   player: PlayerRef;
   phase: ExamPhase;
   answers: ExamAnswer[];
+  /** คะแนนสอบที่ตรวจแล้วโดยเซิร์ฟเวอร์/mock (ข้อละ 1) — ไม่มี = ช่องคะแนนว่าง (ฝั่ง client ไม่มีเฉลยจึงตรวจเองไม่ได้) */
+  score?: number | null;
 }
 
 export interface ExportInput {
@@ -82,7 +84,7 @@ export const ATTEMPT_COLUMNS: string[] = [
   "ระดับคำใบ้รายข้อ",
 ];
 
-const examCols = (prefix: string): string[] => TEST_ITEMS.map((it) => `${prefix} ข้อ ${it.id}`);
+const examCols = (prefix: string): string[] => PUBLIC_TEST_ITEMS.map((it) => `${prefix} ข้อ ${it.id}`);
 export const EXAM_COLUMNS: string[] = ["เลขที่", ...examCols("ก่อน"), ...examCols("หลัง")];
 
 /**
@@ -126,7 +128,7 @@ function examScore(exams: ExamSubmission[], player: PlayerRef, phase: ExamPhase)
   const key = playerKey(player);
   // ถ้าส่งซ้ำ ใช้ฉบับหลังสุดในรายการ
   const sub = [...exams].reverse().find((e) => e.phase === phase && playerKey(e.player) === key);
-  return sub ? gradeExam(sub.answers).score : null;
+  return sub && typeof sub.score === "number" ? sub.score : null; // คะแนนมาจากที่ตรวจฝั่งเซิร์ฟเวอร์/mock (core สาธารณะไม่มีเฉลย)
 }
 
 // ───────── แผ่น "รายบุคคล" ─────────
@@ -206,7 +208,7 @@ export function buildExamRows(input: ExportInput): Row[] {
       const sub = [...exams].reverse().find((e) => e.phase === phase && playerKey(e.player) === playerKey(p));
       const byItem = new Map<number, ExamAnswer["optionId"]>();
       for (const a of sub?.answers ?? []) if (a && typeof a.itemId === "number") byItem.set(a.itemId, a.optionId);
-      for (const it of TEST_ITEMS) {
+      for (const it of PUBLIC_TEST_ITEMS) {
         const chosen = byItem.get(it.id);
         row[`${prefix} ข้อ ${it.id}`] = chosen && OPTION_IDS.includes(chosen) ? OPTION_LABEL_TH[chosen] : null;
       }

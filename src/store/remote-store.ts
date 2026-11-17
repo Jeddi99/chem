@@ -7,8 +7,8 @@
  *  - ผู้เล่นส่งความคืบหน้า (saveAttempt) ไม่เกิน 1 ครั้งต่อ 5 วินาที (รวมเป็นครั้งล่าสุด) ส่งทันทีเฉพาะตอนครั้งใหม่หรือจบครั้ง
  *  - สถานะห้อง: ได้กริ่ง (Broadcast จากเซิร์ฟเวอร์หลังครูสั่ง) แล้วอ่านซ้ำ + polling สำรอง 12±3 วินาที
  */
-import type { HintLevel, HintOpenRecord } from "@/core";
-import type { ExamPhaseId, ExamState, GameStore, HintRef, HintReply, JoinResult, PlayerSession, RoomPreview, RoomState, Standings, StoredAttempt, Unsubscribe } from "./types";
+import type { HintLevel, HintOpenRecord, MissionAnswerReply, MissionId } from "@/core";
+import type { ExamPhaseId, ExamResultReply, ExamState, GameStore, HintRef, HintReply, JoinResult, PlayerSession, RoomPreview, RoomState, Standings, StoredAttempt, Unsubscribe } from "./types";
 import { getTeacherOps } from "./teacher-client";
 
 export const PROGRESS_MIN_INTERVAL_MS = 5000;
@@ -174,35 +174,35 @@ export class RemoteStore implements GameStore {
   }
 
   /** ส่งตามช่วง: ครั้งใหม่/ครั้งที่จบแล้วส่งทันที นอกนั้นรวมเป็นครั้งล่าสุดและส่งไม่เกิน 1 ครั้งต่อ 5 วินาที */
-  async saveAttempt(session: PlayerSession, attempt: StoredAttempt): Promise<void> {
+  async saveAttempt(session: PlayerSession, attempt: StoredAttempt): Promise<StoredAttempt> {
     const key = `${session.roomId}:${session.studentNumber}:${attempt.id}`;
     this.pending.set(key, { session, attempt });
     const last = this.lastSentAt.get(key);
     const immediate = !attempt.inProgress;
     const due = last === undefined ? Math.random() * this.newAttemptJitterMs : last + PROGRESS_MIN_INTERVAL_MS - this.now();
-    if (immediate || due <= 0) {
-      await this.flushKey(key);
-      return;
-    }
+    if (immediate || due <= 0) return (await this.flushKey(key)) ?? attempt;
     if (!this.timers.has(key)) this.timers.set(key, setTimeout(() => void this.flushKey(key).catch(() => undefined), due));
     // (ตัวตั้งเวลาเรียก flushKey แบบไม่มีใครรอ: ต้องดักข้อผิดพลาดเอง ไม่งั้นเน็ตหลุดจะเกิด unhandled rejection ทุก 5 วินาที — flushKey เก็บฉบับไว้และตั้งรอบถัดไปให้เองแล้ว)
+    return attempt; // ยังไม่ได้ส่ง (หน่วงตามช่วง): คืนฉบับที่ส่งเข้ามา ผู้เรียกใช้ค่านี้แสดงชั่วคราวได้ (ครั้งที่ยังไม่ปิดไม่มีผลให้คำนวณ)
   }
 
-  private async flushKey(key: string, keepalive = false): Promise<void> {
+  /** ส่งครั้งที่ค้างของคีย์นี้ — คืนครั้งที่ที่เซิร์ฟเวอร์บันทึก (มีคะแนนถ้าครั้งนี้ปิดแล้ว); ไม่มีอะไรค้าง/ส่งแบบ keepalive = null */
+  private async flushKey(key: string, keepalive = false): Promise<StoredAttempt | null> {
     const t = this.timers.get(key);
     if (t) clearTimeout(t);
     this.timers.delete(key);
     const p = this.pending.get(key);
-    if (!p) return;
+    if (!p) return null;
     this.pending.delete(key);
     this.lastSentAt.set(key, this.now());
     try {
       if (keepalive) {
         this.sent += 1;
         void this.fetchImpl("/api/play", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ op: "saveAttempt", args: [p.session, p.attempt] }) });
-      } else {
-        await this.play("saveAttempt", p.session, p.attempt);
+        return null;
       }
+      const stored = await this.play<StoredAttempt | null>("saveAttempt", p.session, p.attempt);
+      return stored ?? p.attempt;
     } catch (e) {
       if (!this.pending.has(key)) this.pending.set(key, p); // ส่งไม่สำเร็จ: เก็บไว้ลองใหม่รอบถัดไป
       if (!this.timers.has(key)) this.timers.set(key, setTimeout(() => void this.flushKey(key).catch(() => undefined), PROGRESS_MIN_INTERVAL_MS));
@@ -248,5 +248,12 @@ export class RemoteStore implements GameStore {
   }
   submitExam(session: PlayerSession, phase: ExamPhaseId, by: "player" | "timeout"): Promise<ExamState> {
     return this.play("submitExam", session, phase, by);
+  }
+  getExamResult(session: PlayerSession, phase: ExamPhaseId): Promise<ExamResultReply> {
+    return this.play("getExamResult", session, phase);
+  }
+  // ───────── เฉลยวิธีคิด (Dev 8) — เนื้อหามาจากเซิร์ฟเวอร์หลังครูปิดด่านเท่านั้น ไม่อยู่ในบันเดิล ─────────
+  getMissionAnswer(session: PlayerSession, mission: MissionId): Promise<MissionAnswerReply> {
+    return this.play("getMissionAnswer", session, mission);
   }
 }

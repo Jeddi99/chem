@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PlayerSession } from "@/store";
-import { createAttempt, finishAttempt, recordAction, recordActions } from "./attempts";
+import { createAttempt, recordAction, recordActions } from "./attempts";
+import { finishAttempt } from "./scored-finish";
 import { BUILDER_M2 } from "./lab/builder-data";
 import { buildCalcSubmission, emptyBuilderState } from "./lab/builder-logic";
 import { actionsFor } from "./lab/lab-logic";

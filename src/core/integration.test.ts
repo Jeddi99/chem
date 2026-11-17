@@ -8,7 +8,8 @@ import { buildExportSheets, type ExamSubmission } from "./excel-rows";
 import { rankMission, rankOverall } from "./ranking";
 import { recommendByDomain, summarizeErrors } from "./error-summary";
 import { scoreAttempt } from "./scoring";
-import { calc2, calc34, dilActions, s1Actions, s2Actions } from "./test-helpers";
+import { calc2, calc34, dilActions, graded, s1Actions, s2Actions } from "./test-helpers";
+import * as server from "./server";
 import type { Attempt, LabAction, MissionId, PlayerRef } from "./types";
 
 describe("core ไม่ขึ้นกับ React / Next / Supabase", () => {
@@ -29,10 +30,19 @@ describe("core ไม่ขึ้นกับ React / Next / Supabase", () => {
 
   it("barrel index ส่งออกฟังก์ชันหลักครบ", () => {
     for (const name of [
-      "scoreAttempt", "runLab", "applyAction", "createLab", "analyzeChain", "describeChain", "rankMission", "rankOverall",
-      "summarizeErrors", "recommendByDomain", "buildExamForm", "gradeExam", "buildExportSheets", "SCORE_TABLE", "MISSIONS", "playerKey",
+      "runLab", "applyAction", "createLab", "analyzeChain", "describeChain", "rankMission", "rankOverall",
+      "summarizeErrors", "recommendByDomain", "buildExamForm", "buildExportSheets", "SCORE_TABLE", "MISSIONS", "playerKey",
     ]) {
       expect((core as Record<string, unknown>)[name], name).toBeDefined();
+    }
+  });
+
+  it("ตัวให้คะแนน/ตรวจข้อสอบ/เฉลยอยู่ใน core/server เท่านั้น ไม่อยู่ใน barrel สาธารณะ (Dev 8: ไม่ให้เฉลยเข้าบันเดิลฝั่ง client)", () => {
+    for (const name of ["scoreAttempt", "gradeExam", "answerKey", "correctOptionId", "TEST_ITEMS", "ACCEPTED_ANSWERS", "STAGE1_CORRECT_REASON_ID", "referenceSolution", "ANSWER_DOCS", "answerDocOf", "pickHintRowId", "hintTextOf"]) {
+      expect((core as Record<string, unknown>)[name], `${name} ต้องไม่อยู่ใน core/index`).toBeUndefined();
+    }
+    for (const name of ["scoreAttempt", "gradeExam", "answerKey", "TEST_ITEMS", "ACCEPTED_ANSWERS", "ANSWER_DOCS", "pickHintRowId", "hintTextOf"]) {
+      expect((server as Record<string, unknown>)[name], `${name} ต้องอยู่ใน core/server`).toBeDefined();
     }
   });
 });
@@ -123,7 +133,7 @@ describe("ทดสอบรวม: ห้องเรียนจำลอง 4
       { player: P(1), phase: "pre", answers: keyAnswers.slice(0, 5) },
       { player: P(1), phase: "post", answers: keyAnswers },
     ];
-    const sheets = buildExportSheets({ players: [P(1), P(2), P(3), P(4), P(5)], attempts, exams });
+    const sheets = buildExportSheets({ players: [P(1), P(2), P(3), P(4), P(5)], attempts, exams: graded(exams) });
     const ind = sheets["รายบุคคล"];
     expect(ind).toHaveLength(5);
     expect(ind[0]).toMatchObject({ เลขที่: 1, คะแนนสอบก่อน: 5, คะแนนสอบหลัง: 10, "ด่าน 2 สถานะ": "เสร็จ", "ด่าน 4 สถานะ": "เสร็จ" });

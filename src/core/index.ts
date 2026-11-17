@@ -8,6 +8,7 @@ export * from "./error-codes";
 export * from "./scoring-config";
 export * from "./factor-label";
 export * from "./missions";
+export * from "./answer-doc";
 export * from "./lab-sim";
 export * from "./hints";
 export * from "./ranking";

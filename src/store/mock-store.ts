@@ -17,6 +17,7 @@
 // (การจัดอันดับย้ายไป derive.ts)
 import type { Attempt, HintLevel, HintOpenRecord, MissionId, PlayerRef, RoomPhase } from "@/core";
 import { hintLevelsForAttempt } from "@/core";
+import { gradeExam, scoreAttempt, TEST_ITEMS, correctOptionId, answerDocOf } from "@/core/server";
 import {
   CLOSING_COUNTDOWN_MS,
   PHASE_ORDER,
@@ -648,11 +649,11 @@ export const mockStore: GameStore = {
     if (legacyPending()) await ensureMigrated(); // ปกติไม่ await → เขียนทันทีในจังหวะเรียก
     const room = getRecord<MockRoom>("room", session.roomId);
     const p = getRecord<MockPlayer>("player", pk(session.roomId, session.studentNumber));
-    if (!room || !p || p.token !== session.deviceToken) return;
-    if (attempt.player.studentNumber !== session.studentNumber || attempt.roomId !== session.roomId) return;
+    if (!room || !p || p.token !== session.deviceToken) return attempt;
+    if (attempt.player.studentNumber !== session.studentNumber || attempt.roomId !== session.roomId) return attempt;
     const prev = getRecord<StoredAttempt>("attempt", attempt.id);
     // ด่านที่ครูปิดแล้ว ห้ามเขียนทับสถานะ "ไม่เสร็จ"/ผลเดิม
-    if (room.closedMissions.includes(attempt.mission) && (!prev || !prev.inProgress)) return;
+    if (room.closedMissions.includes(attempt.mission) && (!prev || !prev.inProgress)) return prev ? structuredClone(prev) : attempt;
     // ครั้งที่ปิดแล้วถูกตรึงระดับคำใบ้ไว้ตอนปิด (คำใบ้ที่เปิดทีหลังไม่ย้อนมาหัก); ครั้งที่เพิ่งปิดตอนนี้ = ทุกคำใบ้ของด่านที่เปิดมาจนถึงเวลานี้ นับไม่ว่าเลขครั้ง
     const records = hintRecordsOf(session.roomId, session.studentNumber);
     if (prev && !prev.inProgress) {
@@ -660,9 +661,17 @@ export const mockStore: GameStore = {
       if (prev.hintLevels) frozen.hintLevels = structuredClone(prev.hintLevels);
       else delete frozen.hintLevels;
       putRecord("attempt", attempt.id, frozen);
-      return;
+      return structuredClone(frozen);
     }
-    putRecord("attempt", attempt.id, withHintLevels(attempt, records, attempt.inProgress ? undefined : Date.now()));
+    // ปิดครั้งนี้ = ที่เก็บให้คะแนนเอง (core scoreAttempt) ไม่เชื่อ status/result ที่ผู้เล่นส่งมา — กติกาเดียวกับ PgStore (Dev 8: client ไม่มีเฉลย)
+    let toStore = attempt;
+    if (!attempt.inProgress) {
+      const scored = scoreAttempt({ mission: attempt.mission, calc: attempt.calc, actions: attempt.actions, seed: attempt.seed });
+      toStore = { ...attempt, status: scored.status, result: scored.result };
+    }
+    const out = withHintLevels(toStore, records, toStore.inProgress ? undefined : Date.now());
+    putRecord("attempt", attempt.id, out);
+    return structuredClone(out);
   },
 
   async peekHint(session, ref): Promise<HintReply> {
@@ -718,6 +727,38 @@ export const mockStore: GameStore = {
     const next: ExamState = { ...cur, submittedAtMs: Date.now(), submittedBy: by };
     putRecord("exam", key, next);
     return structuredClone(next);
+  },
+
+  /** กติกาเดียวกับ PgStore.getExamResult: ก่อนเรียน = คะแนนเมื่อห้องเลยขั้น pretest, เฉลยเมื่อจบเกม · หลังเรียน = ทั้งคะแนนและเฉลยเมื่อจบเกมเท่านั้น */
+  async getExamResult(session, phase) {
+    if (legacyPending()) await ensureMigrated();
+    if (!holdsSeat(session)) return { kind: "locked" };
+    const room = getRecord<MockRoom>("room", session.roomId);
+    if (!room) return { kind: "locked" };
+    const over = phase === "pre" ? PHASE_ORDER.indexOf(room.phase) > PHASE_ORDER.indexOf("pretest") : room.phase === "closed";
+    if (!over) return { kind: "locked" };
+    const e = getRecord<ExamState>("exam", ek(session.roomId, session.studentNumber, phase));
+    if (!e || e.submittedAtMs === null) return { kind: "none" };
+    const g = gradeExam(e.answers);
+    if (room.phase !== "closed") return { kind: "score", score: g.score, total: g.total };
+    const byId = new Map(TEST_ITEMS.map((it) => [it.id, it] as const));
+    return {
+      kind: "full",
+      score: g.score,
+      total: g.total,
+      items: g.items.map((r) => {
+        const it = byId.get(r.itemId)!;
+        return { itemId: r.itemId, chosen: r.chosen, correct: r.correct, correctOptionId: correctOptionId(it), rationaleTh: it.rationale };
+      }),
+    };
+  },
+
+  async getMissionAnswer(session, mission) {
+    if (legacyPending()) await ensureMigrated();
+    if (!holdsSeat(session)) return { kind: "locked" };
+    const room = getRecord<MockRoom>("room", session.roomId);
+    if (!room || (!room.closedMissions.includes(mission) && room.phase !== "closed")) return { kind: "locked" };
+    return { kind: "doc", doc: answerDocOf(mission) };
   },
 
   teacher,

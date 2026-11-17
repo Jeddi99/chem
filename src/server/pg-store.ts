@@ -8,14 +8,15 @@
  */
 import { createHash } from "node:crypto";
 import { hintLevelsForAttempt } from "@/core";
-import { scoreAttempt } from "@/core/server";
-import type { Attempt, AttemptResult, AttemptStatus, HintLevel, HintOpenRecord, MissionId, PlayerRef, RoomPhase } from "@/core";
+import { gradeExam, scoreAttempt, TEST_ITEMS, correctOptionId, answerDocOf } from "@/core/server";
+import type { Attempt, AttemptResult, AttemptStatus, HintLevel, HintOpenRecord, MissionAnswerReply, MissionId, PlayerRef, RoomPhase } from "@/core";
 import { computeProjectorState, computeStandings } from "@/store/derive";
 import { openHint as openHintOp, peekHint as peekHintOp } from "@/store/hint-ops";
 import type { HintContext } from "@/store/hint-ops";
 import { CLOSING_COUNTDOWN_MS, PHASE_ORDER, ROOM_CAPACITY, missionOfPhase } from "@/store/types";
 import type {
   ExamPhaseId,
+  ExamResultReply,
   ExamState,
   HintRef,
   HintReply,
@@ -182,6 +183,8 @@ interface ExamRow {
   cursor: number;
   submitted_at_ms: string | number | null;
   submitted_by: "player" | "timeout" | null;
+  /** คะแนนที่เซิร์ฟเวอร์ตรวจตอนส่ง (migration 0003; null = ยังไม่ได้ตรวจ/ส่งก่อน migration) */
+  score?: number | null;
 }
 
 function toExamState(phase: ExamPhaseId, r: ExamRow | undefined): ExamState {
@@ -375,11 +378,11 @@ export class PgStore {
    *  - ระยะเวลา = เวลาที่เซิร์ฟเวอร์เห็นครั้งแรก → เวลาปิด (ปลอมให้สั้นกว่าจริงไม่ได้)
    *  - ครั้งที่ปิดแล้วแก้ไม่ได้ (ยกเว้นสถานะหน้าจอ ui); ด่านที่ครูปิดแล้ว/ยังไม่เปิด ห้ามเขียน
    */
-  async saveAttempt(session: PlayerSession, attempt: StoredAttempt): Promise<void> {
+  async saveAttempt(session: PlayerSession, attempt: StoredAttempt): Promise<StoredAttempt> {
     const clean = cleanAttemptInput(attempt);
     const n = cleanStudentNumber(session.studentNumber);
     const roomIdForLock = cleanRoomId(session.roomId);
-    await this.tx(async (q) => {
+    return this.tx(async (q): Promise<StoredAttempt> => {
       // ล็อกร่วม (for share) แถวห้อง: ผู้เล่นหลายคนเขียนพร้อมกันได้ แต่ครูปิดด่าน (for update) ต้องรอจนเขียนเสร็จ → ไม่มีครั้งที่ค้างหลุดรอดหลังปิดด่าน
       await q.query("select 1 from public.rooms where id = $1 for share", [roomIdForLock]);
       // เรียงคิวการบันทึกของครั้งเดียวกัน (ห้อง+เลขที่+ด่าน+ครั้งที่): ถ้าส่งพร้อมกันสองคำขอ (เช่น ส่งทันที + ส่งตอนปิดหน้า) การ insert ครั้งใหม่ชนกันที่
@@ -391,13 +394,13 @@ export class PgStore {
       const prev = prevRows[0];
       const missionPhase = `mission-${clean.mission}` as RoomPhase;
       const closed = room.closed_missions.includes(clean.mission);
-      if (phaseIdx(room.phase) < phaseIdx(missionPhase)) return; // ด่านยังไม่เปิด
+      if (phaseIdx(room.phase) < phaseIdx(missionPhase)) return attempt; // ด่านยังไม่เปิด (ไม่บันทึก)
       if (prev && !prev.in_progress) {
         // ปิดแล้ว: แก้ได้เฉพาะ ui (สถานะหน้าจอ ไม่ใช่ข้อมูลวิจัย)
         await q.query("update public.attempts set ui = $2::jsonb, updated_at = now() where id = $1", [id, j(clean.ui)]);
-        return;
+        return this.readAttempt(q, room, n, id, attempt);
       }
-      if (closed) return; // ครูปิดด่านแล้ว (ครั้งที่ค้างถูกปิดเป็น "ไม่เสร็จ" ไปแล้ว) สร้างหรือแก้ไม่ได้
+      if (closed) return this.readAttempt(q, room, n, id, attempt); // ครูปิดด่านแล้ว (ครั้งที่ค้างถูกปิดเป็น "ไม่เสร็จ" ไปแล้ว) สร้างหรือแก้ไม่ได้
       const seed = seedOf(room.id, n, clean.mission, clean.attemptNo);
       let status: AttemptStatus = "incomplete";
       let result: AttemptResult | null = null;
@@ -430,8 +433,22 @@ export class PgStore {
             where id = $1`,
           [id, minDur],
         );
+        // คืนครั้งที่ที่ที่เก็บให้คะแนนแล้ว (เครื่องนักเรียนไม่มีเฉลย ใช้ค่านี้แสดงหน้าผล)
+        return this.readAttempt(q, room, n, id, attempt);
       }
+      return attempt; // ยังทำอยู่: คืนฉบับที่ส่งมา (ที่เก็บบันทึกแล้ว — ไม่มีผลให้คำนวณ ไม่อ่านกลับเพื่อประหยัดคำขอ)
     });
+  }
+
+  /** อ่านครั้งที่ทำที่เก็บจริงกลับมา (มีระดับคำใบ้จากตารางของเซิร์ฟเวอร์) — ไม่พบ = คืน fallback */
+  private async readAttempt(q: Queryable, room: RoomRow, n: number, id: string, fallback: StoredAttempt): Promise<StoredAttempt> {
+    const [{ rows }, hints] = await Promise.all([
+      q.query<AttemptRow>(`select ${LIGHT_ATTEMPT_COLS}, calc, actions, ui from public.attempts where id = $1`, [id]),
+      q.query<HintRow>(`select ${HINT_COLS} from public.hint_opens where room_id = $1 and student_number = $2`, [room.id, n]),
+    ]);
+    if (!rows[0]) return fallback;
+    const mine: StoredAttempt = { ...toCoreAttempt(rows[0], room.id, room.classroom, true), inProgress: rows[0].in_progress, ui: rows[0].ui ?? undefined };
+    return stampHintLevels([mine], hints.rows)[0];
   }
 
   async getStandings(session: PlayerSession): Promise<Standings> {
@@ -563,13 +580,58 @@ export class PgStore {
         "update public.exams set submitted_at_ms = (extract(epoch from clock_timestamp()) * 1000)::bigint, submitted_by = $4 where room_id = $1 and student_number = $2 and phase = $3 and submitted_at_ms is null",
         [room.id, session.studentNumber, phase, by],
       );
-      const { rows } = await q.query<ExamRow>("select student_number, phase, started_at_ms, answers, cursor, submitted_at_ms, submitted_by from public.exams where room_id = $1 and student_number = $2 and phase = $3", [
+      const { rows } = await q.query<ExamRow>("select student_number, phase, started_at_ms, answers, cursor, submitted_at_ms, submitted_by, score from public.exams where room_id = $1 and student_number = $2 and phase = $3", [
         room.id,
         session.studentNumber,
         phase,
       ]);
+      // เซิร์ฟเวอร์ตรวจและเก็บคะแนนตอนส่ง (เฉลยอยู่ในโค้ดฝั่งเซิร์ฟเวอร์เท่านั้น) — ส่งให้นักเรียนผ่าน getExamResult หลังครูปิดขั้นสอบเท่านั้น
+      if (rows[0] && rows[0].submitted_at_ms !== null && rows[0].score === null) {
+        const g = gradeExam(rows[0].answers ?? []);
+        await q.query("update public.exams set score = $4, total = $5 where room_id = $1 and student_number = $2 and phase = $3 and score is null", [room.id, session.studentNumber, phase, g.score, g.total]);
+      }
       return toExamState(phase, rows[0]);
     });
+  }
+
+  /**
+   * คะแนนสอบ/เฉลยข้อสอบของผู้เล่นคนนี้ (Dev 8) — ส่งได้หลังครูปิดขั้นสอบนั้นแล้วเท่านั้น:
+   *  - ก่อนเรียน: ห้องเลยขั้น pretest แล้ว → คะแนนอย่างเดียว · ห้องจบเกม (closed) → คะแนน + เฉลยรายข้อ
+   *  - หลังเรียน: ห้องจบเกม (closed) เท่านั้น → คะแนน + เฉลยรายข้อ
+   * (เฉลยก่อนเรียนไม่ส่งก่อนสอบหลังเรียนจบ เพราะใช้ข้อสอบชุดเดียวกัน)
+   */
+  async getExamResult(session: PlayerSession, phase: ExamPhaseId): Promise<ExamResultReply> {
+    if (phase !== "pre" && phase !== "post") throw new BadRequestError("ชุดข้อสอบไม่ถูกต้อง");
+    const { room } = await this.authPlayer(this.pool, session);
+    const over = phase === "pre" ? phaseIdx(room.phase) > phaseIdx("pretest") : room.phase === "closed";
+    if (!over) return { kind: "locked" };
+    const { rows } = await this.pool.query<ExamRow>("select student_number, phase, started_at_ms, answers, cursor, submitted_at_ms, submitted_by, score from public.exams where room_id = $1 and student_number = $2 and phase = $3", [
+      room.id,
+      session.studentNumber,
+      phase,
+    ]);
+    const row = rows[0];
+    if (!row || row.submitted_at_ms === null) return { kind: "none" };
+    const g = gradeExam(row.answers ?? []);
+    if (room.phase !== "closed") return { kind: "score", score: row.score ?? g.score, total: g.total };
+    const byId = new Map(TEST_ITEMS.map((it) => [it.id, it] as const));
+    return {
+      kind: "full",
+      score: row.score ?? g.score,
+      total: g.total,
+      items: g.items.map((r) => {
+        const it = byId.get(r.itemId)!;
+        return { itemId: r.itemId, chosen: r.chosen, correct: r.correct, correctOptionId: correctOptionId(it), rationaleTh: it.rationale };
+      }),
+    };
+  }
+
+  /** เฉลยวิธีคิดของด่าน — ส่งเนื้อหาเมื่อครูปิดด่านนั้นแล้ว (หรือห้องจบเกม) เท่านั้น นอกนั้น locked โดยไม่มีเนื้อหา */
+  async getMissionAnswer(session: PlayerSession, mission: MissionId): Promise<MissionAnswerReply> {
+    if (![1, 2, 3, 4].includes(mission)) throw new BadRequestError("ด่านไม่ถูกต้อง");
+    const { room } = await this.authPlayer(this.pool, session);
+    if (!room.closed_missions.includes(mission) && room.phase !== "closed") return { kind: "locked" };
+    return { kind: "doc", doc: answerDocOf(mission) };
   }
 
   // ───────── ครู (เรียกผ่าน dispatch.ts หลังตรวจคุกกี้รหัสครูเท่านั้น) ─────────
@@ -699,7 +761,7 @@ export class PgStore {
         examDrafts: [],
       };
       for (const e of exams.rows) {
-        if (e.submitted_at_ms !== null) snap.exams.push({ player: { classroom: room.classroom, studentNumber: e.student_number }, phase: e.phase, answers: e.answers ?? [] });
+        if (e.submitted_at_ms !== null) snap.exams.push({ player: { classroom: room.classroom, studentNumber: e.student_number }, phase: e.phase, answers: e.answers ?? [], score: gradeExam(e.answers ?? []).score });
         else if (e.started_at_ms !== null) snap.examDrafts.push({ studentNumber: e.student_number, phase: e.phase });
       }
       return snap;

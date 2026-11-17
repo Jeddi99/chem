@@ -11,7 +11,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import * as XLSX from "xlsx";
 import { beforeEach, describe, expect, it } from "vitest";
-import { fakeAttempt } from "@/core/test-helpers";
+import { realAttempt } from "@/core/test-helpers";
 import { buildWorkbook, snapshotToExportInput } from "@/export/xlsx";
 import { clearSession, getDeviceToken, loadSession, saveSession } from "@/store/client-session";
 import { mockStore as store } from "@/store/mock-store";
@@ -63,8 +63,8 @@ async function joinAs(pin: string, n: number, deviceToken: string): Promise<Play
   return r.session;
 }
 
-const stored = (s: PlayerSession, id: string, acc: number): StoredAttempt => ({
-  ...fakeAttempt({ no: s.studentNumber, mission: 3, accuracy: acc, classroom: s.classroom }),
+const stored = (s: PlayerSession, id: string, acc: number): StoredAttempt => ({ // acc ไม่ใช้แล้ว (Dev 8: ที่เก็บให้คะแนนเองจากการกระทำจริง)
+  ...realAttempt({ no: s.studentNumber, mission: 3, classroom: s.classroom }),
   id,
   roomId: s.roomId,
   inProgress: false,
