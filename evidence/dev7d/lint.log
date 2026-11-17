@@ -1,0 +1,17 @@
+
+> app@0.1.0 lint
+> eslint
+
+
+/Users/jeddilok/c/allproject/เคมี/app/evidence/qa-dev5/qa-probe.mjs
+  161:33  warning  Expected an assignment or function call and instead saw an expression  @typescript-eslint/no-unused-expressions
+
+/Users/jeddilok/c/allproject/เคมี/app/src/teacher/results/model.test.ts
+  10:3  warning  'recommendByDomain' is defined but never used  @typescript-eslint/no-unused-vars
+  11:3  warning  'summarizeErrors' is defined but never used    @typescript-eslint/no-unused-vars
+
+/Users/jeddilok/c/allproject/เคมี/app/src/teacher/results/model.ts
+  7:3  warning  'ERROR_CODE_INFO' is defined but never used  @typescript-eslint/no-unused-vars
+
+✖ 4 problems (0 errors, 4 warnings)
+

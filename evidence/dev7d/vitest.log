@@ -1,0 +1,55 @@
+
+ RUN  v3.2.7 /Users/jeddilok/c/allproject/เคมี/app
+
+ ✓ src/student/lab/lab-logic.test.ts (15 tests) 25ms
+ ✓ src/core/hints-data.test.ts (11 tests) 110ms
+ ✓ src/export/xlsx.test.ts (21 tests) 81ms
+ ✓ src/core/lab-sim.test.ts (36 tests) 320ms
+ ✓ src/store/mock-lock.test.ts (10 tests) 474ms
+ ✓ scripts/load-sim/rate.test.ts (20 tests) 33ms
+ ✓ src/store/mock-store-multitab.test.ts (11 tests) 119ms
+ ✓ src/student/score-logic.test.ts (23 tests) 10ms
+ ✓ scripts/check-client-bundle.test.ts (27 tests) 886ms
+   ✓ บรรทัดคำสั่ง (exit code) > ไม่มีโฟลเดอร์ (ยังไม่ build) หรือโฟลเดอร์ว่าง → exit 2 (ตรวจไม่ได้ ไม่ใช่ผ่าน)  324ms
+ ✓ src/core/exam.test.ts (17 tests) 80ms
+ ✓ src/student/xray/xray.test.ts (28 tests) 97ms
+ ✓ src/core/scoring.test.ts (115 tests) 127ms
+ ✓ src/student/screens-step8.test.ts (19 tests) 74ms
+ ✓ src/store/remote-store.test.ts (24 tests) 1426ms
+   ✓ saveAttempt: ≤ 1 คำขอ/5 วินาที/ครั้งที่ทำ > ผู้เล่น 100 คน (RemoteStore คนละตัว) บันทึกทุก 200 ms เป็นเวลา 60 วินาที: ค่าเฉลี่ยรวม ≤ 100/5 = 20 คำขอ/วินาที และรายคน ≤ 1/5 วินาที  1104ms
+ ✓ src/core/hints.test.ts (47 tests) 97ms
+ ✓ src/server/broadcast.test.ts (4 tests) 9ms
+ ✓ src/student/leave-room.test.ts (10 tests) 108ms
+ ✓ src/student/lab/mission34.test.ts (19 tests) 81ms
+ ✓ src/core/factor-label.test.ts (21 tests) 19ms
+ ✓ src/store/derive.test.ts (32 tests) 18ms
+ ✓ src/core/integration.test.ts (9 tests) 14ms
+ ✓ src/store/mock-store.test.ts (8 tests) 16ms
+ ✓ src/store/mock-store-hints.test.ts (16 tests) 37ms
+ ✓ src/student/exam-logic.test.ts (9 tests) 25ms
+ ✓ src/projector/logic.test.ts (47 tests) 113ms
+ ✓ src/student/result-logic.test.ts (5 tests) 40ms
+ ✓ src/core/error-summary.test.ts (11 tests) 14ms
+ ✓ src/core/excel-rows.test.ts (15 tests) 10ms
+ ✓ src/teacher/control/logic.test.ts (34 tests) 17ms
+ ✓ src/core/ranking.test.ts (16 tests) 7ms
+ ✓ src/teacher/results/model.test.ts (24 tests) 17ms
+ ✓ src/core/qa-edge.test.ts (89 tests) 3179ms
+   ✓ QA: ข้อมูลเสีย/สุดโต่ง ไม่โยน exception > ลำดับยาว 2,100 action ไม่ล้ม และ actionCount ถูก  3088ms
+ ✓ src/student/closing-logic.test.ts (6 tests) 3ms
+ ✓ src/student/hint/hint-logic.test.ts (3 tests) 3ms
+ ✓ src/teacher/login/logic.test.ts (9 tests) 22ms
+ ✓ src/core/config.test.ts (7 tests) 7ms
+ ✓ src/student/join-logic.test.ts (6 tests) 32ms
+ ✓ src/server/pg-store-hints.integration.test.ts (15 tests) 458ms
+ ✓ src/server/pg-store.integration.test.ts (90 tests) 904ms
+ ✓ src/server/http.test.ts (40 tests) 6884ms
+   ✓ ล็อกอินครู: รหัสผิด / ถูกบล็อก / ไม่ตั้งค่า > รหัสผิด → 401 ไม่ออกคุกกี้ (รหัสว่าง/ชนิดผิด/ยาวเกิน ก็ 401)  2419ms
+   ✓ ล็อกอินครู: รหัสผิด / ถูกบล็อก / ไม่ตั้งค่า > รหัสผิดซ้ำหลายครั้งจาก IP เดียวกัน → 429 (แม้ครั้งต่อไปใส่รหัสถูกก็ยังถูกบล็อก) IP อื่นไม่ถูกกระทบ  405ms
+   ✓ ล็อกอินครู: รหัสผิด / ถูกบล็อก / ไม่ตั้งค่า > ลองผิดจริงผ่าน HTTP 10 ครั้งติด → ครั้งที่ 11 = 429  4012ms
+
+ Test Files  40 passed (40)
+      Tests  969 passed (969)
+   Start at  15:25:09
+   Duration  7.40s (transform 1.66s, setup 0ms, collect 5.70s, tests 16.00s, environment 24ms, prepare 4.39s)
+

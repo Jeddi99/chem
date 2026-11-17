@@ -1,0 +1,9 @@
+full-route 320x700 exit 0 (119s)
+dev5-closing-bar 320x700 exit 0 (82s)
+dev6-leave 320x700 exit 0 (20s)
+dev7b-hints 320x700 exit 0 (30s)
+dev7c-results 320x700 exit 0 (36s)
+missions-1-2 320x700 exit 0 (79s)
+missions-3-4 320x700 exit 0 (30s)
+join-exam 320x700 exit 0 (26s)
+done

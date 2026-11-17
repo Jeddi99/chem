@@ -7,8 +7,6 @@ import {
   adviceFor,
   answerKey,
   codesOfMission,
-  recommendByDomain,
-  summarizeErrors,
   type Attempt,
   type ErrorCode,
   type ExamAnswer,

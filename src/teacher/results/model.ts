@@ -4,7 +4,6 @@
  * (แหล่งเดียวกับแผ่น "รายบุคคล" ใน Excel จึงตรงกันเสมอ) ไม่มีชื่อนักเรียนที่ใด (เลขที่เท่านั้น)
  */
 import {
-  ERROR_CODE_INFO,
   ERROR_CODE_ORDER,
   ERROR_DOMAIN_ORDER,
   MISSION_IDS,

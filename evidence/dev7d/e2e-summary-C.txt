@@ -1,0 +1,4 @@
+dev3-teacher (no viewport) exit 0 (49s)
+dev3-projector (no viewport) exit 1 (66s)
+dev3-session (no viewport) exit 0 (307s)
+done

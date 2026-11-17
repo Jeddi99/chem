@@ -81,7 +81,10 @@ async function assertNoClipping(page, label) {
 }
 /** จอนี้ห้ามมีชื่อ/คะแนน (R-07, R-08) */
 async function assertNoNamesOrScores(page, label) {
-  const t = await bodyText(page);
+  // R3: ป้ายหัวจอ "เรียงตามคะแนนด่าน…/เรียงตามผลรวมคะแนนด่าน เต็ม 400" และบรรทัดท้ายจอ "เสมอกันดูความแม่นยำ แล้วดูเวลา" เป็นข้อความเกณฑ์ ไม่ใช่คะแนนรายคน
+  const ALLOWED = ["เรียงตามคะแนนด่าน หลังหักคำใบ้", "เรียงตามผลรวมคะแนนด่าน เต็ม 400", "เสมอกันดูความแม่นยำ แล้วดูเวลา"];
+  let t = await bodyText(page);
+  for (const a of ALLOWED) t = t.split(a).join("");
   for (const w of ["คะแนน", "ชื่อ", "%", "ความแม่นยำ", "เวลาที่ใช้"]) assert.ok(!t.includes(w), `${label}: พบคำต้องห้าม "${w}"`);
   assert.ok(!/\d+\s*(คะแนน|pts|points)/i.test(t), `${label}: พบรูปแบบคะแนน`);
 }
@@ -96,7 +99,7 @@ const tubeCounts = (page) =>
     return c;
   });
 
-/** ผลจัดอันดับที่คำนวณอิสระจากข้อมูลดิบใน localStorage (คะแนนมากก่อน เสมอ = เวลาน้อยก่อน) — ใช้เทียบกับแท่นรางวัลที่จอแสดง */
+/** ผลจัดอันดับที่คำนวณอิสระจากข้อมูลดิบใน localStorage (คะแนนด่าน=(Cog+Proc)/2 มากก่อน เสมอ = ความแม่นยำมากก่อน แล้วเวลาน้อยก่อน; อันดับรวม = ผลรวมของครั้งที่ดีที่สุดแต่ละด่าน) — ผู้เล่นจำลองไม่เปิดคำใบ้ */
 async function expectedPodium(roomId, scope) {
   return dev.page.evaluate(
     ([, id, sc]) => {
@@ -108,12 +111,15 @@ async function expectedPodium(roomId, scope) {
         const key = a.player.studentNumber;
         const per = byPlayer.get(key) ?? new Map();
         const cur = per.get(a.mission);
-        if (!cur || a.result.accuracyPct > cur.acc || (a.result.accuracyPct === cur.acc && a.durationSec < cur.dur)) per.set(a.mission, { acc: a.result.accuracyPct, dur: a.durationSec });
+        const cand = { score: (a.result.cognitive + a.result.procedural) / 2, acc: a.result.accuracyPct, dur: a.durationSec };
+        const better = !cur || cand.score > cur.score || (cand.score === cur.score && (cand.acc > cur.acc || (cand.acc === cur.acc && cand.dur < cur.dur)));
+        if (better) per.set(a.mission, cand);
         byPlayer.set(key, per);
       }
-      const rows = [...byPlayer.entries()].map(([n, per]) => ({ n, acc: [...per.values()].reduce((s, v) => s + v.acc, 0), dur: [...per.values()].reduce((s, v) => s + v.dur, 0) }));
-      rows.sort((a, b) => b.acc - a.acc || a.dur - b.dur || a.n - b.n);
-      return rows.slice(0, 5).map((r) => ({ n: r.n, acc: r.acc, dur: r.dur }));
+      const sum = (per, k) => [...per.values()].reduce((s, v) => s + v[k], 0);
+      const rows = [...byPlayer.entries()].map(([n, per]) => ({ n, score: sum(per, "score"), acc: sum(per, "acc"), dur: sum(per, "dur") }));
+      rows.sort((a, b) => b.score - a.score || b.acc - a.acc || a.dur - b.dur || a.n - b.n);
+      return rows.slice(0, 5);
     },
     [DB_KEY, roomId, scope],
   );
@@ -318,7 +324,7 @@ await step("แท่นรางวัลด่าน 3: จังหวะ 3 �
   const distinctRanks = Object.keys(slots);
   assert.ok(distinctRanks.length <= 3 && distinctRanks.every((r) => ["1", "2", "3"].includes(r)));
   // เทียบกับการคำนวณอิสระ (ถ้าห้าอันดับแรกไม่เสมอกัน)
-  const key = (r) => `${r.acc}|${r.dur}`;
+  const key = (r) => `${r.score}|${r.acc}|${r.dur}`;
   const noTies = new Set(exp.slice(0, 4).map(key)).size === Math.min(4, exp.length);
   if (noTies) assert.deepEqual([slots[1], slots[2], slots[3]], [[exp[0].n], [exp[1].n], [exp[2].n]], `อันดับไม่ตรง: จอ ${JSON.stringify(slots)} คำนวณ ${JSON.stringify(exp.slice(0, 3))}`);
   else console.log("    (หมายเหตุ: มีเสมอในอันดับต้น — ข้ามการเทียบเลขที่แบบตรงตัว)", JSON.stringify(exp.slice(0, 4)));
@@ -344,7 +350,7 @@ await step("แท่นรางวัลอันดับรวม 4 ด่�
   const s = await podiumSample(P);
   assert.ok(s[1].tag === 1 && s[2].tag === 1 && s[3].tag === 1 && s.foot === 1, JSON.stringify(s));
   const slots = await slotsOf(P);
-  const noTies = new Set(exp.slice(0, 4).map((r) => `${r.acc}|${r.dur}`)).size === Math.min(4, exp.length);
+  const noTies = new Set(exp.slice(0, 4).map((r) => `${r.score}|${r.acc}|${r.dur}`)).size === Math.min(4, exp.length);
   if (noTies) assert.deepEqual([slots[1], slots[2], slots[3]], [[exp[0].n], [exp[1].n], [exp[2].n]], `อันดับรวมไม่ตรง: จอ ${JSON.stringify(slots)} คำนวณ ${JSON.stringify(exp.slice(0, 3))}`);
   assert.match(await bodyText(P), /แท่นรางวัล อันดับรวม 4 ด่าน/);
   assert.match(await bodyText(P), /เรียงตามผลรวมคะแนนด่าน เต็ม 400/);
