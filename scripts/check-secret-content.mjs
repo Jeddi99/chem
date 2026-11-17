@@ -299,6 +299,7 @@ export function main(argv = process.argv.slice(2), io = { log: console.log, err:
   if (r.mockMode.length > 0) {
     io.err(`ตรวจไม่ได้: พบคีย์ mock store "${MOCK_MODE_MARKER}" ใน ${r.mockMode.length} ไฟล์ — เป็น build โหมด mock (ไม่มี NEXT_PUBLIC_SUPABASE_URL/ANON_KEY ตอน build) ซึ่งมีเนื้อหาครบในบันเดิลโดยออกแบบ หรือ mock store ถูกรวมเข้าบันเดิลโหมด Supabase`);
     for (const f of r.mockMode.slice(0, 5)) io.err(`  ${path.relative(appDir, f)}`);
+    io.err(`  (ข้อมูลประกอบ: สตริงลับที่พบในบันเดิลนี้ ${r.findings.length} รายการ — โหมด mock ใช้พัฒนา/สาธิตในเครื่องเท่านั้น ห้ามใช้กับนักเรียนจริง)`);
     return 3;
   }
   if (r.findings.length > 0) {
