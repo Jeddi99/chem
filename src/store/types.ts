@@ -8,7 +8,7 @@
  * - ผู้เล่นอ่านได้เฉพาะครั้งที่ทำและคำตอบสอบของเลขที่ตนเอง + อันดับของตนเอง (getStandings) ไม่ได้รับคะแนนรายบุคคลของคนอื่น
  * - ไม่มีชื่อนักเรียนในข้อมูลใดเลย (ADR 0001)
  */
-import type { Attempt, ExamAnswer, MissionId, PlayerRef, RoomPhase } from "@/core";
+import type { Attempt, ExamAnswer, HintLevel, HintOpenRecord, MissionId, PlayerRef, RoomPhase } from "@/core";
 // หมายเหตุ: ExamPhaseId ประกาศในไฟล์นี้ด้านล่าง
 
 export type Unsubscribe = () => void;
@@ -132,6 +132,22 @@ export interface OverallStanding {
   onPodium: boolean;
 }
 
+/** ครั้งที่ทำที่ขอคำใบ้ — ผู้เล่นไม่ส่งสถานะแล็บมาเอง ที่เก็บอ่านครั้งที่ทำที่บันทึกไว้เอง (ชี้ข้อเองไม่ได้) */
+export interface HintRef {
+  mission: MissionId;
+  attemptNo: number;
+}
+
+/**
+ * คำตอบของการขอคำใบ้ (การ์ด Dev 7b; ADR 0003) — ไม่มีชื่อข้อและรหัสข้อ ผู้เล่นไม่เห็นว่าระบบเลือกข้อไหน
+ *  - row: ข้อที่ระบบเลือก · level = ระดับสูงสุดที่เปิดแล้ว (0 = ยังไม่เคยเปิด) · texts = ข้อความระดับ 1..level ที่เปิดแล้ว (อ่านซ้ำไม่เสียเพิ่ม)
+ *    · firstAttemptNo = ครั้งที่ทำแรกที่เปิดข้อนี้ (null = ยังไม่เคยเปิด)
+ *  - none: ตอนนี้ไม่มีข้อที่ขาดหรือผิด — ไม่บันทึก ไม่หักคะแนน
+ *  - unavailable: ขอไม่ได้ (ไม่มีครั้งที่ทำนี้ / ครั้งนี้จบแล้ว / ครูปิดด่านแล้ว) — ไม่หักคะแนน
+ *  - refused: (เฉพาะ openHint) ระดับที่ขอข้ามลำดับ — ไม่หักคะแนน ให้ผู้เรียกอ่านสถานะใหม่ด้วย peekHint
+ */
+export type HintReply = { kind: "row"; level: 0 | HintLevel; texts: string[]; firstAttemptNo: number | null } | { kind: "none" } | { kind: "unavailable" } | { kind: "refused" };
+
 /** อันดับของผู้เล่นคนนี้เท่านั้น */
 export interface Standings {
   byMission: Record<MissionId, MissionStanding | null>;
@@ -165,6 +181,18 @@ export interface GameStore {
   saveAttempt(session: PlayerSession, attempt: StoredAttempt): Promise<void>;
   /** อันดับของผู้เล่นคนนี้ (คำนวณจาก core ที่ฝั่งเก็บข้อมูล ไม่ส่งคะแนนคนอื่นให้ผู้เล่น) */
   getStandings(session: PlayerSession): Promise<Standings>;
+
+  // ───────── คำใบ้แลกคะแนน (ด่าน 1-4 เท่านั้น ไม่มีในข้อสอบ) ─────────
+  /** ดูว่าตอนนี้ระบบจะให้คำใบ้อยู่ในสถานะไหน (ไม่บันทึก ไม่หักคะแนน) — ใช้ตอนเปิดแผ่นคำใบ้ */
+  peekHint(session: PlayerSession, ref: HintRef): Promise<HintReply>;
+  /**
+   * เปิดคำใบ้ระดับ level ของข้อที่ระบบเลือก (ข้อแรกที่ยังขาดหรือผิด) — ระดับสูงสุดของข้อสะสมข้ามครั้งที่ทำในด่านนี้
+   * เปิดทีละระดับ: ขอระดับถัดไปพอดี = เปิดใหม่ (หักคะแนนตามระดับสูงสุด) · ขอระดับที่เปิดแล้ว = อ่านซ้ำไม่เสียเพิ่ม · ข้ามระดับ = refused
+   * ข้อความคำใบ้ออกจากที่นี่ที่เดียว (ไม่อยู่ใน component) และที่เก็บเขียน hintLevels ลงทุกครั้งที่ทำที่บันทึกเอง ไม่เชื่อค่าจากผู้เล่น
+   */
+  openHint(session: PlayerSession, ref: HintRef, level: HintLevel): Promise<HintReply>;
+  /** บันทึกการเปิดคำใบ้ของผู้เล่นคนนี้ทุกด่าน (ไม่มีข้อความคำใบ้) — ใช้นับตัวเลขบนปุ่มและติดระดับให้หน้าผล */
+  listMyHintOpens(session: PlayerSession): Promise<HintOpenRecord[]>;
 
   // ───────── ข้อสอบ ─────────
   getExamState(session: PlayerSession, phase: ExamPhaseId): Promise<ExamState>;

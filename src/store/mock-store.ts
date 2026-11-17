@@ -15,7 +15,8 @@
  * - ไม่มี Supabase ไม่มีเครือข่าย
  */
 // (การจัดอันดับย้ายไป derive.ts)
-import type { Attempt, MissionId, PlayerRef, RoomPhase } from "@/core";
+import type { Attempt, HintLevel, HintOpenRecord, MissionId, PlayerRef, RoomPhase } from "@/core";
+import { hintLevelsAt } from "@/core";
 import {
   CLOSING_COUNTDOWN_MS,
   PHASE_ORDER,
@@ -23,11 +24,15 @@ import {
   missionOfPhase,
 } from "./types";
 import { computeProjectorState, computeStandings } from "./derive";
+import { openHint as openHintOp, peekHint as peekHintOp } from "./hint-ops";
+import type { HintContext } from "./hint-ops";
 import { MOCK_LOCK_NAME, mockLockMode, withMockLock } from "./mock-lock";
 import type {
   ExamPhaseId,
   ExamState,
   GameStore,
+  HintRef,
+  HintReply,
   JoinResult,
   PlayerSession,
   ProjectorView,
@@ -66,6 +71,11 @@ interface MockPlayer {
   joinedAtMs: number;
   bot: boolean;
 }
+/** การเปิดคำใบ้ 1 ระดับของ 1 ข้อ (การ์ด Dev 7b) — หนึ่งระเบียนต่อ (ห้อง, เลขที่, ด่าน, ข้อ, ระดับ) เขียนครั้งเดียวไม่แก้ทีหลัง */
+export interface MockHintOpen extends HintOpenRecord {
+  roomId: string;
+  studentNumber: number;
+}
 export interface MockDb {
   v: 1;
   seq: number;
@@ -73,12 +83,15 @@ export interface MockDb {
   players: Record<string, MockPlayer>;
   attempts: Record<string, StoredAttempt>;
   exams: Record<string, ExamState>;
+  /** บันทึกการเปิดคำใบ้ (ไม่มีในก้อนรุ่นก่อน Dev 7b — ปล่อยว่างได้) */
+  hints?: Record<string, MockHintOpen>;
 }
 
-const emptyDb = (): MockDb => ({ v: 1, seq: 0, rooms: {}, players: {}, attempts: {}, exams: {} });
+const emptyDb = (): MockDb => ({ v: 1, seq: 0, rooms: {}, players: {}, attempts: {}, exams: {}, hints: {} });
 
 const pk = (roomId: string, n: number) => `${roomId}|${n}`;
 const ek = (roomId: string, n: number, phase: ExamPhaseId) => `${roomId}|${n}|${phase}`;
+const hk = (roomId: string, n: number, mission: MissionId, rowId: string, level: number) => `${roomId}|${n}|${mission}|${rowId}|${level}`;
 
 const hasStorage = () => typeof window !== "undefined" && typeof window.localStorage !== "undefined";
 
@@ -88,6 +101,7 @@ const COLLECTIONS = [
   ["player", "players"],
   ["attempt", "attempts"],
   ["exam", "exams"],
+  ["hint", "hints"],
 ] as const;
 type CollectionName = (typeof COLLECTIONS)[number][1];
 const COLLECTION_OF_KIND: Record<string, CollectionName> = Object.fromEntries(COLLECTIONS);
@@ -199,7 +213,7 @@ async function ensureMigrated(): Promise<void> {
  * เขียนระเบียนเจ้าของเดียวแบบ synchronous ตรงที่คีย์ของตัวเอง ไม่ผ่านคิวล็อก (ชนิด 1 ในหัวไฟล์)
  * ห้ามใช้กับระเบียนที่แท็บอื่นเขียนได้ — ใช้ mutate แทน
  */
-function putRecord(kind: "attempt" | "exam", key: string, val: unknown): void {
+function putRecord(kind: "attempt" | "exam" | "hint", key: string, val: unknown): void {
   if (!hasStorage()) return;
   const fk = recordKey(kind, key);
   const raw = JSON.stringify(val);
@@ -215,7 +229,7 @@ function commit(l: Loaded, db: MockDb): boolean {
   let changed = false;
   const keep = new Set<string>();
   for (const [kind, coll] of COLLECTIONS) {
-    for (const [key, val] of Object.entries(db[coll] as Record<string, unknown>)) {
+    for (const [key, val] of Object.entries((db[coll] ?? {}) as Record<string, unknown>)) {
       if (val === undefined) continue;
       const fk = recordKey(kind, key);
       keep.add(fk);
@@ -354,6 +368,51 @@ function defaultExam(phase: ExamPhaseId): ExamState {
   return { phase, startedAtMs: null, answers: [], cursor: 0, submittedAtMs: null, submittedBy: null };
 }
 
+// ───────── คำใบ้แลกคะแนน (การ์ด Dev 7b) ─────────
+/** บันทึกการเปิดคำใบ้ทั้งหมดของผู้เล่นคนนี้ในห้องนี้ (สแกนตามชื่อคีย์ — ระเบียนมีไม่กี่สิบรายการ) */
+function hintRecordsOf(roomId: string, studentNumber: number): HintOpenRecord[] {
+  if (!hasStorage()) return [];
+  const ls = window.localStorage;
+  const prefix = recordKey("hint", `${roomId}|${studentNumber}|`);
+  const out: HintOpenRecord[] = [];
+  for (let i = 0; i < ls.length; i++) {
+    const k = ls.key(i);
+    if (!k || !k.startsWith(prefix)) continue;
+    const v = getRecord<MockHintOpen>("hint", k.slice(MOCK_KEY_PREFIX.length + "hint:".length));
+    if (v) out.push({ mission: v.mission, rowId: v.rowId, level: v.level, attemptNo: v.attemptNo, atMs: v.atMs });
+  }
+  return out;
+}
+
+/** ผู้เล่นคนนี้ยังถือสิทธิ์เลขที่ในห้องนี้อยู่ (ห้องยังอยู่ เครื่องนี้คือเครื่องที่จองเลขที่) */
+function holdsSeat(session: PlayerSession): boolean {
+  const room = getRecord<MockRoom>("room", session.roomId);
+  const p = getRecord<MockPlayer>("player", pk(session.roomId, session.studentNumber));
+  return !!room && !!p && p.token === session.deviceToken;
+}
+
+function hintContextOf(session: PlayerSession, ref: HintRef): { ctx: HintContext; stored: StoredAttempt | null } {
+  const room = getRecord<MockRoom>("room", session.roomId);
+  const stored = Object.values(readView().attempts).find((a) => a.roomId === session.roomId && a.player.studentNumber === session.studentNumber && a.mission === ref.mission && a.attemptNo === ref.attemptNo) ?? null;
+  return {
+    stored,
+    ctx: {
+      attempt: stored ? { mission: stored.mission, attemptNo: stored.attemptNo, calc: stored.calc, actions: stored.actions, seed: stored.seed, inProgress: stored.inProgress } : null,
+      records: hintRecordsOf(session.roomId, session.studentNumber),
+      missionClosed: !room || room.closedMissions.includes(ref.mission),
+    },
+  };
+}
+
+/** ติดระดับคำใบ้ ณ ครั้งที่ทำนั้น (เปิดในครั้งที่ ≤ k) ลงครั้งที่ทำ — ที่เก็บเขียนเอง ไม่เชื่อค่าที่ผู้เล่นส่งมา; ไม่มีการเปิดเลย = ไม่มีฟิลด์ */
+function withHintLevels(a: StoredAttempt, records: readonly HintOpenRecord[]): StoredAttempt {
+  const out = structuredClone(a);
+  const levels = hintLevelsAt(records, a.mission, a.attemptNo);
+  if (Object.keys(levels).length > 0) out.hintLevels = levels;
+  else delete out.hintLevels;
+  return out;
+}
+
 // ───────── ฝั่งครู (ใช้ร่วมกับ finalizeClosing ที่ผู้เล่นเรียกเมื่อนับถอยหลังหมด) ─────────
 function closeMissionInDb(db: MockDb, room: MockRoom, mission: MissionId, nowMs: number): void {
   if (!room.closedMissions.includes(mission)) room.closedMissions.push(mission);
@@ -435,6 +494,7 @@ const teacher: TeacherOps = {
       for (const k of Object.keys(db.players)) if (db.players[k].roomId === roomId) delete db.players[k];
       for (const k of Object.keys(db.attempts)) if (db.attempts[k].roomId === roomId) delete db.attempts[k];
       for (const k of Object.keys(db.exams)) if (k.startsWith(`${roomId}|`)) delete db.exams[k];
+      for (const k of Object.keys(db.hints ?? {})) if (k.startsWith(`${roomId}|`)) delete db.hints![k];
     });
   },
   async listPlayers(roomId) {
@@ -589,7 +649,31 @@ export const mockStore: GameStore = {
     const prev = getRecord<StoredAttempt>("attempt", attempt.id);
     // ด่านที่ครูปิดแล้ว ห้ามเขียนทับสถานะ "ไม่เสร็จ"/ผลเดิม
     if (room.closedMissions.includes(attempt.mission) && (!prev || !prev.inProgress)) return;
-    putRecord("attempt", attempt.id, structuredClone(attempt));
+    putRecord("attempt", attempt.id, withHintLevels(attempt, hintRecordsOf(session.roomId, session.studentNumber)));
+  },
+
+  async peekHint(session, ref): Promise<HintReply> {
+    if (legacyPending()) await ensureMigrated();
+    if (!holdsSeat(session)) return { kind: "unavailable" };
+    return peekHintOp(hintContextOf(session, ref).ctx);
+  },
+
+  async openHint(session, ref, level: HintLevel): Promise<HintReply> {
+    if (legacyPending()) await ensureMigrated();
+    if (!holdsSeat(session)) return { kind: "unavailable" };
+    const { ctx, stored } = hintContextOf(session, ref);
+    const { reply, record } = openHintOp(ctx, level, Date.now());
+    if (record && stored) {
+      // บันทึกการเปิด (ระเบียนเจ้าของเดียว เขียน synchronous แล้วค่อยติดระดับลงครั้งที่ทำที่กำลังทำอยู่ — รีเฟรชทันทีหลังกดก็ไม่หาย)
+      putRecord("hint", hk(session.roomId, session.studentNumber, record.mission, record.rowId, record.level), { ...record, roomId: session.roomId, studentNumber: session.studentNumber } satisfies MockHintOpen);
+      putRecord("attempt", stored.id, withHintLevels(stored, [...ctx.records, record]));
+    }
+    return reply;
+  },
+
+  async listMyHintOpens(session) {
+    if (legacyPending()) await ensureMigrated();
+    return hintRecordsOf(session.roomId, session.studentNumber);
   },
 
   async getStandings(session) {

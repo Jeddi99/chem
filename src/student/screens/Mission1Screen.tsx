@@ -62,7 +62,7 @@ export function Mission1Screen() {
 
   const player = `เลขที่ ${session.studentNumber}`;
   const view: "pick" | "zoom" = ui.view === "zoom" && instrument ? "zoom" : "pick";
-  const header = <LabHeader title="ด่าน 1 เลือกอุปกรณ์" line={`${player} ครั้งที่ ${current.attemptNo}`} backLabel="ออกจากด่าน" />;
+  const header = <LabHeader title="ด่าน 1 เลือกอุปกรณ์" line={`${player} ครั้งที่ ${current.attemptNo}`} backLabel="ออกจากด่าน" hintMission={1} />;
   const goal = <GoalStrip goal={{ label: "เป้าหมายของด่าน", strong: "ตวง NaCl 10.00 mL", sub: "ให้ถูกต้องแม่นยำที่สุด" }} />;
   const reasonId = typeof ui.reasonId === "string" ? ui.reasonId : null;
 

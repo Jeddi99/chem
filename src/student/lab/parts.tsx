@@ -3,10 +3,12 @@
 import { Fragment, useEffect, useRef } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { CLOSING_COUNTDOWN_MS } from "@/store";
+import type { MissionId } from "@/core";
 import { Icon } from "@/ui/icons";
 import { useStudent } from "../context";
 import { closingAnnounceSec } from "../closing-logic";
 import { useRemainingSec } from "../hooks";
+import { HintButton } from "../hint/HintButton";
 import { useModalDialog } from "../modal-dialog";
 import type { SceneData } from "./svg-kit";
 
@@ -28,19 +30,21 @@ export function Sub({ text }: { text: string }) {
   );
 }
 
-/** หัวจอแล็บ: ไม่มีนาฬิกา (R2) ปุ่ม "ส่งผล" อยู่หัวจอตลอดช่วงที่อยู่ที่โต๊ะ */
+/** หัวจอแล็บ: ไม่มีนาฬิกา (R2) ปุ่ม "ส่งผล" อยู่หัวจอตลอดช่วงที่อยู่ที่โต๊ะ · hintMission = มีปุ่ม "คำใบ้" (ด่าน 1-4 ทุกหน้าของด่าน ยกเว้นหน้าผล) ขวาสุดก่อนปุ่มส่งผล (Dev 7b) */
 export function LabHeader({
   title,
   line,
   onBack,
   backLabel = "ออกจากด่าน",
   submit,
+  hintMission,
 }: {
   title: string;
   line: string;
   onBack?: () => void;
   backLabel?: string;
   submit?: { onClick: () => void; disabled?: boolean };
+  hintMission?: MissionId;
 }) {
   return (
     <header className="a-top">
@@ -55,17 +59,15 @@ export function LabHeader({
         <strong><Sub text={title} /></strong>
         <span>{line}</span>
       </div>
-      {submit ? (
-        <button
-          className="act sub-btn"
-          type="button"
-          aria-label="ส่งผลครั้งนี้"
-          disabled={submit.disabled}
-          onClick={submit.onClick}
-          style={{ flex: "none", minHeight: 44, minWidth: 76, padding: "6px 14px", justifyContent: "center", fontWeight: 600 }}
-        >
-          ส่งผล
-        </button>
+      {hintMission !== undefined || submit ? (
+        <div className="a-right">
+          {hintMission !== undefined ? <HintButton mission={hintMission} /> : null}
+          {submit ? (
+            <button className="act sub-btn" type="button" aria-label="ส่งผลครั้งนี้" disabled={submit.disabled} onClick={submit.onClick}>
+              ส่งผล
+            </button>
+          ) : null}
+        </div>
       ) : null}
     </header>
   );

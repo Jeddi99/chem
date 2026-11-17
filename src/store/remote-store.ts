@@ -7,7 +7,8 @@
  *  - ผู้เล่นส่งความคืบหน้า (saveAttempt) ไม่เกิน 1 ครั้งต่อ 5 วินาที (รวมเป็นครั้งล่าสุด) ส่งทันทีเฉพาะตอนครั้งใหม่หรือจบครั้ง
  *  - สถานะห้อง: ได้กริ่ง (Broadcast จากเซิร์ฟเวอร์หลังครูสั่ง) แล้วอ่านซ้ำ + polling สำรอง 12±3 วินาที
  */
-import type { ExamPhaseId, ExamState, GameStore, JoinResult, PlayerSession, RoomPreview, RoomState, Standings, StoredAttempt, Unsubscribe } from "./types";
+import type { HintLevel, HintOpenRecord } from "@/core";
+import type { ExamPhaseId, ExamState, GameStore, HintRef, HintReply, JoinResult, PlayerSession, RoomPreview, RoomState, Standings, StoredAttempt, Unsubscribe } from "./types";
 import { getTeacherOps } from "./teacher-client";
 
 export const PROGRESS_MIN_INTERVAL_MS = 5000;
@@ -226,6 +227,22 @@ export class RemoteStore implements GameStore {
   getExamState(session: PlayerSession, phase: ExamPhaseId): Promise<ExamState> {
     return this.play("getExamState", session, phase);
   }
+
+  // ───────── คำใบ้แลกคะแนน (การ์ด Dev 7b) ─────────
+  // เซิร์ฟเวอร์เลือกข้อและบันทึกระดับเอง จากครั้งที่ทำที่ "เซิร์ฟเวอร์บันทึกไว้" → ต้องส่งความคืบหน้าที่ค้างรอ throttle ให้ถึงเซิร์ฟเวอร์ก่อน (เหมือน getStandings)
+  // หมายเหตุ: คำสั่ง peekHint / openHint / listMyHintOpens ฝั่งเซิร์ฟเวอร์ (dispatch + PgStore + ตาราง + RLS) เป็นงานของการ์ด 7d — จนกว่าจะถึงตอนนั้นโหมด Supabase จะตอบ "คำสั่งไม่ถูกต้อง" และแผ่นคำใบ้แสดงข้อความขอใหม่
+  async peekHint(session: PlayerSession, ref: HintRef): Promise<HintReply> {
+    await this.flushAll();
+    return this.play<HintReply>("peekHint", session, ref);
+  }
+  async openHint(session: PlayerSession, ref: HintRef, level: HintLevel): Promise<HintReply> {
+    await this.flushAll();
+    return this.play<HintReply>("openHint", session, ref, level);
+  }
+  listMyHintOpens(session: PlayerSession): Promise<HintOpenRecord[]> {
+    return this.play<HintOpenRecord[]>("listMyHintOpens", session);
+  }
+
   saveExamDraft(session: PlayerSession, phase: ExamPhaseId, patch: Partial<Pick<ExamState, "startedAtMs" | "answers" | "cursor">>): Promise<ExamState> {
     return this.play("saveExamDraft", session, phase, patch);
   }

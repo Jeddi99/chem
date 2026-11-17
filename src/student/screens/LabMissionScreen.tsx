@@ -93,7 +93,7 @@ function LabMission({ mission }: { mission: 2 | 3 | 4 }) {
     return (
       <section className="screen" data-active aria-label={`${mui.title} วางแผน`} data-testid="mission-plan">
         <PlanView
-          header={<LabHeader title={mui.title} line={`${player} วางแผนก่อนคำนวณ`} />}
+          header={<LabHeader title={mui.title} line={`${player} วางแผนก่อนคำนวณ`} hintMission={mission} />}
           goalStrip={<GoalStrip goal={mui.goal} />}
           options={planOptions}
           value={plan}
@@ -116,9 +116,15 @@ function LabMission({ mission }: { mission: 2 | 3 | 4 }) {
         <FactorLabBuilder
           data={data}
           state={bstate}
-          onState={(s) => patchUi({ builder: s })}
+          onState={(s) => {
+            // ที่ที่เก็บต้องเห็นสิ่งที่ต่อไว้ ณ ตอนนี้ (ด่าน 2-4 ที่ยังต่อไม่เสร็จก็ส่งเท่าที่ต่อไว้) เพื่อให้ระบบเลือกข้อคำใบ้จากสถานะจริง — ไม่ใช่ตัวส่งผล (ผลคิดตอนกดส่งผลจากครั้งที่ทำเต็ม)
+            const c = latest();
+            if (!c) return;
+            if (review) return patchUi({ builder: s });
+            commit(withCalc(withUi(c, { builder: s }), buildCalcSubmission(data, s)));
+          }}
           readOnly={review}
-          header={<LabHeader title={mui.title} line={review ? `${player} คำนวณก่อนเข้าแล็บ ครั้งที่ ${current.attemptNo}` : `${player} คำนวณก่อนเข้าแล็บ`} onBack={review ? () => patchUi({ view: "bench" }) : undefined} backLabel="กลับโต๊ะแล็บ" />}
+          header={<LabHeader title={mui.title} line={review ? `${player} คำนวณก่อนเข้าแล็บ ครั้งที่ ${current.attemptNo}` : `${player} คำนวณก่อนเข้าแล็บ`} onBack={review ? () => patchUi({ view: "bench" }) : undefined} backLabel="กลับโต๊ะแล็บ" hintMission={mission} />}
           onEnter={() => {
             const c = latest();
             if (!c) return;

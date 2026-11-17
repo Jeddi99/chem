@@ -56,7 +56,7 @@ export function LabBench(props: LabBenchProps) {
   const patchUi = (p: Partial<BenchUi>) => onUi(p as Record<string, unknown>);
 
   const header = (
-    <LabHeader title={title} line={subtitle} onBack={onExit} submit={{ onClick: onSubmitRequest, disabled: over }} />
+    <LabHeader title={title} line={subtitle} onBack={onExit} submit={{ onClick: onSubmitRequest, disabled: over }} hintMission={mission} />
   );
   const goalStrip = <GoalStrip goal={goal} own={own} />;
   const ignoredLast = lab.ignored.length > 0 && lab.ignored[lab.ignored.length - 1].index === lab.actionCount - 1;
