@@ -17,6 +17,7 @@ import {
   missionScoreOf,
   playerKey,
   rowGroupOf,
+  SCORE_TABLE,
   scoreRowName,
   summarizeRowGroups,
 } from "@/core";
@@ -243,6 +244,12 @@ export function missionIsOpen(room: TeacherSnapshot["room"], m: MissionId): bool
 
 const num = (v: string | number | null | undefined): number | null => (typeof v === "number" ? v : null);
 
+/**
+ * รหัสหลักของแต่ละข้อให้คะแนน (codes[0] ของ SCORE_TABLE) — ข้อที่ทำถูกมี `codes: []` ใน breakdown ของผลจริง (codes = รหัสที่เกิดขึ้น)
+ * จึงหารหัสของข้อ "ทำถูกหลังใช้คำใบ้" จาก breakdown ไม่ได้ ต้องดูจากตาราง
+ */
+const PRIMARY_CODE: ReadonlyMap<string, ErrorCode> = new Map(MISSION_IDS.flatMap((m) => SCORE_TABLE[m].map((d) => [d.id, d.codes[0]] as const)));
+
 export function buildIndividualTable(s: TeacherSnapshot, view: AttemptView): IndividualRow[] {
   const rows = buildIndividualRows(snapshotToExportInput(s));
   const grouped = groupAttempts(s.attempts);
@@ -266,7 +273,10 @@ export function buildIndividualTable(s: TeacherSnapshot, view: AttemptView): Ind
       cells[m] = { kind, cognitive, procedural, score: kind === "score" && shown ? missionScoreOf(shown) : null, hints: kind === "score" && shown ? hintCount(shown.hintLevels) : 0 };
       const first = firstAttempt(list);
       for (const e of first?.result?.errors ?? []) codes.add(e.code);
-      for (const r of first?.result?.breakdown ?? []) if (rowGroupOf(r, first?.hintLevels) === "hinted" && r.codes[0]) hintedCodes.add(r.codes[0]);
+      for (const r of first?.result?.breakdown ?? []) {
+        const main = PRIMARY_CODE.get(r.id);
+        if (main && rowGroupOf(r, first?.hintLevels) === "hinted") hintedCodes.add(main);
+      }
     }
     const chips: CodeChip[] = [...[...codes].map((code) => ({ code, hinted: false })), ...[...hintedCodes].map((code) => ({ code, hinted: true }))];
     return { studentNumber, pre: num(row["คะแนนสอบก่อน"]), post: num(row["คะแนนสอบหลัง"]), cells, codes: [...codes], chips };
