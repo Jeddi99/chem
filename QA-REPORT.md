@@ -569,3 +569,23 @@ HEAD ที่ตรวจ: ดู `git log` ของ `app/` (ฐาน 8a = 03
 หลักฐาน: PG RED 6 ล้ม → GREEN 21 ผ่าน (`evidence/dev8b/h1-red.log`, `h1-green.log`) · เคสค่าคงที่ "full ⇒ เขียนไม่ได้" วนทุกขั้น×ทั้งสองชุด · probe HTTP 7.1-7.7 ผ่าน (49/0) · vitest+PG 1069 ผ่าน · check:secrets exit 0 · tsc 0 · lint 0 error.
 **L1:** ไม่แก้ (บันทึก OPEN-QUESTIONS 8b-7 — เปลี่ยนค่าเริ่มเป็น 0 อาจกระทบฉากเครื่องชั่งนอก LabBench ต้องให้ UX ตัดสิน).
 ให้ QA ตรวจรอบ 2: คัดลอก `evidence/qa-dev8/qa-close-early.integration.test.ts.txt` ไปรันซ้ำ (ควรได้ ACCEPTED → REJECTED) · ผลรัน e2e/load-sim/build ดูตารางใน RESULT.md ส่วน "แก้ตาม QA Dev 8 รอบ 1".
+
+# QA Dev 8 (8a+8b) อิสระ รอบ 2 — มะลิ·QA · lens execution · HEAD b98fdb5 · **อนุมัติ**
+
+ตรวจในเครื่องเท่านั้น ไม่ได้แก้โค้ดแอป ไม่ใช่สิทธิ์ push/deploy
+
+**H1 ปิดแล้ว** — รัน probe ของ QA รอบ 1 (`evidence/qa-dev8/qa-close-early.integration.test.ts.txt`) ใน git worktree แยกที่ scratch ทั้งสองรุ่น:
+- 7644fea (ก่อนแก้): P1 B บันทึก/ส่งตามเฉลย **ACCEPTED** ได้ 10/10 · P2 ส่งชุดก่อนเรียนระหว่างด่าน 1 ACCEPTED
+- b98fdb5 (HEAD): P1 B **REJECTED "หมดเวลาสอบแล้ว"** ทั้งร่างและส่ง แถว B = 0/10 by timeout · P2 REJECTED · คนเข้าสายหลังจบเกม refused room-closed · ขอบเวลา +2.5 วิรับ / +3.5 วิปฏิเสธ คงเดิม
+- RED ของ Dev ทำซ้ำเอง: คัดลอกเทสต์ HEAD (`exam-clock.integration.test.ts`, `store/exam-clock.test.ts`) ไปรันบน 7644fea → **7 ล้ม** (PG 6 + mock 1) · บน HEAD ผ่านครบ
+- อ่าน diff: `examClosed = examPassed || examExpired` ใช้ทั้ง save/submit/getExamState/getExamResult/getSnapshot; phase เดินหน้าอย่างเดียว (`PHASE_ORDER[i+1]`) จึงเปิดชุดที่ปิดแล้วกลับไม่ได้; เทสต์เดิม 2 จุดที่ปรับ (pg-store, secrets) เปลี่ยนตามพฤติกรรมที่ H1 สั่ง ไม่ได้ลดสิ่งที่ตรวจ (secrets ยังตรวจ dump ฐานหลังเล่นครบ)
+
+ผลรันเอง (log ใน `evidence/qa-dev8-r2/`):
+- `TEST_DATABASE_URL=postgres://postgres@127.0.0.1:54329/postgres npx vitest run` → 45 ไฟล์ 1070 ผ่าน 2 skip (skip เดิมใน core; +3 คือ probe QA)
+- `tsc --noEmit` exit 0 · `eslint .` 0 error
+- `npm run check:secrets` exit 0 (66 ไฟล์ ไม่พบเนื้อหาลับ)
+- `npx tsx evidence/dev8b/qa-http-probe.ts` → **49 ผ่าน 0 ล้ม** (7.2/7.3 = 403 "หมดเวลาสอบแล้ว" ผ่าน HTTP จริง)
+- e2e mock (next dev :3130, 360×800): dev8b-exam-clock, join-exam, full-route, dev3-results exit 0 ทั้งหมด
+- load-sim: อ่าน `evidence/dev8b/h1-load-sim-100.json` (generatedAt หลัง commit แก้) peak 82/100, Realtime 53/100, conn 104/200 ตรงกับที่รายงาน
+
+ค้าง (ไม่ขวาง ส่งเจ้าของ/CTO): OPEN-QUESTIONS 8b-2 (คำตอบสุดท้ายที่ยังไม่บันทึกหายเมื่อครูข้ามขั้น), 8b-7/L1 `--mass:2.338` (UX), 8b-3 ไม่มีช่องเวลาหน้าครู/จอ · ไม่ได้ตรวจ: Supabase จริง, Safari/iOS
