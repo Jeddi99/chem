@@ -37,12 +37,21 @@ const check = async (page, label) => {
   assert.deepEqual(problems, [], `${label}: ${problems.join(" | ")}`);
 };
 
-/** แก้เวลาเริ่มสอบในที่เก็บ mock (จำลองเวลาผ่านไป) แล้วรีเฟรช */
+/**
+ * จำลองเวลาผ่านไปของนาฬิกาสอบรวมทั้งห้อง (Dev 8b): ย้อนจุดเริ่มนาฬิกาของห้อง (rooms[*].examOpenedAtMs.pre/post) ให้ผ่านไป elapsedSec วินาทีแล้วรีเฟรช
+ * (numberMarker คงไว้เพื่อให้สคริปต์เดิมเรียกได้ — นาฬิกาเป็นของทั้งห้อง ไม่ใช่ของผู้เล่นรายคนอีกแล้ว)
+ */
 const setExamElapsed = async (page, numberMarker, elapsedSec) => {
   await page.evaluate(
     ([marker, sec]) => {
+      void marker;
       const db = window.__chemcraftMock.mockInternals.readDb();
-      for (const [key, e] of Object.entries(db.exams)) if (key.includes(marker) && e.startedAtMs && !e.submittedAtMs) e.startedAtMs = Date.now() - sec * 1000;
+      for (const room of Object.values(db.rooms)) {
+        const o = room.examOpenedAtMs;
+        if (!o) continue;
+        const key = room.phase === "posttest" ? "post" : "pre";
+        if (o[key] !== undefined) o[key] = Date.now() - sec * 1000;
+      }
       window.__chemcraftMock.mockInternals.writeDb(db);
     },
     [numberMarker, elapsedSec],
@@ -201,7 +210,7 @@ await dev.next(); // → สอบก่อนเรียน
 await step("สอบ 1 หน้าก่อนเริ่ม: บอกกติกา 10 ข้อ 10 นาที ไม่เห็นเฉลย/คะแนน", async () => {
   await A.waitForSelector('[data-testid="exam-intro"]');
   const t = await bodyText(A);
-  for (const s of ["สอบก่อนเรียน", "10 ข้อ เลือกตอบ 4 ตัวเลือก ข้อละ 1 คะแนน", "เวลา 10 นาที เริ่มนับเมื่อกด เริ่มสอบ", "กลับมาแก้คำตอบได้ ก่อนกดส่ง", "ระบบไม่แสดงเฉลยและคะแนนหลังส่ง", "ลำดับข้อและตัวเลือกของแต่ละเครื่องไม่เหมือนกัน"]) assert.ok(t.includes(s), `ไม่พบ: ${s}`);
+  for (const s of ["สอบก่อนเรียน", "10 ข้อ เลือกตอบ 4 ตัวเลือก ข้อละ 1 คะแนน", "เวลา 10 นาที นับพร้อมกันทั้งห้องตั้งแต่ครูเปิดสอบ", "กลับมาแก้คำตอบได้ ก่อนกดส่ง", "ระบบไม่แสดงเฉลยและคะแนนหลังส่ง", "ลำดับข้อและตัวเลือกของแต่ละเครื่องไม่เหมือนกัน"]) assert.ok(t.includes(s), `ไม่พบ: ${s}`);
   assert.equal(await A.locator('[data-testid="exam-timer"]').count(), 0, "ยังไม่เริ่ม ต้องไม่มีตัวนับเวลา");
   await shot(A, "02-test-1");
   await check(A, "สอบ intro");
@@ -305,6 +314,10 @@ await step("สอบ 7 หมดเวลา: ระบบส่งคำตอ
   await B.goto(`${BASE}/?device=b`);
   await B.waitForSelector('[data-testid="exam-intro"]');
   await B.click('[data-testid="exam-start"]');
+  // นาฬิกาเป็นของทั้งห้อง: ตอนนี้เหลือไม่ถึงนาทีจากขั้นก่อนหน้า → ย้อนให้ห้องเพิ่งเปิดสอบ (เหลือ ~9:55) ก่อนให้ B ตอบ
+  await setExamElapsed(B, "|15|pre", 5);
+  await B.reload();
+  await B.waitForSelector('[data-testid="exam-question"]');
   for (let i = 0; i < 8; i++) {
     await B.click('[data-testid="exam-opt-1"]');
     if (i < 7) await B.click('[data-testid="exam-next"]');

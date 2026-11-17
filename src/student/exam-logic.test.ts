@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { gradeExam, TEST_ITEMS } from "@/core/server";
 import type { ExamAnswer } from "@/core";
 import type { ExamState } from "@/store";
-import { answeredCount, chosenOption, EXAM_DURATION_MS, examEndsAtMs, examFormFor, examSeed, examViewOf, formatMmSs, isLowTime, splitNoBreak, unansweredPositions, withAnswer } from "./exam-logic";
+import { answeredCount, chosenOption, EXAM_DURATION_MS, examDeadlineMs, examEndsAtMs, examFormFor, examSeed, examViewOf, formatMmSs, isLowTime, splitNoBreak, unansweredPositions, withAnswer } from "./exam-logic";
 
 const state = (over: Partial<ExamState> = {}): ExamState => ({ phase: "pre", startedAtMs: null, answers: [], cursor: 0, submittedAtMs: null, submittedBy: null, ...over });
 
@@ -65,10 +65,19 @@ describe("คำตอบ", () => {
 });
 
 describe("เวลา 10 นาที", () => {
-  it("เริ่มนับเมื่อกดเริ่ม: ยังไม่เริ่ม = ไม่มีเวลาหมด; เริ่มแล้ว = +10 นาที", () => {
+  it("ทางถอย (ห้องเก่าไม่มีนาฬิกาของห้อง): เริ่มนับเมื่อกดเริ่ม — ยังไม่เริ่ม = ไม่มีเวลาหมด; เริ่มแล้ว = +10 นาที", () => {
     expect(EXAM_DURATION_MS).toBe(600_000);
     expect(examEndsAtMs(null)).toBeNull();
     expect(examEndsAtMs(1_000)).toBe(601_000);
+    expect(examDeadlineMs(null, null)).toBeNull();
+    expect(examDeadlineMs(null, 1_000)).toBe(601_000);
+  });
+
+  it("นาฬิกาของห้อง (Dev 8b): เวลาหมด = จุดสิ้นสุดของห้อง ไม่ขึ้นกับว่าผู้เล่นกดเริ่มเมื่อไร/ยังไม่ได้กดเริ่ม", () => {
+    const clock = { phase: "pre", startedAtMs: 5_000, endsAtMs: 605_000 } as const;
+    expect(examDeadlineMs(clock, null)).toBe(605_000);
+    expect(examDeadlineMs(clock, 400_000)).toBe(605_000); // กดเริ่มช้า ไม่ได้เวลาเพิ่ม
+    expect(examDeadlineMs(clock, 1)).toBe(605_000);
   });
 
   it("mm:ss และเกณฑ์ใกล้หมดเวลา (เหลือ 1 นาทีลงมา)", () => {

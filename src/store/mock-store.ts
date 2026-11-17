@@ -25,6 +25,7 @@ import {
   missionOfPhase,
 } from "./types";
 import { computeProjectorState, computeStandings } from "./derive";
+import { examAcceptsAt, examClockOf, finalizeExamAtDeadline } from "./exam-clock";
 import { openHint as openHintOp, peekHint as peekHintOp } from "./hint-ops";
 import type { HintContext } from "./hint-ops";
 import { MOCK_LOCK_NAME, mockLockMode, withMockLock } from "./mock-lock";
@@ -62,6 +63,8 @@ interface MockRoom {
   closing: { mission: MissionId; endsAtMs: number } | null;
   createdAtMs: number;
   projector?: ProjectorView;
+  /** จุดเริ่มนาฬิกาสอบของห้อง (เวลา = Date.now() ของ mock ตอนครูเปิดขั้นสอบ) เก็บถาวรต่อชุด — ไม่มี = ห้องเก่า ไม่บังคับเวลา */
+  examOpenedAtMs?: Partial<Record<ExamPhaseId, number>>;
 }
 interface MockPlayer {
   roomId: string;
@@ -332,6 +335,8 @@ function toRoomState(db: MockDb, r: MockRoom): RoomState {
 }
 
 function roomStateOf(r: MockRoom, joinedCount: number): RoomState {
+  const examPhase: ExamPhaseId | null = r.phase === "pretest" ? "pre" : r.phase === "posttest" ? "post" : null;
+  const opened = examPhase ? r.examOpenedAtMs?.[examPhase] : undefined;
   return {
     id: r.id,
     pin: r.pin,
@@ -342,6 +347,7 @@ function roomStateOf(r: MockRoom, joinedCount: number): RoomState {
     joinedCount,
     full: joinedCount >= ROOM_CAPACITY,
     serverNowMs: Date.now(),
+    ...(examPhase && opened !== undefined ? { examClock: examClockOf(examPhase, opened) } : {}),
     projector: r.projector ? { ...r.projector } : { mode: "auto" },
     createdAtMs: r.createdAtMs,
   };
@@ -367,6 +373,24 @@ function standingsFor(db: MockDb, roomId: string, player: PlayerRef): Standings 
 
 function defaultExam(phase: ExamPhaseId): ExamState {
   return { phase, startedAtMs: null, answers: [], cursor: 0, submittedAtMs: null, submittedBy: null };
+}
+
+/** จุดสิ้นสุดของชุดนี้ตามจุดเริ่มนาฬิกาของห้อง (null = ห้องเก่า/ยังไม่เปิดขั้น → ไม่บังคับเวลา) */
+function examEndsOf(roomId: string, phase: ExamPhaseId): number | null {
+  const opened = getRecord<MockRoom>("room", roomId)?.examOpenedAtMs?.[phase];
+  return opened === undefined ? null : examClockOf(phase, opened).endsAtMs;
+}
+
+/**
+ * เลยเวลา + เผื่อ 3 วินาที: ไม่รับร่าง/คำตอบใหม่ (โยนข้อผิดพลาด) แต่ปิดร่างที่ค้างให้ตามที่เลือกไว้ก่อน — กติกาเดียวกับ PgStore
+ * (mock ไม่มีเซิร์ฟเวอร์จริง เวลา = Date.now() ของเครื่องที่รัน mock จึงใช้ทดสอบ/สาธิตในเครื่องเท่านั้น)
+ */
+function rejectIfExamExpired(roomId: string, phase: ExamPhaseId, key: string): void {
+  const ends = examEndsOf(roomId, phase);
+  if (ends === null || examAcceptsAt(ends, Date.now())) return;
+  const e = getRecord<ExamState>("exam", key);
+  if (e && e.submittedAtMs === null) putRecord("exam", key, finalizeExamAtDeadline(e, ends));
+  throw new Error("หมดเวลาสอบแล้ว");
 }
 
 // ───────── คำใบ้แลกคะแนน (การ์ด Dev 7b) ─────────
@@ -458,6 +482,9 @@ const teacher: TeacherOps = {
       if (cur && !room.closedMissions.includes(cur)) closeMissionInDb(db, room, cur, Date.now());
       const i = PHASE_ORDER.indexOf(room.phase);
       if (i >= 0 && i < PHASE_ORDER.length - 1) room.phase = PHASE_ORDER[i + 1];
+      // จุดเริ่มนาฬิกาสอบ: เวลาตอนครูเปิดขั้นสอบ เก็บถาวรต่อชุด (เหมือน rooms.pretest_opened_at/posttest_opened_at ของ PgStore)
+      if (room.phase === "pretest") room.examOpenedAtMs = { ...room.examOpenedAtMs, pre: Date.now() };
+      if (room.phase === "posttest") room.examOpenedAtMs = { ...room.examOpenedAtMs, post: Date.now() };
       room.closing = null;
       room.projector = { mode: "auto" };
       return toRoomState(db, room);
@@ -704,7 +731,15 @@ export const mockStore: GameStore = {
 
   async getExamState(session, phase) {
     await ensureMigrated();
-    const e = getRecord<ExamState>("exam", ek(session.roomId, session.studentNumber, phase));
+    const key = ek(session.roomId, session.studentNumber, phase);
+    const e = getRecord<ExamState>("exam", key);
+    // เปิดหน้าสอบ/รีเฟรชหลังหมดเวลา: ร่างที่ค้างถูกปิดเป็น "หมดเวลา" ตามคำตอบที่บันทึกไว้ (เหมือน PgStore)
+    const ends = examEndsOf(session.roomId, phase);
+    if (e && ends !== null && e.submittedAtMs === null && !examAcceptsAt(ends, Date.now())) {
+      const done = finalizeExamAtDeadline(e, ends);
+      putRecord("exam", key, done);
+      return structuredClone(done);
+    }
     return structuredClone(e ?? defaultExam(phase));
   },
 
@@ -712,6 +747,7 @@ export const mockStore: GameStore = {
     if (legacyPending()) await ensureMigrated();
     const key = ek(session.roomId, session.studentNumber, phase);
     const cur = getRecord<ExamState>("exam", key) ?? defaultExam(phase);
+    rejectIfExamExpired(session.roomId, phase, key);
     if (cur.submittedAtMs !== null) return structuredClone(cur);
     const next: ExamState = { ...cur, ...patch, phase };
     if (patch.startedAtMs !== undefined && cur.startedAtMs !== null) next.startedAtMs = cur.startedAtMs; // เริ่มแล้วห้ามเริ่มใหม่
@@ -723,6 +759,7 @@ export const mockStore: GameStore = {
     if (legacyPending()) await ensureMigrated();
     const key = ek(session.roomId, session.studentNumber, phase);
     const cur = getRecord<ExamState>("exam", key) ?? defaultExam(phase);
+    rejectIfExamExpired(session.roomId, phase, key);
     if (cur.submittedAtMs !== null) return structuredClone(cur);
     const next: ExamState = { ...cur, submittedAtMs: Date.now(), submittedBy: by };
     putRecord("exam", key, next);

@@ -116,9 +116,9 @@ export function nowHeading(room: Pick<RoomState, "phase" | "closedMissions" | "c
     case "lobby":
       return { title: "รอผู้เล่นเข้าห้อง", pill: null };
     case "pretest":
-      return { title: "สอบก่อนเรียน", pill: { text: "กำลังสอบ (คนละ 10 นาที)", className: "info", check: false } };
+      return { title: "สอบก่อนเรียน", pill: { text: "กำลังสอบ (ทั้งห้อง 10 นาที)", className: "info", check: false } };
     case "posttest":
-      return { title: "สอบหลังเรียน", pill: { text: "กำลังสอบ (คนละ 10 นาที)", className: "info", check: false } };
+      return { title: "สอบหลังเรียน", pill: { text: "กำลังสอบ (ทั้งห้อง 10 นาที)", className: "info", check: false } };
     case "closed":
       return { title: "จบเกมแล้ว", pill: { text: "ปิดสอบหลังเรียนแล้ว", className: "ok", check: true } };
     default:

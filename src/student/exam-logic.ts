@@ -4,7 +4,7 @@
  */
 import { buildExamForm } from "@/core";
 import type { ExamAnswer, ExamForm, OptionId } from "@/core";
-import { EXAM_DURATION_MS, type ExamPhaseId, type ExamState } from "@/store";
+import { EXAM_DURATION_MS, type ExamClock, type ExamPhaseId, type ExamState } from "@/store";
 
 export { EXAM_DURATION_MS };
 
@@ -37,7 +37,10 @@ export function answeredCount(form: ExamForm, answers: readonly ExamAnswer[]): n
   return form.items.length - unansweredPositions(form, answers).length;
 }
 
-/** เวลาที่ตัวนับจะหมด (null = ยังไม่กดเริ่ม) */
+/** เวลาที่ตัวนับจะหมด (null = ไม่รู้): นาฬิกาของห้อง (เวลาเซิร์ฟเวอร์ ทุกเครื่องหมดพร้อมกัน) ถ้ามี ไม่งั้น (ห้องเก่าที่ไม่มีนาฬิกา) นับจากที่ผู้เล่นกดเริ่ม */
+export const examDeadlineMs = (clock: ExamClock | null, startedAtMs: number | null): number | null => (clock ? clock.endsAtMs : examEndsAtMs(startedAtMs));
+
+/** เวลาที่ตัวนับจะหมดแบบเดิม (นับจากที่ผู้เล่นกดเริ่ม) — ใช้เป็นทางถอยสำหรับห้องที่ไม่มีนาฬิกาของห้อง (null = ยังไม่กดเริ่ม) */
 export const examEndsAtMs = (startedAtMs: number | null): number | null => (startedAtMs === null ? null : startedAtMs + EXAM_DURATION_MS);
 
 /** เหลือไม่ถึงหนึ่งนาที → ตัวนับเปลี่ยนเป็นสีส้มตัวหนา (ไม่มีเสียง/สั่น) */

@@ -7,12 +7,13 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { ExamForm } from "@/core";
+import { EXAM_GRACE_MS, examClockForRoom } from "@/store";
 import type { ExamPhaseId, ExamState } from "@/store";
 import { Icon } from "@/ui/icons";
 import type { IconName } from "@/ui/icons";
 import { WaitArtCheck } from "@/ui/wait-art";
 import { useStudent } from "../context";
-import { answeredCount, chosenOption, examEndsAtMs, examFormFor, examViewOf, formatMmSs, isLowTime, splitNoBreak, unansweredPositions, withAnswer } from "../exam-logic";
+import { answeredCount, chosenOption, examDeadlineMs, examFormFor, examViewOf, formatMmSs, isLowTime, splitNoBreak, unansweredPositions, withAnswer } from "../exam-logic";
 import { useRemainingSec } from "../hooks";
 import { BIG_BTN_STYLE, MID_BTN_STYLE } from "../ui";
 
@@ -23,11 +24,12 @@ export function ExamScreen({ phase }: { phase: ExamPhaseId }) {
 }
 
 function ExamInner({ phase }: { phase: ExamPhaseId }) {
-  const { store, session, now } = useStudent();
+  const { store, session, room, now } = useStudent();
   const form = useMemo(() => examFormFor(session.roomId, session.studentNumber, phase), [session.roomId, session.studentNumber, phase]);
   const [exam, setExam] = useState<ExamState | null>(null);
   const [showSummary, setShowSummary] = useState(false);
   const [sheet, setSheet] = useState(false);
+  const [retry, setRetry] = useState(0);
   const autoSubmitted = useRef(false);
 
   useEffect(() => {
@@ -41,17 +43,55 @@ function ExamInner({ phase }: { phase: ExamPhaseId }) {
     };
   }, [store, session, phase]);
 
-  const remaining = useRemainingSec(examEndsAtMs(exam?.startedAtMs ?? null), now);
+  // นาฬิกาสอบของทั้งห้อง (เวลาเซิร์ฟเวอร์ ปรับด้วย now() ของ StudentProvider) — ไม่เริ่มใหม่เมื่อรีเฟรช ทุกเครื่องหมดพร้อมกัน
+  // ห้องเก่าที่ไม่มีนาฬิกาของห้อง: ถอยกลับไปนับจากเวลาที่ผู้เล่นกดเริ่ม (พฤติกรรมเดิม)
+  const endsAt = examDeadlineMs(examClockForRoom(room, phase), exam?.startedAtMs ?? null);
+  const remaining = useRemainingSec(endsAt, now);
 
-  // หมดเวลา → ระบบส่งคำตอบที่ตอบไว้ให้ (รวมกรณีรีเฟรชหลังหมดเวลาไปแล้ว)
+  /** ส่งอัตโนมัติรอบถัดไปใน 2 วินาที (เน็ตสะดุด/ยังอยู่ในช่วงเผื่อ) · ส่งเอง: แค่ปลดล็อกให้กดส่งใหม่ได้ */
+  const retryLater = (auto: boolean) => {
+    if (!auto) {
+      autoSubmitted.current = false;
+      return;
+    }
+    window.setTimeout(() => {
+      autoSubmitted.current = false;
+      setRetry((n) => n + 1);
+    }, 2000);
+  };
+  /**
+   * ส่งไม่สำเร็จ (เซิร์ฟเวอร์ปฏิเสธเพราะเลยเวลา หรือเน็ตสะดุด): อ่านสถานะจริงจากเซิร์ฟเวอร์ — ส่งแล้ว/ถูกปิดให้เมื่อหมดเวลา = แสดงตามนั้น
+   * เลยเวลา + เผื่อ 3 วินาทีแล้วแต่เซิร์ฟเวอร์ไม่มีแถว (ไม่เคยตอบอะไร) = แสดงหน้าหมดเวลา (ค่าว่างทุกข้อ) · ยังไม่เลยเวลา/อ่านไม่ได้ = ลองส่งใหม่
+   */
+  const recoverFromFailedSend = (auto: boolean) => {
+    void store.getExamState(session, phase).then(
+      (s) => {
+        if (s.submittedAtMs !== null) {
+          setSheet(false);
+          setExam(s);
+        } else if (endsAt !== null && now() > endsAt + EXAM_GRACE_MS) {
+          setSheet(false);
+          setExam({ ...s, submittedAtMs: endsAt, submittedBy: "timeout" });
+        } else retryLater(auto);
+      },
+      () => retryLater(auto),
+    );
+  };
+
+  // หมดเวลา → ระบบส่งคำตอบที่ตอบไว้ให้ (รวมกรณีรีเฟรชหลังหมดเวลาไปแล้ว — เซิร์ฟเวอร์ปิดร่างให้เองถ้าเลยเวลา)
   useEffect(() => {
     if (!exam || exam.submittedAtMs !== null || remaining !== 0 || autoSubmitted.current) return;
     autoSubmitted.current = true;
-    void store.submitExam(session, phase, "timeout").then((s) => {
-      setSheet(false);
-      setExam(s);
-    });
-  }, [exam, remaining, store, session, phase]);
+    void store.submitExam(session, phase, "timeout").then(
+      (s) => {
+        setSheet(false);
+        setExam(s);
+      },
+      () => recoverFromFailedSend(true),
+    );
+    // recoverFromFailedSend อ่านค่าล่าสุดของ endsAt/now ผ่านการปิดล้อมของรอบ render นี้ — ใส่ retry เพื่อลองใหม่
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [exam, remaining, store, session, phase, retry]);
 
   if (!exam) {
     return (
@@ -64,19 +104,31 @@ function ExamInner({ phase }: { phase: ExamPhaseId }) {
     );
   }
 
-  /** บันทึกร่าง: อัปเดตหน้าจอทันที แล้วเขียนลงที่เก็บ (adopt = ใช้ค่าที่ที่เก็บคืนมา เช่นเวลาเริ่ม) */
+  /** บันทึกร่าง: อัปเดตหน้าจอทันที แล้วเขียนลงที่เก็บ (adopt = ใช้ค่าที่ที่เก็บคืนมา เช่นเวลาเริ่ม) — เซิร์ฟเวอร์ปฏิเสธ (หมดเวลา) = ตัวนับเวลา/การส่งอัตโนมัติจัดการต่อ */
   const saveDraft = (patch: Partial<Pick<ExamState, "startedAtMs" | "answers" | "cursor">>, adopt = false) => {
     setExam((p) => (p && p.submittedAtMs === null ? { ...p, ...patch } : p));
-    void store.saveExamDraft(session, phase, patch).then((saved) => {
-      if (adopt) setExam(saved);
-    });
+    void store.saveExamDraft(session, phase, patch).then(
+      (saved) => {
+        if (adopt) setExam(saved);
+      },
+      () => {
+        // เลยเวลา (เซิร์ฟเวอร์ไม่รับ) หรือเน็ตสะดุด: อ่านสถานะจริงมาแสดง — ถ้าเซิร์ฟเวอร์ปิดร่างให้แล้วจะเห็นหน้าหมดเวลา
+        void store.getExamState(session, phase).then(
+          (s) => setExam((p) => (p && p.submittedAtMs === null && s.submittedAtMs !== null ? s : p)),
+          () => undefined,
+        );
+      },
+    );
   };
   const submit = () => {
     autoSubmitted.current = true;
-    void store.submitExam(session, phase, "player").then((s) => {
-      setSheet(false);
-      setExam(s);
-    });
+    void store.submitExam(session, phase, "player").then(
+      (s) => {
+        setSheet(false);
+        setExam(s);
+      },
+      () => recoverFromFailedSend(false),
+    );
   };
 
   const cursor = Math.min(Math.max(exam.cursor, 0), form.items.length - 1);
@@ -251,7 +303,7 @@ function HeadBar({ label, classroom, studentNumber }: { label: string; classroom
 function Intro({ phase, classroom, studentNumber, onStart }: { phase: ExamPhaseId; classroom: string; studentNumber: number; onStart: () => void }) {
   const rules: Array<[IconName, string]> = [
     ["list", "10 ข้อ เลือกตอบ 4 ตัวเลือก ข้อละ 1 คะแนน"],
-    ["clock", "เวลา 10 นาที เริ่มนับเมื่อกด เริ่มสอบ"],
+    ["clock", "เวลา 10 นาที นับพร้อมกันทั้งห้องตั้งแต่ครูเปิดสอบ"],
     ["pencil", "กลับมาแก้คำตอบได้ ก่อนกดส่ง"],
     ["lock", "ระบบไม่แสดงเฉลยและคะแนนหลังส่ง"],
   ];

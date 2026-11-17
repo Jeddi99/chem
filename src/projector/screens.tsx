@@ -316,7 +316,7 @@ function StatPanel({ model, state, nowMs, offsetMs, smooth }: { model: ProgressM
         <section className="panel stat" aria-live="polite">
           <h2>ส่งข้อสอบแล้ว</h2>
           <StatBig model={model} unit="คน" />
-          <p>สอบ 10 ข้อ ให้เวลาคนละ 10 นาที</p>
+          <p>สอบ 10 ข้อ ให้เวลาทั้งห้อง 10 นาที นับตั้งแต่ครูเปิดสอบ</p>
           <span className="pill info">
             <PenIcon size={30} stroke={2.2} />
             {model.examPhase === "pre" ? "กำลังสอบก่อนเรียน" : "กำลังสอบหลังเรียน"}
