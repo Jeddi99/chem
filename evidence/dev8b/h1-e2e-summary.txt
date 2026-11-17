@@ -1,0 +1,23 @@
+dev server up: 0
+full-route-360x800 exit 0
+join-exam-360x800 exit 0
+dev8b-exam-clock-360x800 exit 0
+dev3-results-360x800 exit 0
+dev3-teacher-360x800 exit 0
+dev3-session-360x800 exit 0
+dev7d-teacher-360x800 exit 0
+dev7b-hints-360x800 exit 0
+dev7c-results-360x800 exit 0
+dev5-closing-bar-360x800 exit 0
+dev6-leave-360x800 exit 0
+play-360x800 exit 0
+missions-1-2-360x800 exit 0
+missions-3-4-360x800 exit 0
+dev3-projector-360x800 exit 0
+dev4-xray-on-360x800 exit 1
+dev4-xray-off-360x800 exit 0
+full-route-320x700 exit 0
+join-exam-320x700 exit 0
+dev8b-exam-clock-320x700 exit 0
+dev7b-hints-320x700 exit 0
+dev7c-results-320x700 exit 0
