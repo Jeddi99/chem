@@ -160,3 +160,14 @@ A เข้าห้อง+รอ+เข้าสาย · B สอบ · C ด�
 - รอบแรกของการ์ดนี้หมดงบ (60 ครั้ง) หลังเขียนโค้ดหลักและ commit WIP; รอบสองแก้ e2e ที่เขียนค้างไว้ (บล็อกซ้ำ + ผู้เล่นคนที่สองต้องใช้ `device` อื่นในบริบทเดียวกัน ไม่งั้นเข้าห้องซ้ำเป็นคนเดิมแล้วไม่เจอ `#pin-input`) แล้วรันชุดตรวจสุดท้ายด้วย `evidence/dev5/run-final.sh`
 - ที่ยังไม่ทำ/เปิดไว้: ไม่ได้ทดสอบกับโปรแกรมอ่านจอจริง · แถบโผล่ครั้งแรกดันเนื้อหา 48 px หนึ่งครั้ง (ตั้งใจ ดู RESULT) · ชุด PostgreSQL ไม่ได้รัน (ไม่แตะฝั่งเซิร์ฟเวอร์)
 - ข้อควรรู้เครื่องมือ: heredoc เข้า python ถูกบล็อก (แก้ไฟล์ด้วย patch/write_file) · `dev3-session.mjs` ต้องรัน dev server ด้วย `TEACHER_CODE=chem-demo-2026` · `next build` กับ `next dev` ใช้ `.next` ร่วมกัน (หยุด dev ก่อน build)
+
+---
+
+# PROGRESS — Dev 6 ปุ่ม "กลับไปหน้าแรก" ที่หน้าจบเกม (การ์ด t_2a97d27d) — ปิดงาน รอ QA
+
+**เสร็จและ commit local** (ไม่ push): ปุ่มรองใต้ปุ่มเฉลยที่หน้าจบเกมที่เดียว → หน้าต่างยืนยัน (`ConfirmSheet` เดิม แบบ `modal`: โฟกัสถูกกัก, Esc = อยู่ต่อ, คืนโฟกัสที่ปุ่ม, คืนตำแหน่งเลื่อน) → ยืนยันแล้ว `leave()` เดิม (ล้างเฉพาะ session ใน localStorage ไม่แตะที่เก็บ/ไม่ปลดเลขที่) → หน้า PIN (ตัด `?pin=` จากที่อยู่)
+- โค้ด: `src/student/{modal-dialog.ts (ใหม่), leave-room.test.ts (ใหม่)}` · แก้ `screens/FinishScreen.tsx`, `lab/parts.tsx` (`ConfirmSheet` + `useOverlayLock` พารามิเตอร์เลือกเปิด ค่าเริ่มต้นเดิม), `finish-logic.ts` (`LEAVE_ROOM`), `join-logic.ts` (`urlWithoutPin`), `StudentApp.tsx` (`onLeave`) · `e2e/dev6-leave.mjs` · หลักฐาน `evidence/dev6/` · RESULT.md ส่วน Dev 6
+- ไม่เพิ่ม method ใน `GameStore` (การออกเป็นเรื่องของเครื่อง) — mock และ Supabase ใช้ทางเดียวกัน
+- บั๊กที่เจอระหว่างทำและแก้แล้ว: โฟกัสไม่กลับที่ปุ่มหลังปิดหน้าต่าง เพราะ `inert` บนพื้นหลังทำให้ปุ่มเสียโฟกัสก่อน effect ของหน้าต่างอ่าน `document.activeElement` → ส่งปุ่มผ่าน `returnFocusTo` (ref) แทน
+- ที่ยังไม่ทำ/เปิดไว้: Supabase จริงและชุด PG ไม่ได้รัน · ไม่ได้ลองโปรแกรมอ่านจอ/Safari · หัวข้อหน้าต่างเป็นข้อความที่เพิ่มเอง
+- ข้อควรรู้เครื่องมือ: `execute_code` และคำสั่งลบแบบ recursive ถูกบล็อกในโหมดไม่มีผู้ใช้ (เขียนไฟล์ด้วย patch/write_file, เขียนหลักฐานทับของเดิมแทนการลบ) · `e2e/dev6-leave.mjs` ต้องรัน dev server ด้วย `TEACHER_CODE=chem-demo-2026` (ส่วน Export ใช้ครูจริง)
