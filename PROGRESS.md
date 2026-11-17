@@ -150,3 +150,13 @@ A เข้าห้อง+รอ+เข้าสาย · B สอบ · C ด�
 - รอบแรกของการ์ดนี้หมดงบ (60 ครั้ง) หลังโค้ดเสร็จ; รอบสองทำส่วนที่เหลือ: ภาพเทียบแบบ, ทำให้ธงปิดตัดโค้ดออกจาก build จริง (ดูข้อสังเกต Turbopack ใน RESULT), แก้ e2e ให้รอปุ่มที่เป็น lazy chunk, รันชุดตรวจสุดท้าย
 - ที่ยังไม่ทำ/เปิดไว้: Playwright บน production build ธงเปิด (สคริปต์ใช้ /dev) · ชุด PostgreSQL รอบนี้ไม่ได้รัน (ไม่แตะฝั่งเซิร์ฟเวอร์)
 - ข้อควรรู้เครื่องมือ: heredoc เข้า python ถูกบล็อก (เขียนไฟล์ด้วย write_file แทน) · งบ 60 iteration ต่อรอบ ต้องรวมคำสั่งเป็นสคริปต์ (`evidence/dev4/run-final.sh`, `run-on.sh`)
+
+---
+
+# PROGRESS — Dev 5 ครูปิดด่าน แถบเล็กแทนหน้านับถอยหลังเต็มจอ (การ์ด t_6b286e65) — ปิดงาน รอ QA
+
+**เสร็จและ commit local** (ไม่ push): ระหว่างครูนับ 30 วินาที ผู้เล่นอยู่หน้าเดิมทุกหน้า เห็นแถบเล็กด้านบน (`ClosingBanner` เดิม) ที่เดียวผ่าน `ClosingFrame` ครอบ `Router` · ลบหน้านับถอยหลังเต็มจอ/`backToLab`/สถานะ `countdown`/CSS `.cd` · เทสต์ใหม่ `closing-logic.test.ts` 6 ข้อ · `e2e/dev5-closing-bar.mjs` (รายหน้า + นับจริง 30 วินาที) · ปรับ `full-route.mjs`/`dev3-session.mjs` · หลักฐาน `evidence/dev5/` · RESULT.md ส่วน Dev 5
+- โค้ด: `src/student/{ClosingFrame.tsx,closing-logic.ts,closing-logic.test.ts}` · แก้ `StudentApp.tsx` (Router), `between-logic.ts`, `screens/BetweenScreen.tsx`, `lab/parts.tsx`, หน้า lab/ด่าน 1 (ลบ prop `closing`), `xray/*` (portal ไป `#stu-body`), `styles/student.css`
+- รอบแรกของการ์ดนี้หมดงบ (60 ครั้ง) หลังเขียนโค้ดหลักและ commit WIP; รอบสองแก้ e2e ที่เขียนค้างไว้ (บล็อกซ้ำ + ผู้เล่นคนที่สองต้องใช้ `device` อื่นในบริบทเดียวกัน ไม่งั้นเข้าห้องซ้ำเป็นคนเดิมแล้วไม่เจอ `#pin-input`) แล้วรันชุดตรวจสุดท้ายด้วย `evidence/dev5/run-final.sh`
+- ที่ยังไม่ทำ/เปิดไว้: ไม่ได้ทดสอบกับโปรแกรมอ่านจอจริง · แถบโผล่ครั้งแรกดันเนื้อหา 48 px หนึ่งครั้ง (ตั้งใจ ดู RESULT) · ชุด PostgreSQL ไม่ได้รัน (ไม่แตะฝั่งเซิร์ฟเวอร์)
+- ข้อควรรู้เครื่องมือ: heredoc เข้า python ถูกบล็อก (แก้ไฟล์ด้วย patch/write_file) · `dev3-session.mjs` ต้องรัน dev server ด้วย `TEACHER_CODE=chem-demo-2026` · `next build` กับ `next dev` ใช้ `.next` ร่วมกัน (หยุด dev ก่อน build)

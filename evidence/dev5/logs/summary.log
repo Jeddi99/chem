@@ -1,0 +1,10 @@
+dev5-closing-bar 360x800 exit=0
+dev5-closing-bar 320x700 exit=0
+full-route 360x800 exit=0
+full-route 320x700 exit=0
+dev3-session exit=0
+ALL-DONE
+dev5-closing-bar xray-on 360x800 exit=0
+dev4-xray on 360x800 exit=0
+dev5-closing-bar xray-on 320x700 exit=0
+dev4-xray on 320x700 exit=0
