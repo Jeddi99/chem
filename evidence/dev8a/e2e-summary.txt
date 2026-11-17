@@ -1,0 +1,4 @@
+dev7b-hints 360x800 exit 0
+dev7c-results 360x800 exit 0
+full-route 360x800 exit 0
+done

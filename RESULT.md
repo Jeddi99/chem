@@ -477,3 +477,24 @@ H1/M1 ตามเกณฑ์ใน `handoffs/DEV3-FIX1-CARD.md`: รัน pro
 | e2e ครู/จอ: dev3-session 24 · dev3-teacher 32 · dev3-results 25 · dev7d-teacher 13 · dev3-projector 16 | ผ่านทุกขั้น ไม่มีขั้นล้ม (projector ไม่ flake รอบนี้) |
 | `npm run load-sim -- --players 100` (mock) | exit 0 · ผ่านทุกเพดาน (82/100 ข้อความ/วินาที, 104/200 การเชื่อมต่อ) |
 - **ยังไม่ได้ตรวจ:** HTTP จริงโหมด supabase ด้วย probe ของ QA · Supabase จริง · ผลกระทบของ `hint_opens` ทั้งห้องต่อ `getStandings` ในโหมด local-pg (QA L2) · Safari/iOS/โปรแกรมอ่านจอ · 100.00 % ห่อบรรทัดที่ 320 (QA L1 — Low ไม่ขวาง ไม่ได้แก้ในรอบนี้)
+
+---
+
+# Dev 8a — เนื้อหาลับออกจาก bundle (การ์ด t_bc738aa3, ส่วน A ของ Dev 8; ต่อจาก WIP 3b003b3) — ไม่มี QA ในการ์ดนี้ (QA รวมที่ 8b)
+หลักฐานทั้งหมดอยู่ที่ `app/evidence/dev8a/` · ส่วน B (นาฬิกาสอบ) ยังไม่ทำ · ไม่ push/deploy
+
+| รายการ | คำสั่ง | ผลจริง |
+|---|---|---|
+| check:secrets GREEN (build โหมด Supabase ENV หลอก แล้วค้น `.next/static` + หน้าเรนเดอร์ล่วงหน้า) | `npm run check:secrets` | exit 0 · สแกน 66 ไฟล์ · ค้น rationale 10 ข้อ + คำใบ้ 99 ข้อความ (ระดับ 3 = 33) + เฉลยวิธีคิด 35 ข้อความ + บริบท 2.338/2.3376 + ตัวระบุ 7 → ไม่พบ (`check-secrets-green.log`) |
+| check:secrets RED (ใส่เนื้อหาลับกลับเข้า `AnswersScreen.tsx` ชั่วคราว แล้ว build) | `node scripts/check-secret-content.mjs` | **exit 1 พบ 148 รายการ** (rationale 10, คำใบ้ระดับ 1/2/3 = 33/33/33, เฉลยวิธีคิด 35, บริบทคำตอบ 3, ตัวระบุ 1) (`check-secrets-red-inject.log`) แล้วย้อนไฟล์ด้วย `git checkout` → GREEN |
+| check:secrets บน build โหมด mock (ไม่มี ENV) | `npm run build && node scripts/check-secret-content.mjs --no-build` | exit 3 "ตรวจไม่ได้ (โหมด mock)" · บันเดิล mock มีสตริงลับ 151 รายการ (ตามที่ออกแบบ) (`check-secrets-on-mock-build.log`) |
+| vitest fixture ของสคริปต์ | `scripts/check-secret-content.test.ts` | 26 ผ่าน (ดึงจากข้อมูลจริง, ใส่กลับแล้วล้มทุกชนิด, \uXXXX/JSON ซ้อน, exit 0/1/2/3) |
+| เทสต์ PG (เนื้อหาลับ) | `TEST_DATABASE_URL=postgres://postgres@127.0.0.1:54329/postgres npx vitest run src/server/secrets.integration.test.ts` | 21 ผ่าน: anon/authenticated อ่าน/เขียนทุกตาราง+คอลัมน์ (รวม exams.score, rooms.phase_opened_at) ไม่ได้ + เรียกฟังก์ชันใน public ไม่ได้ + ฐานข้อมูลไม่มีข้อความลับ · เฉลยด่านก่อนครูปิด = locked (ปลดทีละด่าน) · เฉลยสอบ: ระหว่างสอบก่อนเรียน locked, เลยแล้วคะแนนอย่างเดียว, หลังเรียน locked จนห้องจบเกม, เฉลยรายข้อเมื่อจบเกมเท่านั้น · คำใบ้ข้ามระดับ = refused ไม่มีข้อความ, คำตอบมีเฉพาะระดับที่เปิดของข้อที่เซิร์ฟเวอร์เลือก, ref ปลอมไม่เปลี่ยนข้อ · ทุกเมธอดฝั่งนักเรียนไม่มีสตริงลับ |
+| mutation ของเทสต์ PG | ถอดเกต getMissionAnswer / getExamResult (2 จุด) / ระดับคำใบ้ + `grant select on exams to anon` | **9 เคสล้ม** (A,B,C,D,E ทุกกลุ่ม) → ย้อนด้วย `git checkout` แล้ว 21 ผ่าน |
+| lint | `npm run lint` | 0 error · 5 warning เดิม (evidence/qa-*, leave-room.test.ts ไม่ใช่ไฟล์ของการ์ดนี้) (`lint.log`) |
+| typecheck | `npx tsc --noEmit` | exit 0 (`typecheck.log`) |
+| vitest รวมชุด PG | `TEST_DATABASE_URL=… npx vitest run` | 42 ไฟล์ 1036 ผ่าน (989 เดิม + 26 + 21) (`vitest-pg.log`) |
+| build | `npm run build` (mock) และ build ภายใน `check:secrets` (Supabase) | ผ่านทั้งสองโหมด (`build-mock-mode.log`, `check-secrets-green.log`) |
+| e2e โหมด mock (`npm run dev -- -p 3100`, Chrome จริง 360×800) | `node e2e/full-route.mjs` · `dev7b-hints.mjs` · `dev7c-results.mjs` | ทั้ง 3 สคริปต์ exit 0 ผ่านทุกขั้น (`e2e-*-360x800.log`, `e2e-summary.txt`) |
+
+**ไม่ได้ทำ/ยังไม่ตรวจ:** e2e ที่ 320×700 และสคริปต์ e2e อื่น (ครู/จอโปรเจกเตอร์/missions) · load-sim 100 คน · โหมด Supabase จริง (migration 0003 ทดสอบกับ PG ในเครื่องเท่านั้น) · ส่วน B นาฬิกาสอบ. ข้อจำกัดที่รู้: OPEN-QUESTIONS Dev 8a-1..3 (build ไม่มี ENV = mock มีเนื้อหาครบ; แผนด่าน 4 อนุมานตัวถูกจากโค้ด client; สตริงสั้น 4 ข้อความที่ซ้ำกับชื่อด่านไม่ถูกนับ).

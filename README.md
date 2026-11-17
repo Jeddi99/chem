@@ -37,3 +37,6 @@ const { status, result } = scoreAttempt({ mission: 2, calc, actions, seed: "R1:1
 ```
 
 ไฟล์ติดตามงาน: `PROGRESS.md` (ความคืบหน้า), `OPEN-QUESTIONS.md` (จุดที่ SCORING.md กำกวม + การตีความที่ใช้), `RESULT.md` (ผลส่งมอบ), `QA-REPORT.md` (ผลตรวจ QA)
+
+## ความลับของเกม (Dev 8a)
+เฉลยข้อสอบ ค่าคำตอบของด่าน เฉลยวิธีคิด และข้อความคำใบ้อยู่ฝั่งเซิร์ฟเวอร์ (`src/core/*-key.ts`, `answer-docs.ts`, `hints.data.ts`, ส่งผ่าน `GameStore.getExamResult / getMissionAnswer / openHint`). **production ต้อง build โดยตั้ง `NEXT_PUBLIC_SUPABASE_URL` และ `NEXT_PUBLIC_SUPABASE_ANON_KEY`** — build ที่ไม่ตั้ง ENV คือโหมด mock ซึ่งมีเนื้อหาครบใน bundle โดยออกแบบ (ใช้พัฒนาในเครื่องเท่านั้น). ตรวจซ้ำได้ด้วย `npm run check:secrets` (build โหมด Supabase ด้วย ENV หลอกแล้วค้น `.next/static`; exit 0 = สะอาด, 1 = พบ, 2/3 = ตรวจไม่ได้) หรือ `npm run check:secrets:scan` (ไม่ build ใหม่)

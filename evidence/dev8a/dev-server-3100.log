@@ -11,3 +11,15 @@
 - Partial Prefetching enabled
 
  GET /dev 200 in 94ms (next.js: 41ms, application-code: 52ms)
+ GET /dev 200 in 122ms (next.js: 1.8ms, application-code: 120ms)
+ GET /dev 200 in 68ms (next.js: 0.5ms, application-code: 67ms)
+ GET /dev 200 in 39ms (next.js: 1.2ms, application-code: 38ms)
+ GET / 200 in 56ms (next.js: 2ms, application-code: 54ms)
+ GET / 200 in 53ms (next.js: 0.3ms, application-code: 53ms)
+ GET / 200 in 39ms (next.js: 0.6ms, application-code: 39ms)
+ GET / 200 in 21ms (next.js: 0.6ms, application-code: 20ms)
+ GET / 200 in 13ms (next.js: 0.5ms, application-code: 12ms)
+ GET / 200 in 14ms (next.js: 1.2ms, application-code: 13ms)
+ GET /?device=c 200 in 15ms (next.js: 0.5ms, application-code: 15ms)
+ GET / 200 in 10ms (next.js: 0.3ms, application-code: 10ms)
+[?25h
