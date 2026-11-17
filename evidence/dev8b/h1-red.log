@@ -1,0 +1,333 @@
+
+ RUN  v3.2.7 /Users/jeddilok/c/allproject/เคมี/app
+
+ ❯ src/server/exam-clock.integration.test.ts (21 tests | 6 failed) 224ms
+   ✓ นาฬิกาสอบรวมทั้งห้อง + PostgreSQL จริง > A. นาฬิกาเริ่มเมื่อครูเปิดขั้นสอบ > pretest: examClock = เวลาเซิร์ฟเวอร์ตอนเปิด + 10 นาที · ก่อนเปิด/หลังปิดขั้นไม่มี · posttest นับใหม่ของตัวเอง 10ms
+   ✓ นาฬิกาสอบรวมทั้งห้อง + PostgreSQL จริง > A. นาฬิกาเริ่มเมื่อครูเปิดขั้นสอบ > getRoom คืน examClock เดียวกับตอนเปิด (อ่านซ้ำกี่ครั้งก็จุดเริ่มเดิม) 34ms
+   ✓ นาฬิกาสอบรวมทั้งห้อง + PostgreSQL จริง > B. สองเครื่องเข้าต่างเวลา หมดพร้อมกัน > เครื่อง 1 เข้าตอนเปิด เครื่อง 2 เข้าตอนผ่านไป 6 นาที: จุดหมดเวลาเดียวกัน เวลาที่เหลือของเครื่อง 2 = ~4 นาที 5ms
+   ✓ นาฬิกาสอบรวมทั้งห้อง + PostgreSQL จริง > B. สองเครื่องเข้าต่างเวลา หมดพร้อมกัน > ที่ขอบเวลา: เครื่อง 1 และ 2 ถูกรับพร้อมกันที่ +10:01 และถูกปฏิเสธพร้อมกันที่ +10:04 (เผื่อ ≤ 3 วินาที) 9ms
+   ✓ นาฬิกาสอบรวมทั้งห้อง + PostgreSQL จริง > C. รีเฟรชไม่เริ่มนาฬิกาใหม่ > เข้าซ้ำด้วยเครื่องเดิม (resumed) + getExamState + กดเริ่มสอบซ้ำ: จุดเริ่มห้อง/เวลาเริ่มของผู้เล่นไม่เปลี่ยน 5ms
+   ✓ นาฬิกาสอบรวมทั้งห้อง + PostgreSQL จริง > D. นาฬิกาเครื่องนักเรียนผิดไม่มีผล > เวลาที่เครื่องส่งมา (startedAtMs ปลอมในอนาคต/อดีต) ไม่ถูกใช้ตัดสิน — เซิร์ฟเวอร์ใช้นาฬิกาห้องเท่านั้น 4ms
+   ✓ นาฬิกาสอบรวมทั้งห้อง + PostgreSQL จริง > D. นาฬิกาเครื่องนักเรียนผิดไม่มีผล > ส่งผ่านเส้นทางเดียวกับเบราว์เซอร์ (dispatchPlayer): ปฏิเสธหลังหมดเวลา = ForbiddenError (http.ts แปลงเป็น 403) 3ms
+   ✓ นาฬิกาสอบรวมทั้งห้อง + PostgreSQL จริง > D. นาฬิกาเครื่องนักเรียนผิดไม่มีผล > ฝั่งเครื่อง: เวลาที่เหลือคำนวณจาก (จุดสิ้นสุด − เวลาเซิร์ฟเวอร์ตอนอ่าน) หักล้างนาฬิกาเครื่อง — เครื่องเร็ว/ช้า ±1 ชั่วโมง ได้ค่าเท่ากัน 1ms
+   ✓ นาฬิกาสอบรวมทั้งห้อง + PostgreSQL จริง > E. ส่งคำตอบหลังหมดเวลาถูกปฏิเสธ > ร่างที่ค้างถูกส่งให้ตามที่เลือกไว้ (ข้อที่ไม่ตอบว่าง) คะแนนตรวจโดยเซิร์ฟเวอร์ · คำตอบที่ส่งช้าไม่เข้า 4ms
+   ✓ นาฬิกาสอบรวมทั้งห้อง + PostgreSQL จริง > E. ส่งคำตอบหลังหมดเวลาถูกปฏิเสธ > ผู้เล่นที่ไม่เคยตอบอะไรเลย ส่งหลังหมดเวลา → ปฏิเสธ และไม่สร้างแถวคำตอบ (ค่าว่าง) 3ms
+   ✓ นาฬิกาสอบรวมทั้งห้อง + PostgreSQL จริง > E. ส่งคำตอบหลังหมดเวลาถูกปฏิเสธ > สอบหลังเรียน: ใช้จุดเริ่มของ posttest เอง (สอบก่อนเรียนหมดเวลานานแล้ว แต่สอบหลังเพิ่งเปิดส่งได้) 7ms
+   ✓ นาฬิกาสอบรวมทั้งห้อง + PostgreSQL จริง > E. ส่งคำตอบหลังหมดเวลาถูกปฏิเสธ > ครูอ่านภาพรวม (getSnapshot) หลังหมดเวลา: ร่างที่ค้างถูกปิดเป็นส่งแล้วพร้อมคะแนน ไม่ค้างเป็น examDrafts · getExamResult เห็นว่าส่งแล้ว 9ms
+   ✓ นาฬิกาสอบรวมทั้งห้อง + PostgreSQL จริง > E. ส่งคำตอบหลังหมดเวลาถูกปฏิเสธ > นักเรียนเปิดหน้าสอบเองหลังหมดเวลา (getExamResult/getExamState ก่อนครูอ่านภาพรวม): ร่างถูกปิดให้เช่นกัน 3ms
+   × นาฬิกาสอบรวมทั้งห้อง + PostgreSQL จริง > F. ครูปิดขั้นสอบก่อนหมดเวลาได้ตามเดิม > ครูเปิดด่าน 1 ตอน 4 นาที: ร่างที่ค้างถูกปิดเป็นส่งแล้ว (timeout) ตามคำตอบที่เลือกไว้ ณ ตอนนั้น · ส่ง/บันทึกเพิ่มถูกปฏิเสธ (ปิดสอบ = ปิดรับคำตอบ) 7ms
+     → expected [ …(2) ] to deeply equal []
+   ✓ นาฬิกาสอบรวมทั้งห้อง + PostgreSQL จริง > F. ครูปิดขั้นสอบก่อนหมดเวลาได้ตามเดิม > ห้องเก่า (ไม่มีจุดเริ่มนาฬิกา เช่นสร้างก่อน migration 0004): ไม่มี examClock และไม่บังคับเวลา (พฤติกรรมเดิม) 3ms
+   × นาฬิกาสอบรวมทั้งห้อง + PostgreSQL จริง > H. เฉลยรายข้อไม่ออกขณะที่ชุดนั้นยังรับคำตอบ (ครูปิดสอบก่อนหมดเวลา) > P1 สอบหลังเรียน: A ส่งแล้ว B ค้าง · ครูปิดตอนนาทีที่ 3 → A ได้เฉลยเต็ม แต่ B คัดลอกเฉลยไปบันทึก/ส่งไม่ได้ และได้คะแนนจากร่างเดิมเท่านั้น 9ms
+     → promise resolved "{ phase: 'post', …(5) }" instead of rejecting
+   × นาฬิกาสอบรวมทั้งห้อง + PostgreSQL จริง > H. เฉลยรายข้อไม่ออกขณะที่ชุดนั้นยังรับคำตอบ (ครูปิดสอบก่อนหมดเวลา) > P2 สอบก่อนเรียน: ครูข้ามไปด่าน 1 ตอนนาทีที่ 2 → B ส่งชุดก่อนเรียนระหว่างด่านไม่ได้ · ครูจบเกมแล้วเฉลยออก ก็ยังเขียนไม่ได้ 4ms
+     → promise resolved "{ phase: 'pre', …(5) }" instead of rejecting
+   × นาฬิกาสอบรวมทั้งห้อง + PostgreSQL จริง > H. เฉลยรายข้อไม่ออกขณะที่ชุดนั้นยังรับคำตอบ (ครูปิดสอบก่อนหมดเวลา) > คนที่ไม่เคยเปิดหน้าสอบ/ไม่มีแถว: หลังครูปิดสอบเขียนไม่ได้ และไม่สร้างแถวคำตอบ (ผลเป็น none) 5ms
+     → promise resolved "{ phase: 'post', …(5) }" instead of rejecting
+   × นาฬิกาสอบรวมทั้งห้อง + PostgreSQL จริง > H. เฉลยรายข้อไม่ออกขณะที่ชุดนั้นยังรับคำตอบ (ครูปิดสอบก่อนหมดเวลา) > ห้องเก่า (ไม่มีนาฬิกา): ปิดสอบแล้วก็เขียนไม่ได้เช่นกัน (กติกา "เลยขั้นสอบ = ปิดรับ" ไม่ขึ้นกับนาฬิกา) 7ms
+     → promise resolved "{ phase: 'post', …(5) }" instead of rejecting
+   × นาฬิกาสอบรวมทั้งห้อง + PostgreSQL จริง > H. เฉลยรายข้อไม่ออกขณะที่ชุดนั้นยังรับคำตอบ (ครูปิดสอบก่อนหมดเวลา) > ค่าคงที่ ทุกขั้นของห้อง × ทั้งสองชุด: ถ้าผู้ส่งแล้ว (A) ขอผลได้ full ผู้เล่นใหม่ (C) ต้องเขียนชุดนั้นไม่ได้ในขณะเดียวกัน 23ms
+     → expected { phase: 'closed', exam: 'pre', …(2) } to deeply equal { phase: 'closed', exam: 'pre', …(2) }
+   ✓ นาฬิกาสอบรวมทั้งห้อง + PostgreSQL จริง > G. จุดเริ่มนาฬิกาปลอมไม่ได้ > anon/authenticated อ่านหรือแก้ rooms.pretest_opened_at / posttest_opened_at / phase_opened_at ไม่ได้ 2ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/server/exam-clock.integration.test.ts > นาฬิกาสอบรวมทั้งห้อง + PostgreSQL จริง > F. ครูปิดขั้นสอบก่อนหมดเวลาได้ตามเดิม > ครูเปิดด่าน 1 ตอน 4 นาที: ร่างที่ค้างถูกปิดเป็นส่งแล้ว (timeout) ตามคำตอบที่เลือกไว้ ณ ตอนนั้น · ส่ง/บันทึกเพิ่มถูกปฏิเสธ (ปิดสอบ = ปิดรับคำตอบ)
+AssertionError: expected [ …(2) ] to deeply equal []
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- [][39m
+[31m+ [[39m
+[31m+   {[39m
+[31m+     "phase": "pre",[39m
+[31m+     "studentNumber": 1,[39m
+[31m+   },[39m
+[31m+   {[39m
+[31m+     "phase": "pre",[39m
+[31m+     "studentNumber": 2,[39m
+[31m+   },[39m
+[31m+ ][39m
+
+ ❯ src/server/exam-clock.integration.test.ts:330:31
+    328|       // ครูอ่านภาพรวม: ไม่มีร่างค้าง (ปิดเป็นส่งแล้วทั้งห้อง) คะแนนตา…
+    329|       const snap = (await store.teacher.getSnapshot(room.id))!;
+    330|       expect(snap.examDrafts).toEqual([]);
+       |                               ^
+    331|       expect(snap.exams.map((e) => [e.player.studentNumber, e.score]).…
+    332|         [1, 3],
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  src/server/exam-clock.integration.test.ts > นาฬิกาสอบรวมทั้งห้อง + PostgreSQL จริง > H. เฉลยรายข้อไม่ออกขณะที่ชุดนั้นยังรับคำตอบ (ครูปิดสอบก่อนหมดเวลา) > P1 สอบหลังเรียน: A ส่งแล้ว B ค้าง · ครูปิดตอนนาทีที่ 3 → A ได้เฉลยเต็ม แต่ B คัดลอกเฉลยไปบันทึก/ส่งไม่ได้ และได้คะแนนจากร่างเดิมเท่านั้น
+AssertionError: promise resolved "{ phase: 'post', …(5) }" instead of rejecting
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- Error {[39m
+[32m-   "message": "rejected promise",[39m
+[31m+ {[39m
+[31m+   "answers": [[39m
+[31m+     {[39m
+[31m+       "itemId": 1,[39m
+[31m+       "optionId": "c",[39m
+[31m+     },[39m
+[31m+     {[39m
+[31m+       "itemId": 2,[39m
+[31m+       "optionId": "b",[39m
+[31m+     },[39m
+[31m+     {[39m
+[31m+       "itemId": 3,[39m
+[31m+       "optionId": "b",[39m
+[31m+     },[39m
+[31m+     {[39m
+[31m+       "itemId": 4,[39m
+[31m+       "optionId": "a",[39m
+[31m+     },[39m
+[31m+     {[39m
+[31m+       "itemId": 5,[39m
+[31m+       "optionId": "c",[39m
+[31m+     },[39m
+[31m+     {[39m
+[31m+       "itemId": 6,[39m
+[31m+       "optionId": "b",[39m
+[31m+     },[39m
+[31m+     {[39m
+[31m+       "itemId": 7,[39m
+[31m+       "optionId": "c",[39m
+[31m+     },[39m
+[31m+     {[39m
+[31m+       "itemId": 8,[39m
+[31m+       "optionId": "d",[39m
+[31m+     },[39m
+[31m+     {[39m
+[31m+       "itemId": 9,[39m
+[31m+       "optionId": "a",[39m
+[31m+     },[39m
+[31m+     {[39m
+[31m+       "itemId": 10,[39m
+[31m+       "optionId": "c",[39m
+[31m+     },[39m
+[31m+   ],[39m
+[31m+   "cursor": 0,[39m
+[31m+   "phase": "post",[39m
+[31m+   "startedAtMs": 1794917587571,[39m
+[31m+   "submittedAtMs": null,[39m
+[31m+   "submittedBy": null,[39m
+[2m  }[22m
+
+ ❯ src/server/exam-clock.integration.test.ts:375:71
+    373|       expect(copied).toHaveLength(10);
+    374|       // B ใช้เฉลยของ A: ทั้งบันทึกร่างและส่ง ถูกปฏิเสธ (ทั้งตรงและผ่า…
+    375|       await expect(store.saveExamDraft(b, "post", { answers: copied })…
+       |                                                                       ^
+    376|       await expect(store.submitExam(b, "post", "player")).rejects.toBe…
+    377|       await expect(dispatchPlayer(store, "saveExamDraft", [b, "post", …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  src/server/exam-clock.integration.test.ts > นาฬิกาสอบรวมทั้งห้อง + PostgreSQL จริง > H. เฉลยรายข้อไม่ออกขณะที่ชุดนั้นยังรับคำตอบ (ครูปิดสอบก่อนหมดเวลา) > P2 สอบก่อนเรียน: ครูข้ามไปด่าน 1 ตอนนาทีที่ 2 → B ส่งชุดก่อนเรียนระหว่างด่านไม่ได้ · ครูจบเกมแล้วเฉลยออก ก็ยังเขียนไม่ได้
+AssertionError: promise resolved "{ phase: 'pre', …(5) }" instead of rejecting
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- Error {[39m
+[32m-   "message": "rejected promise",[39m
+[31m+ {[39m
+[31m+   "answers": [[39m
+[31m+     {[39m
+[31m+       "itemId": 1,[39m
+[31m+       "optionId": "c",[39m
+[31m+     },[39m
+[31m+     {[39m
+[31m+       "itemId": 2,[39m
+[31m+       "optionId": "b",[39m
+[31m+     },[39m
+[31m+   ],[39m
+[31m+   "cursor": 0,[39m
+[31m+   "phase": "pre",[39m
+[31m+   "startedAtMs": 1794917587576,[39m
+[31m+   "submittedAtMs": 1794917587577,[39m
+[31m+   "submittedBy": "player",[39m
+[2m  }[22m
+
+ ❯ src/server/exam-clock.integration.test.ts:395:56
+    393|       await setElapsed(room.id, "pre", 2 * 60_000);
+    394|       await advanceTo(room, "mission-1");
+    395|       await expect(store.submitExam(b, "pre", "player")).rejects.toBeI…
+       |                                                        ^
+    396|       await expect(store.saveExamDraft(b, "pre", { answers: rightAnswe…
+    397|       expect(await store.getExamResult(b, "pre")).toMatchObject({ kind…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  src/server/exam-clock.integration.test.ts > นาฬิกาสอบรวมทั้งห้อง + PostgreSQL จริง > H. เฉลยรายข้อไม่ออกขณะที่ชุดนั้นยังรับคำตอบ (ครูปิดสอบก่อนหมดเวลา) > คนที่ไม่เคยเปิดหน้าสอบ/ไม่มีแถว: หลังครูปิดสอบเขียนไม่ได้ และไม่สร้างแถวคำตอบ (ผลเป็น none)
+AssertionError: promise resolved "{ phase: 'post', …(5) }" instead of rejecting
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- Error {[39m
+[32m-   "message": "rejected promise",[39m
+[31m+ {[39m
+[31m+   "answers": [[39m
+[31m+     {[39m
+[31m+       "itemId": 1,[39m
+[31m+       "optionId": "c",[39m
+[31m+     },[39m
+[31m+     {[39m
+[31m+       "itemId": 2,[39m
+[31m+       "optionId": "b",[39m
+[31m+     },[39m
+[31m+     {[39m
+[31m+       "itemId": 3,[39m
+[31m+       "optionId": "b",[39m
+[31m+     },[39m
+[31m+     {[39m
+[31m+       "itemId": 4,[39m
+[31m+       "optionId": "a",[39m
+[31m+     },[39m
+[31m+     {[39m
+[31m+       "itemId": 5,[39m
+[31m+       "optionId": "c",[39m
+[31m+     },[39m
+[31m+     {[39m
+[31m+       "itemId": 6,[39m
+[31m+       "optionId": "b",[39m
+[31m+     },[39m
+[31m+     {[39m
+[31m+       "itemId": 7,[39m
+[31m+       "optionId": "c",[39m
+[31m+     },[39m
+[31m+     {[39m
+[31m+       "itemId": 8,[39m
+[31m+       "optionId": "d",[39m
+[31m+     },[39m
+[31m+     {[39m
+[31m+       "itemId": 9,[39m
+[31m+       "optionId": "a",[39m
+[31m+     },[39m
+[31m+     {[39m
+[31m+       "itemId": 10,[39m
+[31m+       "optionId": "c",[39m
+[31m+     },[39m
+[31m+   ],[39m
+[31m+   "cursor": 0,[39m
+[31m+   "phase": "post",[39m
+[31m+   "startedAtMs": 1794917587582,[39m
+[31m+   "submittedAtMs": null,[39m
+[31m+   "submittedBy": null,[39m
+[2m  }[22m
+
+ ❯ src/server/exam-clock.integration.test.ts:412:97
+    410|       await setElapsed(room.id, "post", 60_000);
+    411|       await advanceTo(room, "closed");
+    412|       await expect(store.saveExamDraft(c, "post", { startedAtMs: 1, an…
+       |                                                                                                 ^
+    413|       await expect(store.submitExam(c, "post", "player")).rejects.toBe…
+    414|       expect(await q("select 1 from public.exams where room_id = $1 an…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  src/server/exam-clock.integration.test.ts > นาฬิกาสอบรวมทั้งห้อง + PostgreSQL จริง > H. เฉลยรายข้อไม่ออกขณะที่ชุดนั้นยังรับคำตอบ (ครูปิดสอบก่อนหมดเวลา) > ห้องเก่า (ไม่มีนาฬิกา): ปิดสอบแล้วก็เขียนไม่ได้เช่นกัน (กติกา "เลยขั้นสอบ = ปิดรับ" ไม่ขึ้นกับนาฬิกา)
+AssertionError: promise resolved "{ phase: 'post', …(5) }" instead of rejecting
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- Error {[39m
+[32m-   "message": "rejected promise",[39m
+[31m+ {[39m
+[31m+   "answers": [[39m
+[31m+     {[39m
+[31m+       "itemId": 1,[39m
+[31m+       "optionId": "c",[39m
+[31m+     },[39m
+[31m+     {[39m
+[31m+       "itemId": 2,[39m
+[31m+       "optionId": "b",[39m
+[31m+     },[39m
+[31m+     {[39m
+[31m+       "itemId": 3,[39m
+[31m+       "optionId": "b",[39m
+[31m+     },[39m
+[31m+     {[39m
+[31m+       "itemId": 4,[39m
+[31m+       "optionId": "a",[39m
+[31m+     },[39m
+[31m+     {[39m
+[31m+       "itemId": 5,[39m
+[31m+       "optionId": "c",[39m
+[31m+     },[39m
+[31m+     {[39m
+[31m+       "itemId": 6,[39m
+[31m+       "optionId": "b",[39m
+[31m+     },[39m
+[31m+     {[39m
+[31m+       "itemId": 7,[39m
+[31m+       "optionId": "c",[39m
+[31m+     },[39m
+[31m+     {[39m
+[31m+       "itemId": 8,[39m
+[31m+       "optionId": "d",[39m
+[31m+     },[39m
+[31m+     {[39m
+[31m+       "itemId": 9,[39m
+[31m+       "optionId": "a",[39m
+[31m+     },[39m
+[31m+     {[39m
+[31m+       "itemId": 10,[39m
+[31m+       "optionId": "c",[39m
+[31m+     },[39m
+[31m+   ],[39m
+[31m+   "cursor": 0,[39m
+[31m+   "phase": "post",[39m
+[31m+   "startedAtMs": 1794917587588,[39m
+[31m+   "submittedAtMs": null,[39m
+[31m+   "submittedBy": null,[39m
+[2m  }[22m
+
+ ❯ src/server/exam-clock.integration.test.ts:428:81
+    426|       await advanceTo(room, "closed");
+    427|       expect((await store.getExamResult(a, "post")).kind).toBe("full");
+    428|       await expect(store.saveExamDraft(b, "post", { answers: rightAnsw…
+       |                                                                                 ^
+    429|       await expect(store.submitExam(b, "post", "player")).rejects.toBe…
+    430|       expect(await store.getExamResult(b, "post")).toMatchObject({ kin…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  src/server/exam-clock.integration.test.ts > นาฬิกาสอบรวมทั้งห้อง + PostgreSQL จริง > H. เฉลยรายข้อไม่ออกขณะที่ชุดนั้นยังรับคำตอบ (ครูปิดสอบก่อนหมดเวลา) > ค่าคงที่ ทุกขั้นของห้อง × ทั้งสองชุด: ถ้าผู้ส่งแล้ว (A) ขอผลได้ full ผู้เล่นใหม่ (C) ต้องเขียนชุดนั้นไม่ได้ในขณะเดียวกัน
+AssertionError: expected { phase: 'closed', exam: 'pre', …(2) } to deeply equal { phase: 'closed', exam: 'pre', …(2) }
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[2m  {[22m
+[2m    "exam": "pre",[22m
+[2m    "phase": "closed",[22m
+[32m-   "submitted": false,[39m
+[32m-   "wrote": false,[39m
+[31m+   "submitted": true,[39m
+[31m+   "wrote": true,[39m
+[2m  }[22m
+
+ ❯ src/server/exam-clock.integration.test.ts:463:59
+    461|           if (isFull(res)) {
+    462|             sawFull++;
+    463|             expect({ phase: ph, exam, wrote, submitted }).toEqual({ ph…
+       |                                                           ^
+    464|           }
+    465|         }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  6 failed | 15 passed (21)
+   Start at  19:13:07
+   Duration  528ms (transform 91ms, setup 0ms, collect 130ms, tests 224ms, environment 0ms, prepare 32ms)
+

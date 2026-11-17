@@ -104,6 +104,14 @@ const examExpired = (r: RoomRow, phase: ExamPhaseId): boolean => {
   const ends = examEndsMs(r, phase);
   return ends !== null && r.now_ms > ends + EXAM_GRACE_MS;
 };
+/** ครูเลยขั้นสอบของชุดนี้ไปแล้ว (ปิดสอบ/เปิดขั้นถัดไป/จบเกม) — ไม่ขึ้นกับนาฬิกา ห้องเก่าที่ไม่มีนาฬิกาก็ใช้กติกานี้ */
+const examPassed = (r: RoomRow, phase: ExamPhaseId): boolean => phaseIdx(r.phase) > phaseIdx(phase === "pre" ? "pretest" : "posttest");
+/**
+ * ชุดนี้ปิดรับคำตอบแล้ว = ครูเลยขั้นสอบนั้นไปแล้ว หรือเลยเวลาห้อง + เผื่อ 3 วินาที (อย่างใดอย่างหนึ่งก่อน)
+ * ทำไมต้องปิดทันทีที่ครูเลยขั้น (QA Dev 8 H1): เฉลยรายข้อของชุดเดียวกันออกได้ตั้งแต่ครูปิดสอบ/จบเกม ถ้ายังรับคำตอบต่อจนครบ 10 นาที
+ * ผู้เล่นที่ยังค้างจะคัดลอกเฉลยของเพื่อนมาส่งได้ — จึงต้องไม่มีช่วงใดที่เฉลยออกขณะที่ชุดนั้นยังรับคำตอบ
+ */
+const examClosed = (r: RoomRow, phase: ExamPhaseId): boolean => examPassed(r, phase) || examExpired(r, phase);
 
 function toRoomState(r: RoomRow): RoomState {
   // นาฬิกาสอบรวมทั้งห้อง: เฉพาะขณะห้องอยู่ขั้นสอบนั้น (หลังครูปิดขั้นแล้วหน้าสอบไม่แสดงอีก)
@@ -560,12 +568,14 @@ export class PgStore {
   }
 
   /**
-   * ปิดร่างที่ค้างของชุดนี้เมื่อเลยเวลา + เผื่อ 3 วินาที (ใส่ในธุรกรรมของผู้เรียก) — ส่งคำตอบที่บันทึกไว้ให้ ณ จุดสิ้นสุด (submitted_by = timeout)
-   * ข้อที่ไม่ตอบคงว่าง คะแนนตรวจโดยเซิร์ฟเวอร์ ไม่เปลี่ยนคำตอบใด ๆ · studentNumber ไม่ระบุ = ทั้งห้อง · ไม่ทำอะไรถ้ายังไม่เลยเวลา/ห้องเก่าไม่มีนาฬิกา
+   * ปิดร่างที่ค้างของชุดนี้เมื่อชุดนั้นปิดรับคำตอบแล้ว (ใส่ในธุรกรรมของผู้เรียก) — ส่งคำตอบที่บันทึกไว้ให้ (submitted_by = timeout)
+   * ปิดรับ = ครูเลยขั้นสอบนั้นไปแล้ว (ปิดสอบก่อนเวลา) หรือเลยเวลาห้อง + เผื่อ 3 วินาที · เวลาที่บันทึก = จุดสิ้นสุดของห้อง ถ้าครูปิดก่อนจุดนั้นใช้เวลาเซิร์ฟเวอร์ตอนปิดแถว
+   * ข้อที่ไม่ตอบคงว่าง คะแนนตรวจโดยเซิร์ฟเวอร์ ไม่เปลี่ยนคำตอบใด ๆ · studentNumber ไม่ระบุ = ทั้งห้อง · ไม่ทำอะไรถ้าชุดนั้นยังเปิดรับอยู่
    */
   private async finalizeExpiredExams(q: Queryable, room: RoomRow, phase: ExamPhaseId, studentNumber?: number): Promise<void> {
-    const ends = examEndsMs(room, phase);
-    if (ends === null || !examExpired(room, phase)) return;
+    if (!examClosed(room, phase)) return;
+    const endsAt = examEndsMs(room, phase);
+    const ends = endsAt === null ? Math.round(room.now_ms) : Math.min(endsAt, Math.round(room.now_ms));
     const own = studentNumber !== undefined;
     const { rows } = await q.query<Pick<ExamRow, "student_number" | "answers">>(
       `select student_number, answers from public.exams where room_id = $1 and phase = $2 and submitted_at_ms is null${own ? " and student_number = $3" : ""} for update`,
@@ -589,8 +599,8 @@ export class PgStore {
   async getExamState(session: PlayerSession, phase: ExamPhaseId): Promise<ExamState> {
     const { room } = await this.authPlayer(this.pool, session);
     if (phase !== "pre" && phase !== "post") throw new BadRequestError("ชุดข้อสอบไม่ถูกต้อง");
-    // เปิดหน้าสอบ/รีเฟรชหลังหมดเวลา: ร่างที่ค้างถูกปิดเป็น "หมดเวลา" ตามคำตอบที่บันทึกไว้ (ไม่รับคำตอบใหม่)
-    if (examExpired(room, phase)) await this.tx((q) => this.finalizeExpiredExams(q, room, phase, session.studentNumber));
+    // เปิดหน้าสอบ/รีเฟรชหลังหมดเวลาหรือหลังครูปิดสอบ: ร่างที่ค้างถูกปิดเป็น "หมดเวลา" ตามคำตอบที่บันทึกไว้ (ไม่รับคำตอบใหม่)
+    if (examClosed(room, phase)) await this.tx((q) => this.finalizeExpiredExams(q, room, phase, session.studentNumber));
     const { rows } = await this.pool.query<ExamRow>("select student_number, phase, started_at_ms, answers, cursor, submitted_at_ms, submitted_by from public.exams where room_id = $1 and student_number = $2 and phase = $3", [
       room.id,
       session.studentNumber,
@@ -606,8 +616,8 @@ export class PgStore {
     const out = await this.tx(async (q) => {
       const { room } = await this.authPlayer(q, session);
       this.examGate(room, phase);
-      // นาฬิกาสอบของห้อง (เวลาเซิร์ฟเวอร์ ไม่ใช่ค่าจากเครื่องนักเรียน): เลยเวลา + 3 วินาที = ไม่รับร่างใหม่
-      if (examExpired(room, phase)) return this.expiredWrite(q, room, phase, session.studentNumber);
+      // ชุดนี้ปิดรับแล้ว = ครูเลยขั้นสอบไปแล้ว หรือเลยเวลาห้อง + 3 วินาที (นาฬิกาเซิร์ฟเวอร์ ไม่ใช่ค่าจากเครื่องนักเรียน): ไม่รับร่างใหม่
+      if (examClosed(room, phase)) return this.expiredWrite(q, room, phase, session.studentNumber);
       await q.query("insert into public.exams (room_id, student_number, phase) values ($1,$2,$3) on conflict do nothing", [room.id, session.studentNumber, phase]);
       // ส่งแล้วห้ามแก้; เริ่มแล้วห้ามเริ่มใหม่ (เวลาเริ่ม = ของเซิร์ฟเวอร์)
       await q.query(
@@ -634,8 +644,8 @@ export class PgStore {
     const out = await this.tx(async (q) => {
       const { room } = await this.authPlayer(q, session);
       this.examGate(room, phase);
-      // หมดเวลา + เผื่อ 3 วินาทีแล้ว: ไม่รับคำตอบ (ร่างที่ค้างถูกส่งให้ตามที่บันทึกไว้ก่อนหมดเวลา)
-      if (examExpired(room, phase)) return this.expiredWrite(q, room, phase, session.studentNumber);
+      // ชุดนี้ปิดรับแล้ว (ครูเลยขั้นสอบ หรือหมดเวลา + เผื่อ 3 วินาที): ไม่รับคำตอบ (ร่างที่ค้างถูกส่งให้ตามที่บันทึกไว้ก่อนปิด)
+      if (examClosed(room, phase)) return this.expiredWrite(q, room, phase, session.studentNumber);
       await q.query("insert into public.exams (room_id, student_number, phase) values ($1,$2,$3) on conflict do nothing", [room.id, session.studentNumber, phase]);
       await q.query(
         "update public.exams set submitted_at_ms = (extract(epoch from clock_timestamp()) * 1000)::bigint, submitted_by = $4 where room_id = $1 and student_number = $2 and phase = $3 and submitted_at_ms is null",
@@ -666,8 +676,9 @@ export class PgStore {
   async getExamResult(session: PlayerSession, phase: ExamPhaseId): Promise<ExamResultReply> {
     if (phase !== "pre" && phase !== "post") throw new BadRequestError("ชุดข้อสอบไม่ถูกต้อง");
     const { room } = await this.authPlayer(this.pool, session);
-    // ร่างที่ค้างและเลยเวลาแล้วถูกปิดเป็นส่งแล้ว (หมดเวลา) ก่อนอ่านคะแนน — ไม่ขึ้นกับว่าเครื่องนักเรียนยังเปิดอยู่ไหม
-    if (examExpired(room, phase)) await this.tx((q) => this.finalizeExpiredExams(q, room, phase, session.studentNumber));
+    // ร่างที่ค้างและชุดนั้นปิดรับแล้ว (ครูปิดสอบ/หมดเวลา) ถูกปิดเป็นส่งแล้ว (timeout) ก่อนอ่านคะแนน — ไม่ขึ้นกับว่าเครื่องนักเรียนยังเปิดอยู่ไหม
+    // และเป็นเงื่อนไขของเฉลย: ถึงตอบ full ได้ (ห้องเลยขั้นสอบ) ชุดนั้นปิดรับคำตอบแล้วเสมอ (examPassed ⊂ examClosed) จึงไม่มีช่วงที่เฉลยออกขณะยังรับคำตอบ
+    if (examClosed(room, phase)) await this.tx((q) => this.finalizeExpiredExams(q, room, phase, session.studentNumber));
     const over = phase === "pre" ? phaseIdx(room.phase) > phaseIdx("pretest") : room.phase === "closed";
     if (!over) return { kind: "locked" };
     const { rows } = await this.pool.query<ExamRow>("select student_number, phase, started_at_ms, answers, cursor, submitted_at_ms, submitted_by, score from public.exams where room_id = $1 and student_number = $2 and phase = $3", [
@@ -816,9 +827,9 @@ export class PgStore {
       await this.finalizeIfDue(id);
       const room = await this.roomRow(this.pool, id);
       if (!room) return null;
-      // ข้อสอบที่ค้างและเลยเวลาแล้วถูกปิดเป็น "หมดเวลา" ก่อนครูอ่าน (หน้าครู/จอโปรเจกเตอร์/Export เห็นตรงกันโดยไม่ต้องพึ่งเครื่องนักเรียน)
+      // ข้อสอบที่ค้างและชุดนั้นปิดรับแล้ว (ครูปิดสอบ/หมดเวลา) ถูกปิดเป็น "หมดเวลา" ก่อนครูอ่าน (หน้าครู/จอโปรเจกเตอร์/Export เห็นตรงกันโดยไม่ต้องพึ่งเครื่องนักเรียน)
       for (const ph of ["pre", "post"] as const) {
-        if (!examExpired(room, ph)) continue;
+        if (!examClosed(room, ph)) continue;
         const open = await this.pool.query("select 1 from public.exams where room_id = $1 and phase = $2 and submitted_at_ms is null limit 1", [id, ph]);
         if (open.rows.length > 0) await this.tx((q) => this.finalizeExpiredExams(q, room, ph));
       }

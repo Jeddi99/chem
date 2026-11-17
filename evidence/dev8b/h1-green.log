@@ -1,0 +1,10 @@
+
+ RUN  v3.2.7 /Users/jeddilok/c/allproject/เคมี/app
+
+ ✓ src/server/exam-clock.integration.test.ts (21 tests) 220ms
+
+ Test Files  1 passed (1)
+      Tests  21 passed (21)
+   Start at  19:13:08
+   Duration  518ms (transform 94ms, setup 0ms, collect 129ms, tests 220ms, environment 0ms, prepare 35ms)
+

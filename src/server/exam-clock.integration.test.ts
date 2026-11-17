@@ -11,7 +11,8 @@
  *  C. รีเฟรช/เข้าซ้ำ/กดเริ่มสอบอีกครั้ง ไม่เริ่มนาฬิกาใหม่
  *  D. นาฬิกาเครื่องนักเรียนผิดไม่มีผล: เวลาที่เครื่องอ้าง (startedAtMs ปลอม) ไม่ถูกใช้ และการคำนวณเวลาที่เหลือฝั่งเครื่องหักล้างความคลาดเคลื่อนด้วย serverNowMs
  *  E. ส่ง/บันทึกร่างหลังหมดเวลา (+3 วินาที) ถูกปฏิเสธ (ForbiddenError → 403) ร่างที่ค้างถูกส่งให้ตามที่เลือกไว้ ข้อที่ไม่ตอบว่าง ไม่มีคำตอบใหม่เข้า
- *  F. ครูปิดขั้นสอบก่อนหมดเวลาได้ตามเดิม (ร่างค้างเป็นร่าง ไม่ถูกปิดก่อนเวลา) · ห้องเก่าไม่มีนาฬิกาไม่ถูกบังคับเวลา
+ *  F. ครูปิดขั้นสอบก่อนหมดเวลาได้ตามเดิม (ปิดสอบ = ร่างที่ค้างถูกส่งเป็น timeout ตามคำตอบที่เลือกไว้ + ปิดรับคำตอบ) · ห้องเก่าไม่มีนาฬิกาไม่ถูกบังคับเวลา
+ *  H. (QA H1) ไม่มีช่วงเวลาใดที่เฉลยรายข้อของชุดข้อสอบออกได้ ขณะที่เซิร์ฟเวอร์ยังรับคำตอบชุดนั้น: ครูปิดสอบก่อนหมดเวลา → ปิดร่าง + ปฏิเสธการเขียนทันที ไม่ต้องรอ 10 นาที
  *  G. คอลัมน์จุดเริ่มนาฬิกา anon อ่าน/แก้ไม่ได้
  */
 import { randomBytes } from "node:crypto";
@@ -315,7 +316,7 @@ describe.skipIf(!BASE_URL)("นาฬิกาสอบรวมทั้งห�
 
   // ───────── F. ครูปิดก่อนหมดเวลา / ห้องเก่า ─────────
   describe("F. ครูปิดขั้นสอบก่อนหมดเวลาได้ตามเดิม", () => {
-    it("ครูเปิดด่าน 1 ตอน 4 นาที: ร่างที่ค้างยังเป็นร่าง (ไม่ถูกส่งให้ก่อนเวลา) ส่งก่อนหมดเวลายังเข้า (เหมือนเดิม) ส่งหลังหมดเวลาถูกปฏิเสธ", async () => {
+    it("ครูเปิดด่าน 1 ตอน 4 นาที: ร่างที่ค้างถูกปิดเป็นส่งแล้ว (timeout) ตามคำตอบที่เลือกไว้ ณ ตอนนั้น · ส่ง/บันทึกเพิ่มถูกปฏิเสธ (ปิดสอบ = ปิดรับคำตอบ)", async () => {
       const room = await newRoomAt("pretest");
       const s1 = await join(room, 1);
       const s2 = await join(room, 2);
@@ -324,17 +325,23 @@ describe.skipIf(!BASE_URL)("นาฬิกาสอบรวมทั้งห�
       await setElapsed(room.id, "pre", 4 * 60_000);
       const m1 = await advanceTo(room, "mission-1"); // ครูปิดสอบก่อนหมดเวลา
       expect(m1.examClock).toBeUndefined();
-      expect((await examRow(room.id, 1, "pre")).submitted_at_ms).toBeNull(); // ยังเป็นร่าง
+      // ครูอ่านภาพรวม: ไม่มีร่างค้าง (ปิดเป็นส่งแล้วทั้งห้อง) คะแนนตามที่เลือกไว้
       const snap = (await store.teacher.getSnapshot(room.id))!;
-      expect(snap.examDrafts.map((d) => d.studentNumber).sort()).toEqual([1, 2]);
-      // ส่งที่ค้างในช่วงที่ยังไม่หมดเวลาห้อง: ยังรับ (ไม่เปลี่ยนจากเดิม)
-      await expect(store.submitExam(s1, "pre", "player")).resolves.toMatchObject({ submittedBy: "player" });
-      // แต่หลังหมดเวลาของห้อง (จุดเริ่มเดิม + 10:04) ที่ค้างอยู่ถูกปิดตามคำตอบที่เลือกไว้ และรับอะไรเพิ่มไม่ได้
-      await setElapsed(room.id, "pre", EXAM_DURATION_MS + EXAM_GRACE_MS + 1000);
-      await expect(store.submitExam(s2, "pre", "timeout")).rejects.toBeInstanceOf(ForbiddenError);
+      expect(snap.examDrafts).toEqual([]);
+      expect(snap.exams.map((e) => [e.player.studentNumber, e.score]).sort()).toEqual([
+        [1, 3],
+        [2, 7],
+      ]);
+      // ส่ง/บันทึกหลังครูปิดสอบ: ปฏิเสธ แม้ยังไม่ถึง 10 นาทีของห้อง
+      await expect(store.submitExam(s1, "pre", "player")).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(store.saveExamDraft(s2, "pre", { answers: rightAnswers(10) })).rejects.toBeInstanceOf(ForbiddenError);
+      const row1 = await examRow(room.id, 1, "pre");
+      expect(row1.submitted_by).toBe("timeout");
+      expect(row1.answers).toEqual(rightAnswers(3));
       const row2 = await examRow(room.id, 2, "pre");
       expect(row2.submitted_by).toBe("timeout");
       expect(row2.answers).toEqual(rightAnswers(7));
+      expect(row2.score).toBe(7);
     });
 
     it("ห้องเก่า (ไม่มีจุดเริ่มนาฬิกา เช่นสร้างก่อน migration 0004): ไม่มี examClock และไม่บังคับเวลา (พฤติกรรมเดิม)", async () => {
@@ -344,6 +351,120 @@ describe.skipIf(!BASE_URL)("นาฬิกาสอบรวมทั้งห�
       expect((await store.getRoom(room.id))!.examClock).toBeUndefined();
       await expect(store.saveExamDraft(s, "pre", { startedAtMs: 1, answers: rightAnswers(2) })).resolves.toMatchObject({ phase: "pre" });
       await expect(store.submitExam(s, "pre", "player")).resolves.toMatchObject({ submittedBy: "player" });
+    });
+  });
+
+  // ───────── H. ปิดสอบก่อนเวลา: เฉลยออกไม่ได้ขณะยังรับคำตอบ (QA H1) ─────────
+  describe("H. เฉลยรายข้อไม่ออกขณะที่ชุดนั้นยังรับคำตอบ (ครูปิดสอบก่อนหมดเวลา)", () => {
+    const isFull = (r: { kind: string }) => r.kind === "full";
+
+    it("P1 สอบหลังเรียน: A ส่งแล้ว B ค้าง · ครูปิดตอนนาทีที่ 3 → A ได้เฉลยเต็ม แต่ B คัดลอกเฉลยไปบันทึก/ส่งไม่ได้ และได้คะแนนจากร่างเดิมเท่านั้น", async () => {
+      const room = await newRoomAt("posttest");
+      const a = await join(room, 1);
+      const b = await join(room, 2);
+      await store.saveExamDraft(a, "post", { startedAtMs: 1, answers: rightAnswers(10) });
+      await store.submitExam(a, "post", "player");
+      await store.saveExamDraft(b, "post", { startedAtMs: 1, answers: rightAnswers(3) }); // B ค้างอยู่
+      await setElapsed(room.id, "post", 3 * 60_000);
+      await advanceTo(room, "closed"); // ครูปิดสอบหลังเรียน/จบเกมตอนนาทีที่ 3
+      const resA = await store.getExamResult(a, "post");
+      expect(resA.kind).toBe("full"); // เฉลยเต็มออกได้หลังครูปิด
+      const copied = resA.kind === "full" ? resA.items.map((i) => A(i.itemId, i.correctOptionId)) : [];
+      expect(copied).toHaveLength(10);
+      // B ใช้เฉลยของ A: ทั้งบันทึกร่างและส่ง ถูกปฏิเสธ (ทั้งตรงและผ่านเส้นทางเดียวกับ /api/play)
+      await expect(store.saveExamDraft(b, "post", { answers: copied })).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(store.submitExam(b, "post", "player")).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(dispatchPlayer(store, "saveExamDraft", [b, "post", { answers: copied }])).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(dispatchPlayer(store, "submitExam", [b, "post", "player"])).rejects.toBeInstanceOf(ForbiddenError);
+      const rowB = await examRow(room.id, 2, "post");
+      expect(rowB.submitted_by).toBe("timeout");
+      expect(rowB.answers).toEqual(rightAnswers(3)); // ร่างเดิมก่อนครูปิด ไม่มีคำตอบที่คัดลอก
+      expect(rowB.score).toBe(3);
+      expect(await store.getExamResult(b, "post")).toMatchObject({ kind: "full", score: 3, total: 10 });
+    });
+
+    it("P2 สอบก่อนเรียน: ครูข้ามไปด่าน 1 ตอนนาทีที่ 2 → B ส่งชุดก่อนเรียนระหว่างด่านไม่ได้ · ครูจบเกมแล้วเฉลยออก ก็ยังเขียนไม่ได้", async () => {
+      const room = await newRoomAt("pretest");
+      const a = await join(room, 1);
+      const b = await join(room, 2);
+      await store.saveExamDraft(a, "pre", { startedAtMs: 1, answers: rightAnswers(10) });
+      await store.submitExam(a, "pre", "player");
+      await store.saveExamDraft(b, "pre", { startedAtMs: 1, answers: rightAnswers(2) });
+      await setElapsed(room.id, "pre", 2 * 60_000);
+      await advanceTo(room, "mission-1");
+      await expect(store.submitExam(b, "pre", "player")).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(store.saveExamDraft(b, "pre", { answers: rightAnswers(10) })).rejects.toBeInstanceOf(ForbiddenError);
+      expect(await store.getExamResult(b, "pre")).toMatchObject({ kind: "score", score: 2, total: 10 }); // ระหว่างด่าน: ได้แค่คะแนน
+      // ภายใน 10 นาทีเดิมของ pretest ครูเดินจนจบเกม → เฉลยออก (ทั้งชุดก่อน/หลังใช้ข้อสอบชุดเดียวกัน) แต่ไม่มีชุดไหนรับคำตอบอีก
+      await advanceTo(room, "closed");
+      expect((await store.getExamResult(a, "pre")).kind).toBe("full");
+      await expect(store.saveExamDraft(b, "pre", { answers: rightAnswers(10) })).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(store.submitExam(b, "pre", "player")).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(store.saveExamDraft(b, "post", { startedAtMs: 1, answers: rightAnswers(10) })).rejects.toBeInstanceOf(ForbiddenError);
+      expect((await examRow(room.id, 2, "pre")).answers).toEqual(rightAnswers(2));
+    });
+
+    it("คนที่ไม่เคยเปิดหน้าสอบ/ไม่มีแถว: หลังครูปิดสอบเขียนไม่ได้ และไม่สร้างแถวคำตอบ (ผลเป็น none)", async () => {
+      const room = await newRoomAt("posttest");
+      const c = await join(room, 3);
+      await setElapsed(room.id, "post", 60_000);
+      await advanceTo(room, "closed");
+      await expect(store.saveExamDraft(c, "post", { startedAtMs: 1, answers: rightAnswers(10) })).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(store.submitExam(c, "post", "player")).rejects.toBeInstanceOf(ForbiddenError);
+      expect(await q("select 1 from public.exams where room_id = $1 and student_number = 3", [room.id])).toEqual([]);
+      expect(await store.getExamResult(c, "post")).toEqual({ kind: "none" });
+    });
+
+    it("ห้องเก่า (ไม่มีนาฬิกา): ปิดสอบแล้วก็เขียนไม่ได้เช่นกัน (กติกา \"เลยขั้นสอบ = ปิดรับ\" ไม่ขึ้นกับนาฬิกา)", async () => {
+      const room = await newRoomAt("posttest");
+      const a = await join(room, 1);
+      const b = await join(room, 2);
+      await pool.query("update public.rooms set posttest_opened_at = null where id = $1", [room.id]);
+      await store.saveExamDraft(a, "post", { startedAtMs: 1, answers: rightAnswers(10) });
+      await store.submitExam(a, "post", "player");
+      await store.saveExamDraft(b, "post", { startedAtMs: 1, answers: rightAnswers(1) });
+      await advanceTo(room, "closed");
+      expect((await store.getExamResult(a, "post")).kind).toBe("full");
+      await expect(store.saveExamDraft(b, "post", { answers: rightAnswers(10) })).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(store.submitExam(b, "post", "player")).rejects.toBeInstanceOf(ForbiddenError);
+      expect(await store.getExamResult(b, "post")).toMatchObject({ kind: "full", score: 1 });
+    });
+
+    it("ค่าคงที่ ทุกขั้นของห้อง × ทั้งสองชุด: ถ้าผู้ส่งแล้ว (A) ขอผลได้ full ผู้เล่นใหม่ (C) ต้องเขียนชุดนั้นไม่ได้ในขณะเดียวกัน", async () => {
+      const room = await newRoomAt("pretest");
+      const a = await join(room, 1);
+      await store.saveExamDraft(a, "pre", { startedAtMs: 1, answers: rightAnswers(10) });
+      await store.submitExam(a, "pre", "player");
+      const phases = ["pretest", "mission-1", "mission-2", "mission-3", "mission-4", "posttest", "closed"] as const;
+      // ผู้เล่นใหม่ที่ยังไม่เคยเขียนอะไร เข้าห้องไว้ก่อน (ห้องจบเกมแล้วเข้าไม่ได้) คนละคนต่อ (ขั้น × ชุด)
+      const cs: PlayerSession[] = [];
+      for (let i = 0; i < phases.length * 2; i++) cs.push(await join(room, 10 + i));
+      let k = 0;
+      let sawFull = 0;
+      for (const ph of phases) {
+        await advanceTo(room, ph);
+        if (ph === "posttest") {
+          await store.saveExamDraft(a, "post", { startedAtMs: 1, answers: rightAnswers(10) });
+          await store.submitExam(a, "post", "player");
+        }
+        for (const exam of ["pre", "post"] as const) {
+          const res = await store.getExamResult(a, exam);
+          const c = cs[k++];
+          const wrote = await store.saveExamDraft(c, exam, { startedAtMs: 1, answers: rightAnswers(10) }).then(
+            () => true,
+            () => false,
+          );
+          const submitted = await store.submitExam(c, exam, "player").then(
+            () => true,
+            () => false,
+          );
+          if (isFull(res)) {
+            sawFull++;
+            expect({ phase: ph, exam, wrote, submitted }).toEqual({ phase: ph, exam, wrote: false, submitted: false });
+          }
+        }
+      }
+      expect(sawFull).toBeGreaterThan(0); // เฉลยออกจริงอย่างน้อยตอนจบเกม — ไม่ใช่เทสต์ว่างเปล่า
     });
   });
 
