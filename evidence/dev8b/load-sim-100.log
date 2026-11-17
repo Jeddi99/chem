@@ -1,0 +1,43 @@
+
+> app@0.1.0 load-sim
+> tsx scripts/load-sim/run.ts --players 100 --out evidence/dev8b/load-sim-100.json
+
+══ load-sim (mock (เวลาจำลอง · RemoteStore จริง + mock-store แทนเซิร์ฟเวอร์)) ══
+ผู้เล่น 100/100 คน ใน 2 ห้อง (ห้องละ ≤ 50) · คาบ 2,950 วินาที (49.2 นาที) (เวลาจำลอง) · รันจริง 15.0 วินาที · เหตุการณ์ 142,167
+พฤติกรรม: บันทึกความคืบหน้าด่าน 8,114 ครั้ง (ก่อน throttle) · ส่งสอบ 200 · ครั้งที่จบมีผล 445 · เกินขีด 85
+
+ประเภท                  รวม  เฉลี่ย/วิ  สูงสุด/วิ ที่วินาที  p99/วิ
+progress-http        12,276       4.16         32       662      16
+read-http            61,416      20.82        179       662     105
+teacher-http          3,036       1.03          7       660       4
+doorbell-send            32       0.01          1       150       1
+doorbell-fanout       1,663       0.56         52       150      52
+presence                  0       0.00          0         0       0
+
+กลุ่ม                                                            รวม  เฉลี่ย/วิ  สูงสุด/วิ   p99  วินาทีที่ ≥100
+Realtime จริง (กริ่งที่เซิร์ฟเวอร์ส่ง + กริ่งที่ส่งถึงผู้รับ + Presence)     1,695       0.57         53    53               0
+งบตามโจทย์ (progress-http + Realtime)                         13,971       4.74         82    53               0
+HTTP ทั้งหมดจากเบราว์เซอร์ (ผู้เล่น + หน้าครู + จอโปรเจกเตอร์)    76,728      26.01        212   110               -
+ทุกอย่างรวมกัน                                                78,423      26.58        242   143               -
+
+การเชื่อมต่อ Realtime พร้อมกันสูงสุด: 104 (ผู้เล่น 100 + หน้าครู/จอโปรเจกเตอร์ 4) · Presence: 0 ข้อความ
+
+วินาทีที่หนักที่สุด (ทุกประเภทรวมกัน):
+  วินาทีที่   660:  242 = progress-http 28, read-http 154, teacher-http 7, doorbell-send 1, doorbell-fanout 52  ← เปิดด่าน 1 (ห้อง 1) @660s; เปิดด่าน 1 (ห้อง 2) @660s
+  วินาทีที่   661:  236 = progress-http 29, read-http 154, doorbell-send 1, doorbell-fanout 52  ← เปิดด่าน 1 (ห้อง 1) @660s; เปิดด่าน 1 (ห้อง 2) @660s
+  วินาทีที่   151:  227 = read-http 173, teacher-http 1, doorbell-send 1, doorbell-fanout 52  ← เปิดสอบก่อน (ห้อง 1) @150s; เปิดสอบก่อน (ห้อง 2) @150s
+  วินาทีที่ 2,943:  226 = read-http 174, doorbell-send 1, doorbell-fanout 51  ← ปิดห้อง (ห้อง 1) @2942s; ปิดห้อง (ห้อง 2) @2942s
+  วินาทีที่ 1,504:  225 = read-http 169, teacher-http 3, doorbell-send 1, doorbell-fanout 52
+  วินาทีที่ 1,957:  215 = read-http 162, doorbell-send 1, doorbell-fanout 52
+
+คำขอ HTTP แยกตามคำสั่ง (รวมทั้งคาบ):
+  getRoom 26,944 · validateSession 24,082 · saveAttempt 8,076 · getStandings 7,898 · saveExamDraft 4,000 · listMyAttempts 2,092 · teacher:getSnapshot 1,508 · teacher:getProjectorState 1,502 · getExamState 200 · submitExam 200 · findRoomByPin 100 · joinRoom 100 · teacher:openNextPhase 14 · teacher:startClosing 8 · teacher:createRoom 2 · teacher:setProjectorView 2
+
+ผลเทียบเพดาน:
+  ✓ เกณฑ์ของโจทย์: peak ข้อความ/วินาที (progress-http + Realtime): 82 ข้อความ/วินาที (เพดาน 100) → ผ่าน
+  ✓ Realtime อย่างเดียว (กริ่งส่ง + ส่งถึงผู้รับ) peak: 53 ข้อความ/วินาที (เพดาน 100) → ผ่าน
+  ✓ Presence peak (ไม่ใช้ Presence): 0 ข้อความ/วินาที (เพดาน 20) → ผ่าน
+  ✓ การเชื่อมต่อ Realtime พร้อมกันสูงสุด: 104 การเชื่อมต่อ (เพดาน 200) → ผ่าน
+สรุป: ผ่านทุกเกณฑ์
+
+บันทึกผลที่ evidence/dev8b/load-sim-100.json

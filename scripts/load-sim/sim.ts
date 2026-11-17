@@ -258,11 +258,13 @@ class Bot {
     if (!(await this.think(4, 12))) return; // อ่านหน้าชี้แจง
     const startedAt = this.env.now();
     await this.store.saveExamDraft(this.session, phase, { startedAtMs: startedAt, cursor: 0 });
+    // Dev 8b: นาฬิกาสอบเป็นของทั้งห้อง (จุดสิ้นสุด = ครูเปิดขั้น + 10 นาที) ไม่ใช่เวลาที่ผู้เล่นกดเริ่ม — เลยจุดนั้นแล้วระบบส่งอัตโนมัติ (เซิร์ฟเวอร์อาจปฏิเสธถ้าเลย 3 วินาที = ไม่นับเป็นความล้ม)
+    const endsAt = this.room?.examClock?.endsAtMs ?? startedAt + 10 * 60 * 1000;
     const answers: Array<{ itemId: number; optionId: "a" | "b" | "c" | "d" }> = [];
     for (let q = 0; q < 10; q++) {
       if (!(await this.think(14, 55))) return;
-      if (this.env.now() - startedAt > 10 * 60 * 1000) {
-        await this.store.submitExam(this.session, phase, "timeout");
+      if (this.env.now() >= endsAt) {
+        await this.store.submitExam(this.session, phase, "timeout").catch(() => undefined);
         this.exams += 1;
         return;
       }
