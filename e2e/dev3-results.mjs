@@ -1,5 +1,6 @@
 /**
  * e2e แดชบอร์ดวิจัยครู /teacher/results (Dev 3) — Chrome จริง 1366×768
+ * (R3/Dev 7d: แท่ง 3 กลุ่มต่อข้อให้คะแนน, KPI คำใบ้, ตารางคะแนนด่าน+คำใบ้, Excel คอลัมน์ใหม่)
  * ต้องรัน dev server ค้างไว้: TEACHER_CODE=chem-demo-2026 npm run dev -- -p 3100 (โหมด mock)
  *   node e2e/dev3-results.mjs            ตัวแปร: BASE_URL, TEACHER_CODE (ค่าเริ่มต้น chem-demo-2026), SHOTS_DIR (บันทึกภาพ teacher-03-dashboard-*.png)
  * ขั้นตอน: สร้างห้อง + บอท 38 คน เล่นครบสอบก่อน → ด่าน 1-4 → สอบหลัง → แทรกผู้เล่นพิเศษ 3 คน (เข้าสาย/ไม่เสร็จ/ทำซ้ำ)
@@ -7,10 +8,12 @@
  *   ตารางรายบุคคล (เทียบกับข้อมูลดิบใน localStorage), ส่งออก .xlsx จริง (อ่านกลับด้วยแพ็กเกจ xlsx เทียบกับตารางบนหน้า), ไม่มีสกรอลล์แนวนอน
  */
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { BASE, Dev, failures, launch, newContext, shot, step } from "./helpers.mjs";
 
 const XLSX = createRequire(import.meta.url)("xlsx");
@@ -36,6 +39,12 @@ function parseAdvice() {
     if (m) for (const c of m[1].split(",").map((x) => x.trim())) scoring.set(c, m[3]);
   }
   return { addendum, scoring };
+}
+/** ตารางข้อให้คะแนน 33 ข้อ (SCORE_TABLE จากไฟล์ตั้งค่าจริง ผ่าน tsx): [{id, codes}] — ใช้เลือกข้อที่ต้องทำให้ได้ 0 */
+function readScoreDefs() {
+  const code = "import {SCORE_TABLE} from './src/core/scoring-config'; console.log(JSON.stringify(Object.values(SCORE_TABLE).flat().map((d) => ({ id: d.id, codes: d.codes }))))";
+  const out = execFileSync("npx", ["tsx", "-e", code], { cwd: fileURLToPath(new URL("..", import.meta.url)), encoding: "utf8" });
+  return JSON.parse(out.trim().split("\n").pop());
 }
 const domainOfCode = (c) => ({ C: "calculation", E: "equipment", P: "procedural" })[c[0]];
 
@@ -92,9 +101,9 @@ async function injectSpecials(page, rid) {
 }
 
 /** ห้องสังเคราะห์: 3 คน ทุกด่านพลาดรหัสเดียว (สำหรับตรวจคำแนะนำของแต่ละรหัสโดยตรง) */
-async function injectCodeRooms(page, srcRid, codes) {
+async function injectCodeRooms(page, srcRid, codes, defs) {
   await page.evaluate(
-    ({ srcRid, codes }) => {
+    ({ srcRid, codes, defs }) => {
       const db = window.__chemcraftMock.mockInternals.readDb();
       const tpl = (m) => Object.values(db.attempts).find((a) => a.roomId === srcRid && a.player.studentNumber === 21 && a.mission === m);
       codes.forEach((code, idx) => {
@@ -108,19 +117,26 @@ async function injectCodeRooms(page, srcRid, codes) {
             t.roomId = rid;
             t.player = { classroom: "ม.4/9", studentNumber: n };
             t.attemptNo = 1;
-            t.result = { ...t.result, errors: [{ code, domain: { C: "calculation", E: "equipment", P: "procedural" }[code[0]] }] };
+            const breakdown = (t.result.breakdown ?? []).map((r) => {
+              const d = defs.find((x) => x.id === r.id);
+              const hit = !!d && d.codes[0] === code;
+              return { ...r, awarded: hit ? 0 : r.maxPoints, codes: hit ? d.codes : [] };
+            });
+            t.result = { ...t.result, breakdown, errors: [{ code, domain: { C: "calculation", E: "equipment", P: "procedural" }[code[0]] }] };
             db.attempts[t.id] = t;
           }
         }
       });
       window.__chemcraftMock.mockInternals.writeDb(db);
     },
-    { k: DB_KEY, srcRid, codes },
+    { k: DB_KEY, srcRid, codes, defs },
   );
 }
 
 // ───────── ค่าที่คาดจากข้อมูลดิบ (ไม่ผ่าน core) ─────────
 const fmtScore = (n) => String(Number.isInteger(n) ? n : Number(n.toFixed(1)));
+const stageScore = (a) => (a.result.cognitive + a.result.procedural) / 2; // ผู้เล่นจำลองไม่เปิดคำใบ้
+const fmtStage = (x) => (Number.isInteger(Math.round(x * 10) / 10) ? String(Math.round(x * 10) / 10) : (Math.round(x * 10) / 10).toFixed(1));
 function expectedCells(db, rid, view) {
   const players = Object.values(db.players)
     .filter((p) => p.roomId === rid)
@@ -135,9 +151,9 @@ function expectedCells(db, rid, view) {
       if (view === "first") pick = list[0] ?? null;
       else {
         const rankable = list.filter((a) => a.status === "completed" && a.result && a.result.accuracyPct != null);
-        pick = rankable.sort((a, b) => b.result.accuracyPct - a.result.accuracyPct || (a.durationSec ?? 1e9) - (b.durationSec ?? 1e9) || a.attemptNo - b.attemptNo)[0] ?? null;
+        pick = rankable.sort((a, b) => stageScore(b) - stageScore(a) || b.result.accuracyPct - a.result.accuracyPct || (a.durationSec ?? 1e9) - (b.durationSec ?? 1e9) || a.attemptNo - b.attemptNo)[0] ?? null;
       }
-      if (pick && pick.result) cells[m] = { cog: fmtScore(pick.result.cognitive), proc: fmtScore(pick.result.procedural) };
+      if (pick && pick.result) cells[m] = { cog: fmtScore(pick.result.cognitive), proc: fmtScore(pick.result.procedural), score: fmtStage(stageScore(pick)), hints: "0" };
       else cells[m] = { state: list.length ? "incomplete" : "blank" };
     }
     return { n, cells };
@@ -154,7 +170,7 @@ const readTable = (page) =>
       const cells = {};
       for (let m = 1; m <= 4; m++) {
         const st = q(`r${n}-m${m}-state`);
-        cells[m] = st ? { state: st.getAttribute("data-state") } : { cog: q(`r${n}-m${m}-cog`)?.textContent, proc: q(`r${n}-m${m}-proc`)?.textContent };
+        cells[m] = st ? { state: st.getAttribute("data-state") } : { cog: q(`r${n}-m${m}-cog`)?.textContent, proc: q(`r${n}-m${m}-proc`)?.textContent, score: q(`r${n}-m${m}-score`)?.textContent.trim(), hints: q(`r${n}-m${m}-hints`)?.textContent.trim() };
       }
       const chips = [...tr.querySelectorAll('[data-testid="codes"] .tag3')].map((c) => c.textContent);
       out.push({ n, pre: q(`r${n}-pre`)?.textContent, post: q(`r${n}-post`)?.textContent, cells, codes: chips, text: tr.textContent });
@@ -168,9 +184,10 @@ const readBars = (page) =>
       const col = document.querySelector(`[data-testid="domain-${d}"]`);
       return {
         domain: d,
-        bars: [...col.querySelectorAll('[data-testid="err-bar"]')].map((b) => ({ code: b.getAttribute("data-code"), count: Number(b.querySelector(".v b").textContent), pctText: b.querySelector(".v").textContent })),
-        adviceCode: col.querySelector('[data-testid^="advice-"]')?.getAttribute("data-code"),
-        adviceText: col.querySelector(".sug p")?.textContent,
+bars: [...col.querySelectorAll('[data-testid="err-bar"]')].map((b) => ({ code: b.getAttribute("data-code"), row: b.getAttribute("data-row"), mission: Number(b.getAttribute("data-mission")), wrong: Number(b.getAttribute("data-wrong")), hinted: Number(b.getAttribute("data-hinted")), own: Number(b.getAttribute("data-own")), label: b.textContent })),
+        adviceCode: col.querySelector(`[data-testid="advice-${d}"]`)?.getAttribute("data-code"),
+        adviceText: col.querySelector(`[data-testid="advice-${d}"] p`)?.textContent,
+        adviceCount: col.querySelector(`[data-testid="advice-count-${d}"]`)?.textContent,
       };
     }),
   );
@@ -245,11 +262,13 @@ try {
     assert.equal(await res.locator("button", { hasText: "ออกจากระบบ" }).count(), 1);
   });
 
-  await step("ตัวเลขสรุป 4 ช่อง: 41 คน, ครั้งที่ทำทั้งห้องตรงข้อมูลดิบ, ด่านที่ต่ำสุดมีค่า", async () => {
+  await step("ตัวเลขสรุป 4 ช่อง: 41 คน, สอบก่อน/หลัง, ด่านที่คะแนนด่านเฉลี่ยต่ำสุด, คำใบ้ที่เปิด (ข้อ · คน จาก 41)", async () => {
     assert.match(await res.textContent('[data-testid="kpi-players"]'), /41\s*คน · ทำครบ 4 ด่าน \d+/);
-    assert.match(await res.textContent('[data-testid="kpi-attempts"]'), new RegExp(`${attemptCount}\\s*ครั้ง ทุกครั้งถูกเก็บ`));
     assert.match(await res.textContent('[data-testid="kpi-exam"]'), /\d\.\d \/ \d+\.\d\s*จาก 10 \(หลัง 38 คน\)/);
-    assert.match(await res.textContent('[data-testid="kpi-lowest"]'), /ด่าน [1-4]\s*เฉลี่ย \d+ จาก 100 \(ครั้งแรก\)/);
+    assert.match(await res.textContent('[data-testid="kpi-lowest"]'), /ด่าน [1-4]\s*เฉลี่ย \d+(\.\d)? จาก 100/);
+    assert.match(await res.textContent('[data-testid="kpi-lowest"]'), /คะแนนด่านเฉลี่ยต่ำสุด \(ครั้งแรก\)/);
+    assert.match(await res.textContent('[data-testid="kpi-hints"]'), /คำใบ้ที่เปิด ครั้งแรกทุกด่าน\s*0\s*ข้อ · 0 คน จาก 41/); // ผู้เล่นจำลองไม่เปิดคำใบ้
+    assert.equal(await res.locator('[data-testid="kpi-attempts"]').count(), 0, "ช่องจำนวนครั้งที่ทำถูกแทนด้วยคำใบ้ที่เปิด (จำนวนครั้งยังอยู่ใน Excel)");
   });
 
   const barsBy = {}; // scope → bars (เทียบกับ xlsx ภายหลัง)
@@ -263,23 +282,35 @@ try {
       let anyBars = false;
       for (const c of cols) {
         assert.ok(c.bars.length <= 3, `${c.domain} มี ${c.bars.length} แท่ง`);
-        for (let i = 1; i < c.bars.length; i++) assert.ok(c.bars[i - 1].count >= c.bars[i].count, "เรียงมาก→น้อย");
+        for (let i = 1; i < c.bars.length; i++) assert.ok(c.bars[i - 1].wrong + c.bars[i - 1].hinted >= c.bars[i].wrong + c.bars[i].hinted, "เรียงตาม ผิด + ใช้คำใบ้ มาก→น้อย");
         for (const b of c.bars) {
           assert.equal(domainOfCode(b.code), c.domain, `${b.code} อยู่ผิดด้าน`);
-          const pct = Number(/(\d+)%/.exec(b.pctText)[1]);
-          assert.ok(pct >= 0 && pct <= 100);
+          assert.ok(b.wrong + b.hinted > 0, "แท่งที่แสดงต้องมีคนผิดหรือใช้คำใบ้");
+          assert.equal(b.hinted, 0, "ผู้เล่นจำลองไม่เปิดคำใบ้ → กลุ่ม ทำถูกหลังใช้คำใบ้ = 0");
+          if (scope !== "all") assert.equal(b.mission, scope);
+          assert.match(b.label, /ทำผิด/);
+          assert.match(b.label, /ทำถูกหลังใช้คำใบ้/);
+          assert.match(b.label, /ทำถูกเอง/);
         }
         if (c.bars.length) {
           anyBars = true;
-          assert.equal(c.adviceCode, c.bars[0].code, "คำแนะนำมาจากรหัสอันดับ 1");
-          const want = docsAdvice.scoring.get(c.adviceCode) ?? docsAdvice.addendum.get(c.adviceCode);
-          assert.equal(c.adviceText, want, `คำแนะนำของ ${c.adviceCode} ไม่ตรงเอกสาร`);
+          const want0 = docsAdvice.scoring.get(c.bars[0].code) ?? docsAdvice.addendum.get(c.bars[0].code);
+          if (want0) {
+            assert.equal(c.adviceCode, c.bars[0].code, "คำแนะนำมาจากรหัสหลักของข้ออันดับ 1");
+            assert.equal(c.adviceText, want0, `คำแนะนำของ ${c.adviceCode} ไม่ตรงเอกสาร`);
+            assert.ok(c.adviceCount.includes(`${c.bars[0].wrong + c.bars[0].hinted}`), c.adviceCount);
+            assert.ok(c.adviceCount.includes(`ผิด ${c.bars[0].wrong} + ใช้คำใบ้ ${c.bars[0].hinted}`), c.adviceCount);
+          } else if (c.adviceCode) {
+            const w = docsAdvice.scoring.get(c.adviceCode) ?? docsAdvice.addendum.get(c.adviceCode);
+            assert.equal(c.adviceText, w, `คำแนะนำสำรองของ ${c.adviceCode} ไม่ตรงเอกสาร`);
+          }
         }
       }
-      assert.ok(anyBars, "ต้องมีรหัสข้อผิดพลาดอย่างน้อยหนึ่งด้าน");
+      assert.ok(anyBars, "ต้องมีข้อที่ผิดอย่างน้อยหนึ่งด้าน");
       const foot = await res.textContent('[data-testid="err-foot"]');
       assert.match(foot, /ฐาน \d+ คน/);
-      if (scope === "all") assert.match(foot, /นับแต่ละคนครั้งเดียวต่อรหัส/);
+      assert.match(foot, /ข้อที่ผู้เล่นเปิดคำใบ้แล้วยังผิด นับเป็น ทำผิด/);
+      if (scope === "all") assert.match(foot, /ทุกด่านรวม แสดงแยกเป็นด่าน/);
       const s = await noHScroll(res);
       assert.ok(s.sw <= s.cw, `มีสกรอลล์แนวนอน ${s.sw} > ${s.cw}`);
       assert.ok(s.sh <= s.ch, `หน้ายาวเกินจอ ${s.sh} > ${s.ch}`);
@@ -288,11 +319,16 @@ try {
   }
   await res.click('[data-testid="seg-scope"] [data-id="all"]');
 
-  await step("คำแนะนำครบ 24 รหัส (8 จาก CONTENT-ADDENDUM + 16 จาก SCORING ข้อ 6) แสดงตรงเอกสารเมื่อเป็นรหัสอันดับ 1 ของด้าน", async () => {
+  await step("คำแนะนำของรหัสที่เป็นรหัสหลักของข้อให้คะแนน (จาก 24 รหัสในเอกสาร) แสดงตรงเอกสารเมื่อข้อนั้นเป็นอันดับ 1 ของด้าน + นับรวมผิดกับใช้คำใบ้", async () => {
     const codes = [...docsAdvice.addendum.keys(), ...docsAdvice.scoring.keys()];
     assert.equal(new Set(codes).size, 24);
-    await injectCodeRooms(dev.page, rid, codes);
-    for (const code of codes) {
+    const defs = readScoreDefs();
+    assert.equal(defs.length, 33, `ตารางข้อให้คะแนนต้องมี 33 ข้อ (อ่านได้ ${defs.length})`);
+    // รหัสที่เป็นรหัสหลัก (codes[0]) ของข้ออย่างน้อยหนึ่งข้อ = ขึ้นเป็นอันดับ 1 ของด้านได้ (รหัสย่อยไม่ขึ้นเป็นป้ายแท่นแล้ว ตาม Q3 ก)
+    const reachable = codes.filter((c) => defs.some((d) => d.codes[0] === c));
+    assert.ok(reachable.length >= 12, `รหัสที่เป็นรหัสหลักของข้อต้องมีอย่างน้อย 12 จาก 24 (ได้ ${reachable.length})`);
+    await injectCodeRooms(dev.page, rid, reachable, defs);
+    for (const code of reachable) {
       await res.goto(`${BASE}/teacher/results?room=adv-${code}`);
       await res.waitForSelector(`[data-testid="advice-${domainOfCode(code)}"][data-code="${code}"]`, { timeout: 20000 });
       const got = await res.textContent(`[data-testid="advice-${domainOfCode(code)}"] p`);
@@ -300,8 +336,9 @@ try {
       assert.equal(got, want, `${code}`);
       const title = await res.textContent(`[data-testid="advice-${domainOfCode(code)}"] .t`);
       assert.match(title, new RegExp(`คำแนะนำสอนซ่อมเสริม จาก ${code}$`));
+      assert.match(await res.textContent(`[data-testid="advice-count-${domainOfCode(code)}"]`), /นับรวมผิดกับใช้คำใบ้\s*3\s*จาก 3 คน \(ผิด 3 \+ ใช้คำใบ้ 0\)/);
     }
-    console.log(`      ตรวจแล้ว ${codes.length} รหัส (addendum ${docsAdvice.addendum.size} + SCORING ${docsAdvice.scoring.size})`);
+    console.log(`      ตรวจแล้ว ${reachable.length} รหัสที่เป็นรหัสหลักของข้อ (อีก ${codes.length - reachable.length} รหัสเป็นรหัสย่อย ครอบคลุมด้วย model.test.ts ADDENDUM_CODES/adviceTextFor)`);
   });
 
   await res.goto(`${BASE}/teacher/results?room=${rid}`);
@@ -325,12 +362,12 @@ try {
         assert.equal(got.n, w.n);
         for (const m of MISSIONS) {
           if (w.cells[m].state) assert.deepEqual(got.cells[m], { state: w.cells[m].state }, `เลขที่ ${w.n} ด่าน ${m}`);
-          else assert.deepEqual(got.cells[m], { cog: w.cells[m].cog, proc: w.cells[m].proc }, `เลขที่ ${w.n} ด่าน ${m}`);
+          else assert.deepEqual(got.cells[m], { cog: w.cells[m].cog, proc: w.cells[m].proc, score: w.cells[m].score, hints: w.cells[m].hints }, `เลขที่ ${w.n} ด่าน ${m}`);
         }
       }
       // ไม่มีชื่อ: ทุกเซลล์เป็นตัวเลข/ป้ายสถานะ/รหัสเท่านั้น
       for (const r of rows) {
-        assert.match(r.text, /^[\d\s–.+A-Zก-๙-]*$/u);
+        assert.match(r.text, /^[\d\s–.+/A-Zก-๙-]*$/u);
         for (const c of r.codes) assert.match(c, /^([CEP]-[A-Z0-9-]+|\+\d+)$/);
         for (const t of [r.pre, r.post]) assert.match(t, /^(\d+|–)$/);
       }
@@ -342,8 +379,8 @@ try {
       assert.deepEqual(by[6].cells[2], { state: "incomplete" });
       assert.equal(by[7].post, "–");
       assert.match(by[7].pre, /^\d+$/);
-      if (view === "first") assert.deepEqual(by[7].cells[2], { cog: "40", proc: "50" });
-      else assert.deepEqual(by[7].cells[2], { cog: "100", proc: "100" });
+      if (view === "first") assert.deepEqual(by[7].cells[2], { cog: "40", proc: "50", score: "45", hints: "0" });
+      else assert.deepEqual(by[7].cells[2], { cog: "100", proc: "100", score: "100", hints: "0" });
       // ตารางเลื่อนภายในกรอบ ไม่เลื่อนทั้งหน้า
       const sc = await res.evaluate(() => {
         const el = document.querySelector(".tbscroll");
@@ -357,7 +394,7 @@ try {
   }
   await step("ฉลากเชิงความหมาย: ป้าย 'ไม่เสร็จ' และข้อความ 'ค่าว่าง' ไม่ปนกัน + คำอธิบายใต้ตาราง", async () => {
     const t = await res.textContent('[data-testid="scores"]');
-    assert.match(t, /ไม่เสร็จ = เริ่มแล้วไม่ได้ผลก่อนปิดด่าน, ค่าว่าง = ไม่ได้ทำ/);
+    assert.match(t, /ไม่เสร็จ = เริ่มแล้วไม่ได้ผลก่อนปิดด่าน · ค่าว่าง = ไม่ได้ทำ/);
     assert.equal(await res.locator('[data-testid="r6-m2-state"] .pill.warn').textContent(), "ไม่เสร็จ");
     assert.equal((await res.textContent('[data-testid="r5-m1-state"]')).trim(), "ค่าว่าง");
     assert.equal(await res.locator('[data-testid="r5-m1-state"] .pill').count(), 0);
@@ -370,7 +407,7 @@ try {
     await res.click('[data-testid="export-open"]');
     await res.waitForSelector('[data-testid="export-dialog"]');
     const t = await res.textContent('[data-testid="export-dialog"]');
-    for (const s of ["รายบุคคล", "ทุกครั้งที่ทำ", "ข้อสอบ", "สรุปข้อผิดพลาด", "ไม่มีชื่อนักเรียน", "ดาวน์โหลด .xlsx"]) assert.ok(t.includes(s), s);
+    for (const s of ["รายบุคคล", "ทุกครั้งที่ทำ", "ข้อสอบ", "สรุปข้อผิดพลาด", "ไม่มีชื่อนักเรียน", "ดาวน์โหลด .xlsx", "Cognitive Procedural ก่อนหัก, คะแนนด่าน, จำนวนข้อที่เปิดคำใบ้", "พร้อมระดับคำใบ้รายข้อ", "แยก 3 กลุ่ม ทำถูกเอง / ทำถูกหลังใช้คำใบ้ / ทำผิด"]) assert.ok(t.includes(s), s);
     const s = await noHScroll(res);
     assert.ok(s.sw <= s.cw);
     await shot(res, "teacher-03-dashboard-7");
@@ -408,7 +445,12 @@ try {
           const proc = x[`ด่าน ${m} Procedural ${word}`];
           const c = t.cells[m];
           if (c.state) assert.ok(cog === null && proc === null, `เลขที่ ${t.n} ด่าน ${m} (${word}) ต้องเป็นช่องว่าง`);
-          else assert.deepEqual([fmtScore(cog), fmtScore(proc)], [c.cog, c.proc], `เลขที่ ${t.n} ด่าน ${m} ${word}`);
+          else {
+            assert.deepEqual([fmtScore(cog), fmtScore(proc)], [c.cog, c.proc], `เลขที่ ${t.n} ด่าน ${m} ${word}`);
+            // คะแนนด่านและจำนวนข้อที่เปิดคำใบ้ใน Excel = ตัวเลขบนหน้า (หน้าแสดงทศนิยม 1 ตำแหน่งเมื่อมีเศษ)
+            assert.equal(fmtStage(x[`ด่าน ${m} คะแนนด่าน${word}`]), c.score, `เลขที่ ${t.n} ด่าน ${m} คะแนนด่าน ${word}`);
+            assert.equal(String(x[`ด่าน ${m} จำนวนข้อที่เปิดคำใบ้${word}`]), c.hints, `เลขที่ ${t.n} ด่าน ${m} คำใบ้ ${word}`);
+          }
           // สถานะใน Excel สอดคล้องกับป้ายบนหน้า (เฉพาะมุมมองครั้งแรก)
           if (view === "first" && c.state === "blank") assert.equal(x[`ด่าน ${m} สถานะ`], "ไม่ได้ทำ");
           if (view === "first" && c.state === "incomplete") assert.equal(x[`ด่าน ${m} สถานะ`], "ไม่เสร็จ");
@@ -426,16 +468,22 @@ try {
     assert.equal(Object.keys(exam[0]).length, 21, "เลขที่ + 10 ข้อก่อน + 10 ข้อหลัง");
     const errs = XLSX.utils.sheet_to_json(wb.Sheets["สรุปข้อผิดพลาด"], { defval: null });
     assert.ok(errs.length > 0);
-    // จำนวนผู้เล่นของแท่งบนหน้า (รายด่าน) = แผ่นสรุปข้อผิดพลาด
+    // 3 กลุ่มของแท่งบนหน้า (รายด่าน) = คอลัมน์ ทำผิด/ทำถูกหลังใช้คำใบ้/ทำถูกเอง ของแผ่นสรุปข้อผิดพลาด (แถวของรหัสหลักของข้อนั้น)
+    assert.ok(errs[0]["ข้อให้คะแนน"] !== undefined && "ทำถูกเอง" in errs[0] && "ทำถูกหลังใช้คำใบ้" in errs[0] && "ทำผิด" in errs[0], "แผ่นสรุปข้อผิดพลาดต้องมีคอลัมน์ 3 กลุ่ม");
+    let compared = 0;
     for (const m of MISSIONS) {
       for (const col of barsBy[m]) {
         for (const b of col.bars) {
           const row = errs.find((e) => e["ด่าน"] === m && e["รหัส"] === b.code);
           assert.ok(row, `ไม่พบ ${b.code} ด่าน ${m} ในแผ่นสรุปข้อผิดพลาด`);
-          assert.equal(row["จำนวนผู้เล่นที่พบ"], b.count, `${b.code} ด่าน ${m}`);
+          assert.deepEqual([row["ทำผิด"], row["ทำถูกหลังใช้คำใบ้"], row["ทำถูกเอง"]], [b.wrong, b.hinted, b.own], `${b.code} ด่าน ${m}`);
+          compared += 1;
         }
       }
     }
+    assert.ok(compared >= 4, `เทียบแท่งกับ Excel ได้ ${compared} แท่ง`);
+    const att = XLSX.utils.sheet_to_json(wb.Sheets["ทุกครั้งที่ทำ"], { defval: null });
+    for (const col of ["คะแนนด่าน", "จำนวนข้อที่เปิดคำใบ้", "ระดับคำใบ้รายข้อ"]) assert.ok(col in att[0], `แผ่นทุกครั้งที่ทำต้องมีคอลัมน์ ${col}`);
     console.log(`      ${suggested}: ${wb.SheetNames.length} แผ่น, รายบุคคล ${rows.length} แถว, ทุกครั้งที่ทำ ${attempts.length} แถว, สรุปข้อผิดพลาด ${errs.length} แถว`);
   });
 
