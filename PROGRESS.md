@@ -200,6 +200,12 @@ A เข้าห้อง+รอ+เข้าสาย · B สอบ · C ด�
 **ส่งต่อ 7d:** ตาราง คำใบ้ (ข้อ) ในหน้าจบเกมและกล่องคำใบ้ในเฉลยอ่านจาก hintLevels ของ Attempt + listMyHintOpens — โหมด Supabase ต้องให้ server ติด hintLevels และตอบ listMyHintOpens (7d) · ยังไม่ได้รัน next build (เกณฑ์ 7d)
 **ข้อควรรู้เครื่องมือ:** heredoc เข้า python ถูกบล็อก (heredoc เข้า cat ใช้ได้) · งบ 60 iteration ต่อรอบ — รวมคำสั่งเป็นสคริปต์
 
+# PROGRESS — Dev 7d หน้าครู + Excel + เซิร์ฟเวอร์ + QA ทั้งชุด (การ์ด t_7faff219) — **รอบแก้ตาม QA รอบ 1 เสร็จ (H1 + M1) — commit local ไม่ push; รอ QA ตรวจซ้ำรอบ 2**
+
+**รอบแก้ QA รอบ 1 (สถานะล่าสุด):** H1 แก้ที่ `core/hints.ts` `hintLevelsForAttempt` (นับทุกคำใบ้ของด่านที่เปิดก่อนครั้งนั้นปิด ไม่ขึ้นกับเลขครั้ง) ใช้ร่วม PgStore/mock/student context/hint-ops + เทสต์ core/mock/PG (A, B) + mutation ล้ม 7 ข้อ · M1 แก้ colgroup ตารางครูตามแบบ + e2e ตรวจไม่ล้นที่ 1366 + ภาพ `evidence/dev7d-r2/` · เกณฑ์ที่ HEAD: eslint src/e2e/scripts 0, tsc 0, vitest+PG 988 ผ่าน, build + check:client-bundle ผ่าน, e2e นักเรียน 16/16, ครู/จอ 5 สคริปต์ผ่าน, load-sim 100 คนผ่าน (รายละเอียดที่ RESULT.md ท้ายส่วน Dev 7d) · ไม่เหลืองานค้างจากรอบ 1; ที่ยังไม่ได้ตรวจ: HTTP จริงด้วย http-forge-probe ของ QA, Supabase จริง, L1 (100.00 % ที่ 320) ไม่ได้แก้
+
+(ส่วนด้านล่างคือบันทึกรอบก่อนหน้า)
+
 # PROGRESS — Dev 7d หน้าครู + Excel + เซิร์ฟเวอร์ + QA ทั้งชุด (การ์ด t_7faff219) — **เสร็จ (รอบ 4) — commit local ไม่ push; รอ QA/CTO ตัดสิน Q40**
 
 **ทำแล้ว (commit local ไม่ push):**

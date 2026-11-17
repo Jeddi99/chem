@@ -1,0 +1,9 @@
+full-route 360x800 exit 0
+dev5-closing-bar 360x800 exit 0
+dev6-leave 360x800 exit 0
+dev7b-hints 360x800 exit 0
+dev7c-results 360x800 exit 0
+missions-1-2 360x800 exit 0
+missions-3-4 360x800 exit 0
+join-exam 360x800 exit 0
+done

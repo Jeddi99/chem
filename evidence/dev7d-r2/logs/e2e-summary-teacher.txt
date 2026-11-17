@@ -1,0 +1,6 @@
+dev3-session exit 0
+dev3-teacher exit 0
+dev3-results exit 0
+dev7d-teacher exit 0
+dev3-projector exit 0
+done
