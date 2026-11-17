@@ -11,7 +11,9 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "load-sim": "tsx scripts/load-sim/run.ts",
-    "check:client-bundle": "node scripts/check-client-bundle.mjs"
+    "check:client-bundle": "node scripts/check-client-bundle.mjs",
+    "check:secrets": "node scripts/check-secret-content.mjs",
+    "check:secrets:scan": "node scripts/check-secret-content.mjs --no-build"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.0",
