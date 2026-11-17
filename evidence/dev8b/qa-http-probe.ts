@@ -225,6 +225,50 @@ async function main() {
     const exFull = await ok("getExamResult", p3, "pre");
     check("6.7 ห้องจบเกม (closed) แล้วจึงได้เฉลยรายข้อ", exFull.kind === "full" && Array.isArray(exFull.items) && exFull.items.length === 10, JSON.stringify(exFull).slice(0, 100));
 
+    // ───────── 7. (QA H1) ครูปิดสอบก่อนหมดเวลา: เฉลยออกแล้ว แต่ต้องคัดลอกไปส่งไม่ได้ ─────────
+    const roomP = await teacher("createRoom", "ม.4/QA8p");
+    const advanceP = async (rm: any, phase: string) => {
+      let c = rm;
+      for (let i = 0; i < 20 && c.phase !== phase; i++) c = await teacher("openNextPhase", rm.id);
+      return c;
+    };
+    const ans10 = (opt: string) => Array.from({ length: 10 }, (_, i) => ({ itemId: i + 1, optionId: opt }));
+    await advanceP(roomP, "posttest");
+    const A7 = await mk(21, roomP);
+    const B7 = await mk(22, roomP);
+    await ok("saveExamDraft", A7, "post", { startedAtMs: Date.now(), cursor: 9, answers: ans10("a") });
+    await ok("submitExam", A7, "post", "player");
+    await ok("saveExamDraft", B7, "post", { startedAtMs: Date.now(), cursor: 2, answers: ans10("a").slice(0, 3) }); // B ค้างอยู่ (นาทีที่ ~0)
+    await advanceP(roomP, "closed"); // ครูปิดสอบก่อนหมดเวลา (10 นาที) → เฉลยออก
+    const fullA = await ok("getExamResult", A7, "post");
+    check("7.1 ครูปิดสอบหลังเรียนก่อนหมดเวลา: ผู้ที่ส่งแล้ว (A) ได้เฉลยรายข้อ 10 ข้อ", fullA.kind === "full" && fullA.items?.length === 10, JSON.stringify(fullA).slice(0, 100));
+    const copied = (fullA.items ?? []).map((i: any) => ({ itemId: i.itemId, optionId: i.correctOptionId }));
+    const sv = await play("saveExamDraft", B7, "post", { startedAtMs: Date.now(), cursor: 9, answers: copied });
+    check("7.2 B (ยังไม่ส่ง) คัดลอกเฉลยของ A มาบันทึกร่าง → ถูกปฏิเสธ (403)", sv.status === 403, `status ${sv.status} ${JSON.stringify(sv.body)?.slice(0, 100)}`);
+    const sb = await play("submitExam", B7, "post", "player");
+    check("7.3 B ส่งตามเฉลยที่คัดลอก → ถูกปฏิเสธ (403)", sb.status === 403, `status ${sb.status} ${JSON.stringify(sb.body)?.slice(0, 100)}`);
+    const stB = await ok("getExamState", B7, "post");
+    const resB = await ok("getExamResult", B7, "post");
+    check("7.4 แถวของ B ถูกปิดเป็น timeout ด้วยร่างเดิม 3 ข้อ (ไม่มีคำตอบที่คัดลอก) คะแนน ≤ 3 จาก 10", stB.submittedBy === "timeout" && stB.answers.length === 3 && resB.kind === "full" && resB.score <= 3, `${stB.submittedBy} answers=${stB.answers.length} score=${resB.score}`);
+    // ชุดก่อนเรียน: ครูข้ามไปด่าน 1 ตอนนาทีที่ ~0 → ส่งชุดก่อนเรียนระหว่างด่านไม่ได้
+    const roomQ = await teacher("createRoom", "ม.4/QA8q");
+    await advanceP(roomQ, "pretest");
+    const A8 = await mk(31, roomQ);
+    const B8 = await mk(32, roomQ);
+    await ok("saveExamDraft", A8, "pre", { startedAtMs: Date.now(), cursor: 9, answers: ans10("a") });
+    await ok("submitExam", A8, "pre", "player");
+    await ok("saveExamDraft", B8, "pre", { startedAtMs: Date.now(), cursor: 1, answers: ans10("a").slice(0, 2) });
+    await advanceP(roomQ, "mission-1");
+    const sb8 = await play("submitExam", B8, "pre", "player");
+    const sv8 = await play("saveExamDraft", B8, "pre", { startedAtMs: Date.now(), cursor: 9, answers: ans10("b") });
+    check("7.5 ครูข้ามไปด่าน 1 (ปิดสอบก่อนเรียนก่อนเวลา): B ส่ง/บันทึกชุดก่อนเรียนระหว่างด่านไม่ได้ (403)", sb8.status === 403 && sv8.status === 403, `submit ${sb8.status} save ${sv8.status}`);
+    const preScore = await ok("getExamResult", B8, "pre");
+    check("7.6 ระหว่างด่าน B ได้เฉพาะคะแนนของร่างเดิม (ไม่มีเฉลยรายข้อ)", preScore.kind === "score" && !("items" in preScore), JSON.stringify(preScore).slice(0, 100));
+    await advanceP(roomQ, "closed");
+    const fullA8 = await ok("getExamResult", A8, "pre");
+    const sv9 = await play("saveExamDraft", B8, "pre", { startedAtMs: Date.now(), cursor: 9, answers: (fullA8.items ?? []).map((i: any) => ({ itemId: i.itemId, optionId: i.correctOptionId })) });
+    check("7.7 ห้องจบเกมภายใน 10 นาทีของ pretest: เฉลยออก แต่ B เขียนชุดก่อนเรียนไม่ได้ (403)", fullA8.kind === "full" && sv9.status === 403, `A=${fullA8.kind} save ${sv9.status}`);
+
     console.log(`\nสรุป: ผ่าน ${pass} · ล้ม ${fail}`);
     await pool.end();
   } finally {
