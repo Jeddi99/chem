@@ -1,9 +1,9 @@
 "use client";
 /** มุมมอง "สรุปข้อผิดพลาด": ตัวเลข 4 ช่อง + 3 คอลัมน์ตามด้าน (Calculation / Equipment / Procedural) + กล่องคำแนะนำสอนซ่อมเสริม */
-import { ERROR_DOMAIN_ORDER } from "@/core";
+import { ERROR_DOMAIN_ORDER, formatMissionScore } from "@/core";
 import { Icon } from "@/ui/icons";
 import { DOMAIN_META, fmtAvg } from "./model";
-import type { AdviceBox, DomainColumn, DomainSummary, Kpis, Scope } from "./model";
+import type { AdviceBox, DomainColumn, DomainSummary, ErrorBar, Kpis, Scope } from "./model";
 
 export function KpiCards({ kpis }: { kpis: Kpis }) {
   return (
@@ -23,12 +23,12 @@ export function KpiCards({ kpis }: { kpis: Kpis }) {
         </div>
       </div>
       <div className="tcard kpi" data-testid="kpi-lowest">
-        <div className="k">ด่านที่คะแนนเฉลี่ยต่ำสุด</div>
+        <div className="k">ด่านที่คะแนนด่านเฉลี่ยต่ำสุด (ครั้งแรก)</div>
         <div className="v">
           {kpis.lowestMission ? (
             <>
               ด่าน {kpis.lowestMission.mission}
-              <small>เฉลี่ย {Math.round(kpis.lowestMission.avg)} จาก 100 (ครั้งแรก)</small>
+              <small>เฉลี่ย {formatMissionScore(kpis.lowestMission.avg)} จาก 100</small>
             </>
           ) : (
             <>
@@ -37,11 +37,13 @@ export function KpiCards({ kpis }: { kpis: Kpis }) {
           )}
         </div>
       </div>
-      <div className="tcard kpi" data-testid="kpi-attempts">
-        <div className="k">จำนวนครั้งที่ทำ ทั้งห้อง</div>
+      <div className="tcard kpi" data-testid="kpi-hints">
+        <div className="k">คำใบ้ที่เปิด ครั้งแรกทุกด่าน</div>
         <div className="v">
-          {kpis.attemptsTotal}
-          <small>ครั้ง ทุกครั้งถูกเก็บ</small>
+          {kpis.hints.rows}
+          <small>
+            ข้อ · {kpis.hints.players} คน จาก {kpis.players}
+          </small>
         </div>
       </div>
     </div>
@@ -58,6 +60,9 @@ function AdviceView({ advice, domain }: { advice: AdviceBox; domain: DomainColum
           {advice.viaFallback ? " (อันดับ 1 ของด้านนี้ยังไม่มีคำแนะนำ)" : ""}
         </span>
         <p>{advice.text}</p>
+        <p className="cnt" data-testid={`advice-count-${domain}`}>
+          นับรวมผิดกับใช้คำใบ้ <b>{advice.counts.wrong + advice.counts.hinted}</b> จาก {advice.counts.base} คน (ผิด {advice.counts.wrong} + ใช้คำใบ้ {advice.counts.hinted})
+        </p>
       </div>
     );
   }
@@ -87,7 +92,52 @@ function AdviceView({ advice, domain }: { advice: AdviceBox; domain: DomainColum
   );
 }
 
-function Column({ col }: { col: DomainColumn }) {
+const seg = (n: number, pct: number) => (n > 0 ? { width: `${pct.toFixed(2)}%`, minWidth: 6 } : undefined);
+
+/** แท่งเดียว 3 ส่วน ซ้าย→ขวา: ทำผิด (ทึบ) / ทำถูกหลังใช้คำใบ้ (ลายเฉียง) / ทำถูกเอง (โล่ง) + ตัวเลขและชื่อกลุ่มเป็นตัวหนังสือ (ไม่พึ่งสี) */
+function ThreeBar({ bar, letter, withMission }: { bar: ErrorBar; letter: string; withMission: boolean }) {
+  const label = withMission ? `ด่าน ${bar.mission} · ${bar.name}` : bar.name;
+  return (
+    <div
+      className={`er3 v${letter}`}
+      role="group"
+      aria-label={`${label} ทำผิด ${bar.wrong} คน ทำถูกหลังใช้คำใบ้ ${bar.hinted} คน ทำถูกเอง ${bar.own} คน`}
+      data-testid="err-bar"
+      data-code={bar.code}
+      data-row={bar.rowId}
+      data-mission={bar.mission}
+      data-wrong={bar.wrong}
+      data-hinted={bar.hinted}
+      data-own={bar.own}
+    >
+      <div className="l">
+        <b>{label}</b>
+        <span>{bar.code}</span>
+      </div>
+      <div className="g3" aria-hidden="true">
+        {bar.wrong > 0 ? <i className="wrong" style={seg(bar.wrong, bar.pct.wrong)} /> : null}
+        {bar.hinted > 0 ? <i className="hint" style={seg(bar.hinted, bar.pct.hinted)} /> : null}
+        {bar.own > 0 ? <i className="own" style={seg(bar.own, bar.pct.own)} /> : null}
+      </div>
+      <div className="st3" aria-hidden="true">
+        <span className="c">
+          <i className="sw3 wrong" />
+          <b>{bar.wrong}</b>ทำผิด
+        </span>
+        <span className="c">
+          <i className="sw3 hint" />
+          <b>{bar.hinted}</b>ทำถูกหลังใช้คำใบ้
+        </span>
+        <span className="c">
+          <i className="sw3 own" />
+          <b>{bar.own}</b>ทำถูกเอง
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function Column({ col, scope }: { col: DomainColumn; scope: Scope }) {
   const meta = DOMAIN_META[col.domain];
   return (
     <section className="tcard cat" aria-label={meta.tag} data-testid={`domain-${col.domain}`}>
@@ -96,26 +146,13 @@ function Column({ col }: { col: DomainColumn }) {
           <span className={`tag3 ${meta.letter}`}>{meta.tag}</span> {meta.th}
         </h2>
         <span className="muted" style={{ fontSize: 14 }}>
-          พบมากสุด 3 อันดับ
+          ต้องช่วยมากสุด 3 ข้อ
         </span>
       </div>
-      <div className="errs">
-        {col.bars.length === 0 ? <p className="none-note">ยังไม่พบข้อผิดพลาดด้านนี้</p> : null}
+      <div className="errs3">
+        {col.bars.length === 0 ? <p className="none-note">ยังไม่มีข้อที่ผิดหรือใช้คำใบ้ในด้านนี้</p> : null}
         {col.bars.map((b) => (
-          <div className="er" key={b.code} data-testid="err-bar" data-code={b.code}>
-            <div className="l">
-              <b>{b.labelTh}</b>
-              <span>{b.code}</span>
-            </div>
-            <div className="tr">
-              <div className="track">
-                <i className={`c${meta.letter}`} style={{ width: `${b.pct}%` }} />
-              </div>
-              <div className="v">
-                <b>{b.playerCount}</b> คน · {b.pct}%
-              </div>
-            </div>
-          </div>
+          <ThreeBar key={b.rowId} bar={b} letter={meta.letter} withMission={scope === "all"} />
         ))}
       </div>
       <AdviceView advice={col.advice} domain={col.domain} />
@@ -148,12 +185,12 @@ export function ErrorSummaryView({ summary, kpis }: { summary: DomainSummary; kp
       <div className="cols3">
         {ERROR_DOMAIN_ORDER.map((d) => {
           const col = byDomain.get(d);
-          return col ? <Column key={d} col={col} /> : null;
+          return col ? <Column key={d} col={col} scope={summary.scope} /> : null;
         })}
       </div>
       <p className="muted" style={{ margin: 0, fontSize: 13.5, flex: "none" }} data-testid="err-foot">
-        นับจำนวนผู้เล่นที่พบรหัสข้อผิดพลาดนั้น จากครั้งแรกของแต่ละด่าน · ฐาน {summary.base} คน
-        {summary.scope === "all" ? " (ทุกด่านรวม นับแต่ละคนครั้งเดียวต่อรหัส)" : ""}
+        นับผู้เล่นต่อข้อที่ให้คะแนน จากครั้งแรกของแต่ละด่าน · ฐาน {summary.base} คน
+        {summary.scope === "all" ? " (ทุกด่านรวม แสดงแยกเป็นด่าน ฐานของแต่ละด่านต่างกัน)" : ""} · ข้อที่ผู้เล่นเปิดคำใบ้แล้วยังผิด นับเป็น ทำผิด
       </p>
     </>
   );

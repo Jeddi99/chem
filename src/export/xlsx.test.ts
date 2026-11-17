@@ -4,6 +4,7 @@
  */
 import * as XLSX from "xlsx";
 import { describe, expect, it } from "vitest";
+import { SCORE_ROW_NAMES } from "@/core/score-row-names";
 import { ATTEMPT_COLUMNS, ERROR_COLUMNS, EXAM_COLUMNS, INDIVIDUAL_COLUMNS, SHEET_NAMES, TEST_ITEMS, answerKey, gradeExam, summarizeErrors } from "@/core";
 import type { Attempt, ExamAnswer, OptionId } from "@/core";
 import type { ExamSubmission, ExportInput } from "@/core/excel-rows";
@@ -19,17 +20,21 @@ const STAGE = (m: number) => [
   `ด่าน ${m} Cognitive ครั้งแรก`,
   `ด่าน ${m} Procedural ครั้งแรก`,
   `ด่าน ${m} ความแม่นยำครั้งแรก`,
+  `ด่าน ${m} คะแนนด่านครั้งแรก`,
+  `ด่าน ${m} จำนวนข้อที่เปิดคำใบ้ครั้งแรก`,
   `ด่าน ${m} Cognitive ครั้งดีสุด`,
   `ด่าน ${m} Procedural ครั้งดีสุด`,
   `ด่าน ${m} ความแม่นยำครั้งดีสุด`,
+  `ด่าน ${m} คะแนนด่านครั้งดีสุด`,
+  `ด่าน ${m} จำนวนข้อที่เปิดคำใบ้ครั้งดีสุด`,
   `ด่าน ${m} จำนวนครั้งที่ทำ`,
   `ด่าน ${m} เวลาครั้งแรก (วินาที)`,
   `ด่าน ${m} สถานะ`,
 ];
 const SPEC_INDIVIDUAL = ["ห้องเรียน", "เลขที่", "คะแนนสอบก่อน", "คะแนนสอบหลัง", ...[1, 2, 3, 4].flatMap(STAGE)];
-const SPEC_ATTEMPTS = ["เลขที่", "ด่าน", "ครั้งที่", "ค่าที่คำนวณ", "ค่าที่ชั่ง/ตวงจริง", "ความเข้มข้นที่ได้", "Cognitive", "Procedural", "ความแม่นยำ", "รหัสข้อผิดพลาด", "เวลา (วินาที)", "สถานะ"];
+const SPEC_ATTEMPTS = ["เลขที่", "ด่าน", "ครั้งที่", "ค่าที่คำนวณ", "ค่าที่ชั่ง/ตวงจริง", "ความเข้มข้นที่ได้", "Cognitive", "Procedural", "คะแนนด่าน", "ความแม่นยำ", "รหัสข้อผิดพลาด", "เวลา (วินาที)", "สถานะ", "จำนวนข้อที่เปิดคำใบ้", "ระดับคำใบ้รายข้อ"];
 const SPEC_EXAM = ["เลขที่", ...Array.from({ length: 10 }, (_, i) => `ก่อน ข้อ ${i + 1}`), ...Array.from({ length: 10 }, (_, i) => `หลัง ข้อ ${i + 1}`)];
-const SPEC_ERRORS = ["ด่าน", "รหัส", "ด้าน", "จำนวนผู้เล่นที่พบ", "คำอธิบาย"];
+const SPEC_ERRORS = ["ด่าน", "รหัส", "ด้าน", "จำนวนผู้เล่นที่พบ", "คำอธิบาย", "ข้อให้คะแนน", "ทำถูกเอง", "ทำถูกหลังใช้คำใบ้", "ทำผิด"];
 
 // ───────── ข้อมูลทดสอบ: ผู้เล่น 5 คน ─────────
 const key = answerKey();
@@ -120,7 +125,7 @@ describe("ไฟล์ .xlsx: โครงสร้าง", () => {
     expect(SPEC_ATTEMPTS).toEqual(ATTEMPT_COLUMNS);
     expect(SPEC_EXAM).toEqual(EXAM_COLUMNS);
     expect(SPEC_ERRORS).toEqual(ERROR_COLUMNS);
-    expect(SPEC_INDIVIDUAL).toHaveLength(40);
+    expect(SPEC_INDIVIDUAL).toHaveLength(56);
     expect(SPEC_EXAM).toHaveLength(21);
   });
 
@@ -390,6 +395,7 @@ describe("ไม่มีชื่อคน (ADR 0001)", () => {
     const header = new Set(wb.SheetNames.flatMap((n) => headerOf(wb.Sheets[n])));
     const known = new Set<string>(["", CLASS, "เสร็จ", "ไม่เสร็จ", "ไม่ได้ทำ", "ทำใหม่ (เกินขีด)", "ก", "ข", "ค", "ง", "Calculation", "Equipment", "Procedural", "P-FUNNEL, E-SIZE", "P-OVER"]); // "" = ไม่มีรหัสข้อผิดพลาด
     const errorCode = /^[A-Z]-[A-Z0-9-]+$/;
+    const rowNames = new Set<string>(Object.values(SCORE_ROW_NAMES));
     for (const name of wb.SheetNames) {
       const aoa = XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets[name], { header: 1 });
       aoa.slice(1).forEach((row) => {
@@ -397,6 +403,13 @@ describe("ไม่มีชื่อคน (ADR 0001)", () => {
           if (typeof v !== "string") return;
           const col = (aoa[0] as string[])[c];
           if (col === "คำอธิบาย") return; // คำอธิบายรหัสข้อผิดพลาดจาก core (ข้อความคงที่)
+          // 7d: ชื่อข้อให้คะแนน (ข้อความคงที่ 33 ข้อ) และ "ชื่อข้อ: ระดับ N; ..." ต้องประกอบจากชื่อข้อที่รู้จักเท่านั้น
+          if (col === "ข้อให้คะแนน" || col === "ระดับคำใบ้รายข้อ") {
+            if (v === "") return;
+            const parts = v.split("; ").map((x) => x.replace(/: ระดับ [123]$/, ""));
+            expect(parts.every((x) => rowNames.has(x)), `${name}/${col}: ${JSON.stringify(v)}`).toBe(true);
+            return;
+          }
           expect(known.has(v) || errorCode.test(v) || header.has(v), `${name}/${col}: ${JSON.stringify(v)}`).toBe(true);
         });
       });

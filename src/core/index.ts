@@ -15,3 +15,4 @@ export * from "./error-summary";
 export * from "./exam";
 export * from "./excel-rows";
 export { createRng, hashSeed, shuffle } from "./rng";
+export * from "./score-row-names";

@@ -7,7 +7,8 @@
 import { ERROR_CODE_ORDER, ERROR_DOMAIN_ORDER, domainOf } from "./error-codes";
 import { firstAttempt, groupAttempts } from "./ranking";
 import { REMEDIAL_ADVICE, SCORE_TABLE } from "./scoring-config";
-import { MISSION_IDS, type Attempt, type ErrorCode, type ErrorDomain, type MissionId } from "./types";
+import { hintLevelOf } from "./hints";
+import { MISSION_IDS, type Attempt, type ErrorCode, type ErrorDomain, type HintLevels, type MissionId, type ScoreRow } from "./types";
 
 /** รหัสที่เกิดได้ในแต่ละด่าน (จากตารางคะแนน) เรียงตามลำดับมาตรฐาน */
 export function codesOfMission(mission: MissionId): ErrorCode[] {
@@ -96,4 +97,73 @@ export function recommendByDomain(summary: ErrorSummary, mission?: MissionId): D
       fallback: fb ? { code: fb.code, playerCount: fb.playerCount, advice: adviceFor(fb.code) as string } : null,
     };
   });
+}
+
+// ───────── 3 กลุ่มต่อข้อให้คะแนน (ADR 0003 ข้อ 8; SPEC R3 ข้อ 5.8, H-10) ─────────
+/** กลุ่มของข้อหนึ่งในครั้งที่ทำหนึ่งครั้ง: ทำถูกเอง / ทำถูกหลังใช้คำใบ้ / ทำผิด (ข้อที่เปิดคำใบ้แล้วยังไม่เต็มคะแนน = ทำผิด) */
+export type RowGroup = "own" | "hinted" | "wrong";
+
+const FULL_EPS = 1e-9;
+
+/** ข้อ "ถูก" = ได้เต็มคะแนนข้อ (ครึ่งคะแนนยังไม่ถูก) */
+export function rowGroupOf(row: Pick<ScoreRow, "id" | "maxPoints" | "awarded">, levels: HintLevels | null | undefined): RowGroup {
+  if (row.awarded < row.maxPoints - FULL_EPS) return "wrong";
+  return hintLevelOf(levels, row.id) > 0 ? "hinted" : "own";
+}
+
+export interface RowGroupCount {
+  mission: MissionId;
+  rowId: string;
+  /** รหัสหลักของข้อ (codes[0]) — ใช้เป็นป้ายและเลือกคำแนะนำสอนซ่อม */
+  code: ErrorCode;
+  domain: ErrorDomain;
+  wrong: number;
+  hinted: number;
+  own: number;
+  /** ผู้เล่นที่ครั้งแรกของด่านมีผล (= wrong + hinted + own) */
+  base: number;
+}
+
+export interface RowGroupSummary {
+  /** ผู้เล่นที่ครั้งแรกของด่านมีผล แยกตามด่าน */
+  base: Record<MissionId, number>;
+  /** ผู้เล่นที่มีผลครั้งแรกอย่างน้อย 1 ด่าน (นับคนเดียวครั้งเดียว) */
+  basePlayers: number;
+  /** ทุกข้อให้คะแนน 33 ข้อ ตามลำดับใน SCORING.md รวมข้อที่นับ 0 */
+  rows: RowGroupCount[];
+}
+
+/**
+ * นับผู้เล่นต่อข้อให้คะแนนเป็น 3 กลุ่ม จาก "ครั้งแรกของแต่ละด่าน" (ครั้งแรกที่ไม่มีผลไม่นับ — เหมือน summarizeErrors)
+ * ระดับคำใบ้ = hintLevels ของครั้งแรกนั้น (สะสมถึงจบครั้งแรก) ซึ่งเซิร์ฟเวอร์เป็นผู้ประทับ
+ */
+export function summarizeRowGroups(attempts: readonly Attempt[]): RowGroupSummary {
+  const counts = new Map<string, { wrong: number; hinted: number; own: number }>();
+  const base: Record<MissionId, number> = { 1: 0, 2: 0, 3: 0, 4: 0 };
+  let basePlayers = 0;
+  for (const [, g] of groupAttempts(attempts)) {
+    let any = false;
+    for (const m of MISSION_IDS) {
+      const first = firstAttempt(g.byMission.get(m) ?? []);
+      if (!first || !first.result) continue;
+      any = true;
+      base[m] += 1;
+      for (const row of first.result.breakdown ?? []) {
+        const k = `${m}|${row.id}`;
+        const c = counts.get(k) ?? { wrong: 0, hinted: 0, own: 0 };
+        c[rowGroupOf(row, first.hintLevels)] += 1;
+        counts.set(k, c);
+      }
+    }
+    if (any) basePlayers += 1;
+  }
+  const rows: RowGroupCount[] = [];
+  for (const m of MISSION_IDS) {
+    for (const def of SCORE_TABLE[m]) {
+      const c = counts.get(`${m}|${def.id}`) ?? { wrong: 0, hinted: 0, own: 0 };
+      const code = def.codes[0];
+      rows.push({ mission: m, rowId: def.id, code, domain: domainOf(code), wrong: c.wrong, hinted: c.hinted, own: c.own, base: base[m] });
+    }
+  }
+  return { base, basePlayers, rows };
 }

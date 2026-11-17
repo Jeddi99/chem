@@ -6,12 +6,14 @@ import { toErrorRecord } from "./error-codes";
 import { givenBlock, qty, ratioBlock } from "./factor-label";
 import { MISSIONS } from "./missions";
 import { scoreAttempt } from "./scoring";
+import { SCORE_TABLE } from "./scoring-config";
 import type {
   Attempt,
   AttemptStatus,
   CalcSubmission,
   ErrorCode,
   FactorBlock,
+  HintLevels,
   LabAction,
   MissionId,
   VesselId,
@@ -157,6 +159,8 @@ export interface FakeAttemptOpts {
   ownCalcValue?: number | null;
   measuredValue?: number | null;
   concentrationMolL?: number | null;
+  /** ระดับคำใบ้รายข้อ ณ ครั้งที่ทำนี้ (7d) */
+  hintLevels?: HintLevels;
 }
 
 let fakeSeq = 0;
@@ -189,9 +193,17 @@ export function fakeAttempt(o: FakeAttemptOpts): Attempt {
           soluteMol: 0.04,
           ownCalcValue: o.ownCalcValue === undefined ? 2.3 : o.ownCalcValue,
           measuredValue: o.measuredValue === undefined ? 2.338 : o.measuredValue,
-          breakdown: [],
+          // ข้อที่มีรหัสใน codes = ได้ 0 ที่เหลือเต็ม (ใช้ทดสอบ 3 กลุ่มของหน้าครู; ค่า cognitive/procedural ข้างบนไม่ผูกกับ breakdown)
+          breakdown: SCORE_TABLE[o.mission].map((def) => ({
+            id: def.id,
+            part: def.part,
+            maxPoints: def.points,
+            awarded: (o.codes ?? []).some((c) => def.codes.includes(c)) ? 0 : def.points,
+            codes: def.codes,
+          })),
         }
       : null,
+    ...(o.hintLevels ? { hintLevels: o.hintLevels } : {}),
   };
 }
 

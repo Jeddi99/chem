@@ -3,11 +3,13 @@
  * คีย์ของ object = หัวคอลัมน์ภาษาไทย เรียงตาม *_COLUMNS (ใช้เป็นลำดับหัวตารางเมื่อเขียนไฟล์ ถึงแม้แผ่นไม่มีแถว)
  * ช่องว่างใน Excel = null (ด่านที่พลาด/ยังไม่มีผล)
  */
+import { scoreRowName } from "./score-row-names";
 import { ERROR_CODE_INFO } from "./error-codes";
-import { summarizeErrors } from "./error-summary";
+import { summarizeErrors, summarizeRowGroups } from "./error-summary";
 import { gradeExam, OPTION_IDS, OPTION_LABEL_TH, TEST_ITEMS, type ExamAnswer } from "./exam";
+import { HINT_ROW_IDS, hintLevelOf, missionScoreOf } from "./hints";
 import { bestAttempt, firstAttempt, groupAttempts } from "./ranking";
-import { EXPORT } from "./scoring-config";
+import { EXPORT, SCORE_TABLE } from "./scoring-config";
 import { MISSION_IDS, playerKey, type Attempt, type AttemptStatus, type ErrorDomain, type MissionId, type PlayerRef } from "./types";
 
 export type Cell = string | number | null;
@@ -37,13 +39,18 @@ export interface ExportInput {
 }
 
 // ───────── คอลัมน์ ─────────
+// Cognitive / Procedural ในไฟล์ = ค่าก่อนหักคำใบ้ (ADR 0003 ข้อ 6) ส่วน "คะแนนด่าน" = หลังหักคำใบ้ (ใช้จัดอันดับ) ไม่ปัด
 const STAGE_COLS = (m: MissionId): string[] => [
   `ด่าน ${m} Cognitive ครั้งแรก`,
   `ด่าน ${m} Procedural ครั้งแรก`,
   `ด่าน ${m} ความแม่นยำครั้งแรก`,
+  `ด่าน ${m} คะแนนด่านครั้งแรก`,
+  `ด่าน ${m} จำนวนข้อที่เปิดคำใบ้ครั้งแรก`,
   `ด่าน ${m} Cognitive ครั้งดีสุด`,
   `ด่าน ${m} Procedural ครั้งดีสุด`,
   `ด่าน ${m} ความแม่นยำครั้งดีสุด`,
+  `ด่าน ${m} คะแนนด่านครั้งดีสุด`,
+  `ด่าน ${m} จำนวนข้อที่เปิดคำใบ้ครั้งดีสุด`,
   `ด่าน ${m} จำนวนครั้งที่ทำ`,
   `ด่าน ${m} เวลาครั้งแรก (วินาที)`,
   `ด่าน ${m} สถานะ`,
@@ -66,16 +73,23 @@ export const ATTEMPT_COLUMNS: string[] = [
   "ความเข้มข้นที่ได้",
   "Cognitive",
   "Procedural",
+  "คะแนนด่าน",
   "ความแม่นยำ",
   "รหัสข้อผิดพลาด",
   "เวลา (วินาที)",
   "สถานะ",
+  "จำนวนข้อที่เปิดคำใบ้",
+  "ระดับคำใบ้รายข้อ",
 ];
 
 const examCols = (prefix: string): string[] => TEST_ITEMS.map((it) => `${prefix} ข้อ ${it.id}`);
 export const EXAM_COLUMNS: string[] = ["เลขที่", ...examCols("ก่อน"), ...examCols("หลัง")];
 
-export const ERROR_COLUMNS: string[] = ["ด่าน", "รหัส", "ด้าน", "จำนวนผู้เล่นที่พบ", "คำอธิบาย"];
+/**
+ * สรุปข้อผิดพลาด: หนึ่งแถวต่อรหัสต่อด่าน (เหมือนเดิม) + 3 กลุ่มของ "ข้อให้คะแนน" ที่รหัสนั้นสังกัด (ครั้งแรกของแต่ละด่าน)
+ * 3 กลุ่มนับตามข้อ ไม่ใช่ตามรหัสย่อย (Q3) รหัสย่อยของข้อเดียวกันจึงมีตัวเลข 3 กลุ่มชุดเดียวกัน ข้อที่เปิดคำใบ้แล้วยังผิดนับ "ทำผิด"
+ */
+export const ERROR_COLUMNS: string[] = ["ด่าน", "รหัส", "ด้าน", "จำนวนผู้เล่นที่พบ", "คำอธิบาย", "ข้อให้คะแนน", "ทำถูกเอง", "ทำถูกหลังใช้คำใบ้", "ทำผิด"];
 
 // ───────── ตัวช่วย ─────────
 const round = (x: number | null | undefined, digits: number): number | null =>
@@ -83,6 +97,15 @@ const round = (x: number | null | undefined, digits: number): number | null =>
 const sig = (x: number | null | undefined, digits: number = EXPORT.valueSigFigs): number | null =>
   x === null || x === undefined || !Number.isFinite(x) ? null : Number(x.toPrecision(digits));
 const acc = (x: number | null | undefined): number | null => round(x, EXPORT.accuracyDecimals);
+/** คะแนนด่านหลังหักคำใบ้ (ไม่ปัดเป็นจำนวนเต็ม; ปัดแค่ทศนิยม 6 ตำแหน่งกันเลขลอยตัว) null = ครั้งนั้นไม่มีผล */
+const score = (a: Attempt): number | null => round(missionScoreOf(a), 6);
+const countOf = (m: MissionId, levels: Attempt["hintLevels"]): number => HINT_ROW_IDS[m].filter((id) => hintLevelOf(levels, id) > 0).length;
+/** "ชื่อข้อ: ระดับ N; ..." ตามลำดับข้อใน SCORING.md (เฉพาะข้อที่เปิด) ว่าง = ไม่เปิดคำใบ้ */
+const levelsText = (m: MissionId, levels: Attempt["hintLevels"]): string =>
+  HINT_ROW_IDS[m]
+    .filter((id) => hintLevelOf(levels, id) > 0)
+    .map((id) => `${scoreRowName(id)}: ระดับ ${hintLevelOf(levels, id)}`)
+    .join("; ");
 
 const DOMAIN_TH: Record<ErrorDomain, string> = { calculation: "Calculation", equipment: "Equipment", procedural: "Procedural" };
 const STATUS_TH: Record<AttemptStatus, string> = { completed: "เสร็จ", redo: "ทำใหม่ (เกินขีด)", incomplete: "ไม่เสร็จ" };
@@ -125,9 +148,13 @@ export function buildIndividualRows(input: ExportInput): Row[] {
       row[`ด่าน ${m} Cognitive ครั้งแรก`] = first?.result ? first.result.cognitive : null;
       row[`ด่าน ${m} Procedural ครั้งแรก`] = first?.result ? first.result.procedural : null;
       row[`ด่าน ${m} ความแม่นยำครั้งแรก`] = acc(first?.result?.accuracyPct);
+      row[`ด่าน ${m} คะแนนด่านครั้งแรก`] = first ? score(first) : null;
+      row[`ด่าน ${m} จำนวนข้อที่เปิดคำใบ้ครั้งแรก`] = first ? countOf(m, first.hintLevels) : null;
       row[`ด่าน ${m} Cognitive ครั้งดีสุด`] = best?.result ? best.result.cognitive : null;
       row[`ด่าน ${m} Procedural ครั้งดีสุด`] = best?.result ? best.result.procedural : null;
       row[`ด่าน ${m} ความแม่นยำครั้งดีสุด`] = acc(best?.result?.accuracyPct);
+      row[`ด่าน ${m} คะแนนด่านครั้งดีสุด`] = best ? score(best) : null;
+      row[`ด่าน ${m} จำนวนข้อที่เปิดคำใบ้ครั้งดีสุด`] = best ? countOf(m, best.hintLevels) : null;
       row[`ด่าน ${m} จำนวนครั้งที่ทำ`] = list.length;
       row[`ด่าน ${m} เวลาครั้งแรก (วินาที)`] = first?.result && first.durationSec !== null ? first.durationSec : null;
       row[`ด่าน ${m} สถานะ`] = status;
@@ -156,10 +183,13 @@ export function buildAttemptRows(input: ExportInput): Row[] {
       ความเข้มข้นที่ได้: sig(r?.concentrationMolL),
       Cognitive: r ? r.cognitive : null,
       Procedural: r ? r.procedural : null,
+      คะแนนด่าน: score(a),
       ความแม่นยำ: acc(r?.accuracyPct),
       รหัสข้อผิดพลาด: r ? r.errors.map((e) => e.code).join(", ") : "",
       "เวลา (วินาที)": a.durationSec,
       สถานะ: STATUS_TH[a.status],
+      จำนวนข้อที่เปิดคำใบ้: countOf(a.mission, a.hintLevels),
+      ระดับคำใบ้รายข้อ: levelsText(a.mission, a.hintLevels),
     };
   });
 }
@@ -188,13 +218,23 @@ export function buildExamRows(input: ExportInput): Row[] {
 // ───────── แผ่น "สรุปข้อผิดพลาด" ─────────
 export function buildErrorSummaryRows(input: ExportInput): Row[] {
   const summary = summarizeErrors(input.attempts);
-  return summary.rows.map((r) => ({
-    ด่าน: r.mission,
-    รหัส: r.code,
-    ด้าน: DOMAIN_TH[r.domain],
-    จำนวนผู้เล่นที่พบ: r.playerCount,
-    คำอธิบาย: ERROR_CODE_INFO[r.code].labelTh,
-  }));
+  const groups = summarizeRowGroups(input.attempts);
+  return summary.rows.map((r) => {
+    // ข้อให้คะแนนที่รหัสนี้สังกัดในด่านนั้น (รหัสหนึ่งอยู่ข้อเดียวต่อด่าน)
+    const def = SCORE_TABLE[r.mission].find((d) => d.codes.includes(r.code));
+    const g = def ? groups.rows.find((x) => x.mission === r.mission && x.rowId === def.id) : undefined;
+    return {
+      ด่าน: r.mission,
+      รหัส: r.code,
+      ด้าน: DOMAIN_TH[r.domain],
+      จำนวนผู้เล่นที่พบ: r.playerCount,
+      คำอธิบาย: ERROR_CODE_INFO[r.code].labelTh,
+      ข้อให้คะแนน: def ? scoreRowName(def.id) : null,
+      ทำถูกเอง: g ? g.own : null,
+      ทำถูกหลังใช้คำใบ้: g ? g.hinted : null,
+      ทำผิด: g ? g.wrong : null,
+    };
+  });
 }
 
 export interface ExportSheets {

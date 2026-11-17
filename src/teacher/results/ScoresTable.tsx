@@ -1,11 +1,16 @@
 "use client";
-/** มุมมอง "คะแนนรายบุคคล": แถวละ 1 เลขที่ (ไม่มีชื่อ) ครั้งแรก/ครั้งดีสุด ต่อด่าน — ด่านที่ไม่ได้ทำเป็นค่าว่าง ต่างจาก "ไม่เสร็จ" */
+/**
+ * มุมมอง "คะแนนรายบุคคล": แถวละ 1 เลขที่ (ไม่มีชื่อ) ครั้งแรก/ครั้งดีสุด ต่อด่าน — ด่านที่ไม่ได้ทำเป็นค่าว่าง ต่างจาก "ไม่เสร็จ"
+ * ต่อด่าน 3 คอลัมน์ (แบบ design/r3-hints/teacher/01-dashboard สถานะ 4-5): Cognitive / Procedural (ก่อนหักคำใบ้ ค่าเดียวกับ Excel),
+ * คะแนนด่าน (หลังหัก ใช้จัดอันดับ) และ คำใบ้ (ข้อ) · ท้ายแถว: รหัสที่ผิด + รหัสที่ทำถูกหลังใช้คำใบ้ (ป้ายกรอบประ มีหลอดไฟ)
+ */
 import { ERROR_CODE_INFO, MISSION_IDS } from "@/core";
-import { DOMAIN_META } from "./model";
+import { Icon } from "@/ui/icons";
+import { DOMAIN_META, fmtMissionScore } from "./model";
 import { RIcon } from "./icons";
-import type { AttemptView, IndividualRow, MissionCell } from "./model";
+import type { AttemptView, CodeChip, IndividualRow, MissionCell } from "./model";
 
-const MAX_CHIPS = 3;
+const MAX_CHIPS = 2;
 const fmtScore = (n: number): string => String(Number.isInteger(n) ? n : Number(n.toFixed(1)));
 
 function MissionCells({ cell, mission, studentNumber }: { cell: MissionCell; mission: number; studentNumber: number }) {
@@ -14,43 +19,48 @@ function MissionCells({ cell, mission, studentNumber }: { cell: MissionCell; mis
     case "score":
       return (
         <>
-          <td className="n l" data-testid={`${id}-cog`}>
-            {fmtScore(cell.cognitive as number)}
+          <td className="n l" data-testid={`${id}-cp`}>
+            <span data-testid={`${id}-cog`}>{fmtScore(cell.cognitive as number)}</span> / <span data-testid={`${id}-proc`}>{fmtScore(cell.procedural as number)}</span>
           </td>
-          <td className="n" data-testid={`${id}-proc`}>
-            {fmtScore(cell.procedural as number)}
+          <td className="n scr" data-testid={`${id}-score`}>
+            {fmtMissionScore(cell.score as number)}
+          </td>
+          <td className={`n hc${cell.hints === 0 ? " z" : ""}`} data-testid={`${id}-hints`}>
+            {cell.hints > 0 ? <Icon name="bulb" size={14} /> : null}
+            {cell.hints}
           </td>
         </>
       );
     case "incomplete":
       return (
-        <td className="ce l" colSpan={2} data-testid={`${id}-state`} data-state="incomplete">
+        <td className="ce l" colSpan={3} data-testid={`${id}-state`} data-state="incomplete">
           <span className="pill warn">ไม่เสร็จ</span>
         </td>
       );
     case "working":
       return (
-        <td className="ce l" colSpan={2} data-testid={`${id}-state`} data-state="working">
+        <td className="ce l" colSpan={3} data-testid={`${id}-state`} data-state="working">
           <span className="pill no">กำลังทำ</span>
         </td>
       );
     case "blank":
       return (
-        <td className="ce l na" colSpan={2} data-testid={`${id}-state`} data-state="blank">
+        <td className="ce l na" colSpan={3} data-testid={`${id}-state`} data-state="blank">
           ค่าว่าง
         </td>
       );
   }
 }
 
-function Codes({ codes }: { codes: IndividualRow["codes"] }) {
-  const shown = codes.slice(0, MAX_CHIPS);
-  const rest = codes.length - shown.length;
+function Codes({ chips }: { chips: CodeChip[] }) {
+  const shown = chips.slice(0, MAX_CHIPS);
+  const rest = chips.length - shown.length;
   return (
-    <div className="codes" title={codes.join(", ")} data-testid="codes">
+    <div className="codes" title={chips.map((c) => (c.hinted ? `${c.code} (ถูกหลังใช้คำใบ้)` : c.code)).join(", ")} data-testid="codes">
       {shown.map((c) => (
-        <span key={c} className={`tag3 ${DOMAIN_META[ERROR_CODE_INFO[c].domain].letter}`}>
-          {c}
+        <span key={`${c.code}${c.hinted ? "h" : ""}`} className={`tag3 ${DOMAIN_META[ERROR_CODE_INFO[c.code].domain].letter}${c.hinted ? " h" : ""}`} data-hinted={c.hinted ? "1" : "0"}>
+          {c.hinted ? <Icon name="bulb" size={13} /> : null}
+          {c.code}
         </span>
       ))}
       {rest > 0 ? <span className="tag3">+{rest}</span> : null}
@@ -64,11 +74,11 @@ export function ScoresTable({ rows, view }: { rows: IndividualRow[]; view: Attem
       <div className="tbscroll" tabIndex={0} role="region" aria-label="ตารางคะแนนรายบุคคล เลื่อนดูได้">
         <table className="tbl2 fixed">
           <colgroup>
-            <col style={{ width: 70 }} />
-            <col style={{ width: 72 }} />
-            <col style={{ width: 84 }} />
-            {MISSION_IDS.flatMap((m) => [<col key={`${m}a`} style={{ width: 94 }} />, <col key={`${m}b`} style={{ width: 94 }} />])}
-            <col />
+            <col style={{ width: 66 }} />
+            <col style={{ width: 63 }} />
+            <col style={{ width: 63 }} />
+            {MISSION_IDS.flatMap((m) => [<col key={`${m}a`} style={{ width: 118 }} />, <col key={`${m}b`} style={{ width: 62 }} />, <col key={`${m}c`} style={{ width: 54 }} />])}
+            <col style={{ width: 230 }} />
           </colgroup>
           <thead>
             <tr className="g">
@@ -77,12 +87,12 @@ export function ScoresTable({ rows, view }: { rows: IndividualRow[]; view: Attem
               </th>
               <th colSpan={2}>สอบ (จาก 10)</th>
               {MISSION_IDS.map((m) => (
-                <th key={m} colSpan={2}>
+                <th key={m} colSpan={3}>
                   ด่าน {m}
                 </th>
               ))}
               <th rowSpan={2} className="l">
-                ข้อผิดพลาดที่พบ (ครั้งแรก ทุกด่าน)
+                ผิด และ ทำถูกหลังใช้คำใบ้ (ครั้งแรก)
               </th>
             </tr>
             <tr className="s">
@@ -90,10 +100,13 @@ export function ScoresTable({ rows, view }: { rows: IndividualRow[]; view: Attem
               <th className="n">หลัง</th>
               {MISSION_IDS.flatMap((m) => [
                 <th key={`${m}c`} className="n l">
-                  Cognitive
+                  Cognitive / Procedural
                 </th>,
-                <th key={`${m}p`} className="n">
-                  Procedural
+                <th key={`${m}s`} className="n">
+                  คะแนนด่าน
+                </th>,
+                <th key={`${m}h`} className="n">
+                  คำใบ้ (ข้อ)
                 </th>,
               ])}
             </tr>
@@ -114,7 +127,7 @@ export function ScoresTable({ rows, view }: { rows: IndividualRow[]; view: Attem
                   <MissionCells key={m} cell={r.cells[m]} mission={m} studentNumber={r.studentNumber} />
                 ))}
                 <td className="l">
-                  <Codes codes={r.codes} />
+                  <Codes chips={r.chips} />
                 </td>
               </tr>
             ))}
@@ -123,9 +136,9 @@ export function ScoresTable({ rows, view }: { rows: IndividualRow[]; view: Attem
       </div>
       <div className="tfoot">
         <span>
-          แสดงคะแนน {view === "first" ? "ครั้งแรก" : "ครั้งดีสุด"} ของแต่ละด่าน (Cognitive, Procedural เต็ม 100) เรียงตามเลขที่ เลื่อนดูทั้ง {rows.length} แถว
+          แสดง {view === "first" ? "ครั้งแรก" : "ครั้งดีสุด"} ของแต่ละด่าน · Cognitive / Procedural เต็ม 100 ก่อนหักคำใบ้ (ค่าเดียวกับไฟล์ Excel) · คะแนนด่าน = หลังหักคำใบ้ ใช้จัดอันดับ · <Icon name="bulb" size={14} /> คำใบ้ = จำนวนข้อที่เปิด · เลื่อนดูทั้ง {rows.length} แถว
         </span>
-        <span>ไม่เสร็จ = เริ่มแล้วไม่ได้ผลก่อนปิดด่าน, ค่าว่าง = ไม่ได้ทำ, – = ยังไม่ส่งข้อสอบ</span>
+        <span>กรอบประ = ทำถูกหลังใช้คำใบ้ · ไม่เสร็จ = เริ่มแล้วไม่ได้ผลก่อนปิดด่าน · ค่าว่าง = ไม่ได้ทำ · – = ยังไม่ส่งข้อสอบ</span>
       </div>
     </section>
   );
