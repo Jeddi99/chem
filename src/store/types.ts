@@ -120,12 +120,16 @@ export interface MissionStanding {
   bestAttemptNo: number;
   accuracyPct: number;
   durationSec: number;
+  /** คะแนนด่าน 0-100 ของครั้งที่ดีที่สุด (หลังหักคำใบ้ ไม่ปัด) — ตัวเลขที่ใช้จัดอันดับ (การ์ด Dev 7c) */
+  score: number;
 }
 
 export interface OverallStanding {
   rank: number;
   of: number;
-  /** ผลรวมความแม่นยำ 4 ด่าน (ด่านที่ไม่มีผลนับ 0) เต็ม 400 */
+  /** ผลรวมคะแนนด่าน 4 ด่าน (ด่านที่ไม่มีผลนับ 0) เต็ม 400 ไม่ปัด — ตัวเลขที่ใช้จัดอันดับรวม (การ์ด Dev 7c) */
+  totalScore: number;
+  /** ผลรวมความแม่นยำ 4 ด่าน (ด่านที่ไม่มีผลนับ 0) เต็ม 400 — ตัวตัดสินเสมอลำดับที่ 2 */
   totalAccuracy: number;
   totalDurationSec: number;
   /** อยู่ 3 อันดับแรก (ขึ้นแท่นรางวัล) */

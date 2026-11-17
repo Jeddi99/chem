@@ -123,12 +123,16 @@ export function computeStandings(attempts: readonly Attempt[], player: PlayerRef
             bestAttemptNo: entry.bestAttemptNo,
             accuracyPct: entry.accuracyPct,
             durationSec: entry.durationSec,
+            score: entry.score,
           }
         : null;
   }
   const overallRanking = rankOverall(attempts);
   const oMine = rankOf(overallRanking, player);
   const oEntry = overallRanking.entries.find((e) => playerKey(e.player) === playerKey(player));
-  const overall = oMine && oEntry ? { rank: oMine.rank, of: oMine.of, totalAccuracy: oEntry.accuracyPct, totalDurationSec: oEntry.durationSec, onPodium: oMine.rank <= 3 } : null;
+  const overall =
+    oMine && oEntry
+      ? { rank: oMine.rank, of: oMine.of, totalScore: oEntry.score, totalAccuracy: oEntry.accuracyPct, totalDurationSec: oEntry.durationSec, onPodium: oMine.rank <= 3 }
+      : null;
   return { byMission, overall };
 }

@@ -11,16 +11,18 @@ import { Icon } from "@/ui/icons";
 import { FEATURE_FLAGS } from "@/content/feature-flags";
 import { useStudent } from "../context";
 import { isAnswerUnlocked, mineRows, unlockedMissions } from "../answers-logic";
+import { buildAnswerHintBox } from "../score-logic";
 import { PlainHeader } from "../ui";
 import { XrayEntry } from "../xray/xray-entry";
 import { AnswerContent } from "./AnswerContent";
 
 export function AnswersScreen(props: { initialMission: MissionId; onBack: () => void }) {
   const { initialMission, onBack } = props;
-  const { room, session, attempts } = useStudent();
+  const { room, session, attempts, hintOpens } = useStudent();
   const [cur, setCur] = useState<MissionId>(initialMission);
   const unlocked = isAnswerUnlocked(room, cur);
   const others = unlockedMissions(room);
+  const hintBox = unlocked ? buildAnswerHintBox(cur, attempts, hintOpens) : null;
   return (
     <section className="screen" data-active aria-label="เฉลยวิธีคิด" data-testid="answers" data-mission={cur} data-locked={unlocked ? "0" : "1"}>
       <PlainHeader title="เฉลยวิธีคิด" line={`เลขที่ ${session.studentNumber} ห้อง ${session.classroom}`} onBack={onBack} />
@@ -36,7 +38,7 @@ export function AnswersScreen(props: { initialMission: MissionId; onBack: () => 
       </nav>
       <div className="col">
         {unlocked ? (
-          <AnswerContent mission={cur} mine={mineRows(cur, attempts)} xray={FEATURE_FLAGS.xray && (cur === 3 || cur === 4) ? <XrayEntry mission={cur} /> : undefined} />
+          <AnswerContent mission={cur} mine={mineRows(cur, attempts)} hints={hintBox} xray={FEATURE_FLAGS.xray && (cur === 3 || cur === 4) ? <XrayEntry mission={cur} /> : undefined} />
         ) : (
           <>
             <div className="locked" data-testid="answers-locked" style={{ flexDirection: "column", alignItems: "flex-start", padding: 16, gap: 8 }}>

@@ -80,69 +80,81 @@ function standings(over: Partial<Standings> = {}): Standings {
   const byMission = { 1: null, 2: null, 3: null, 4: null } as Standings["byMission"];
   return { byMission, overall: null, ...over };
 }
-const st = (rank: number, of: number, acc: number, dur = 600) => ({ rank, of, bestAttemptNo: 1, accuracyPct: acc, durationSec: dur });
+const st = (rank: number, of: number, acc: number, dur = 600, score = 100) => ({ rank, of, bestAttemptNo: 1, accuracyPct: acc, durationSec: dur, score });
 
-describe("หน้าจบเกม (09-finish)", () => {
+describe("หน้าจบเกม (04-finish คะแนนด่าน — Dev 7c)", () => {
   const full = standings({
-    byMission: { 1: st(9, 41, 99.8), 2: st(7, 41, 99.98), 3: st(11, 38, 99.77), 4: st(14, 33, 99.33) },
-    overall: { rank: 8, of: 33, totalAccuracy: 398.88, totalDurationSec: 35 * 60 + 7, onPodium: false },
+    byMission: { 1: st(3, 41, 99.8, 600, 100), 2: st(9, 41, 99.98, 600, 97), 3: st(17, 38, 99.77, 600, 93.5), 4: st(12, 33, 99.33, 600, 94) },
+    overall: { rank: 8, of: 41, totalScore: 384.5, totalAccuracy: 398.88, totalDurationSec: 35 * 60 + 7, onPodium: false },
   });
-  const attemptsFull = [done(1, 1, 99.8), done(2, 1, 90), done(2, 2, 99.98), done(3, 1, 99.77), done(4, 1, 99.33)];
-  it("ครบ 4 ด่าน: อันดับรวม ตารางรายด่าน ผลรวมและเวลารวมตรงแบบ", () => {
+  const withHints = (m: MissionId, no: number, acc: number, levels: Record<string, 1 | 2 | 3>) => att(m, no, { result: result(acc), hintLevels: levels });
+  const attemptsFull = [done(1, 1, 99.8), withHints(2, 1, 90, { "s2.rinseBeaker": 3 }), withHints(2, 2, 99.98, { "s2.rinseBeaker": 3 }), withHints(3, 1, 99.77, { "s3.swirl": 1, "s3.equipment": 1 }), withHints(4, 1, 99.33, { "s4.vessel": 2, "s4.split": 1 })];
+  it("ครบ 4 ด่าน: อันดับรวม ตารางคะแนนด่าน (1 ตำแหน่ง) ผลรวมจาก 400 และเวลารวมในการ์ดอันดับตรงแบบ", () => {
     const m = buildFinishModel(14, full, attemptsFull);
     expect(m.rankLabel).toBe("อันดับรวม 4 ด่านของเลขที่ 14");
-    expect([m.big, m.bigSuffix]).toEqual(["8", " จาก 33 คน"]);
-    expect(m.rows.map((r) => [r.accuracy, r.rank, r.tries])).toEqual([
-      ["99.80 %", "9/41", "1"],
-      ["99.98 %", "7/41", "2"],
-      ["99.77 %", "11/38", "1"],
-      ["99.33 %", "14/33", "1"],
+    expect([m.big, m.bigSuffix]).toEqual(["8", " จาก 41 คน"]);
+    expect(m.rows.map((r) => [r.score, r.accuracy, r.rank, r.hints, r.hintsNone])).toEqual([
+      ["100.0", "99.80 %", "3/41", "0", true],
+      ["97.0", "99.98 %", "9/41", "1", false],
+      ["93.5", "99.77 %", "17/38", "2", false],
+      ["94.0", "99.33 %", "12/33", "2", false],
     ]);
-    expect(m.totalValue).toBe("398.88 จาก 400");
-    expect([m.timeLabel, m.timeValue]).toEqual(["เวลารวม", "35:07"]);
+    expect(m.totalLabel).toBe("รวม");
+    expect(m.totalValue).toBe("384.5 จาก 400");
+    expect(m.sub).toBe("ผู้เล่นที่ทำอย่างน้อย 1 ด่าน เวลารวม 35:07");
     expect(m.missing).toEqual([]);
-    expect(m.missingNote).toBeNull();
     expect(m.podium).toBe(false);
     expect(m.answersLabel).toBe("ดูเฉลยทุกด่าน");
+    expect(m.rule.title).toBe("อันดับรวมคิดอย่างไร");
+    expect(m.rule.items).toHaveLength(3);
   });
-  it("ติด 3 อันดับแรก: บอกว่าอยู่บนแท่นรางวัลหน้าห้อง", () => {
+  it("ผลรวมแสดงจากคะแนนด่านไม่ใช่ความแม่นยำ: 396.0 จาก 400 (ไม่ใช่ 398.88)", () => {
+    const m = buildFinishModel(14, { ...full, overall: { ...full.overall!, totalScore: 396 } }, attemptsFull);
+    expect(m.totalValue).toBe("396.0 จาก 400");
+    expect(m.totalValue).not.toContain("398.88");
+  });
+  it("จำนวนข้อที่เปิดคำใบ้นับจากครั้งที่ดีที่สุดของด่าน (ไม่ใช่ครั้งอื่น)", () => {
+    const s = standings({ byMission: { 1: null, 2: { ...st(1, 3, 99), bestAttemptNo: 2 }, 3: null, 4: null }, overall: { rank: 1, of: 3, totalScore: 100, totalAccuracy: 99, totalDurationSec: 60, onPodium: true } });
+    const m = buildFinishModel(14, s, [withHints(2, 1, 90, { "s2.rinseBeaker": 3, "s2.swirl": 1 }), withHints(2, 2, 99, { "s2.rinseBeaker": 3 })]);
+    expect(m.rows[1]).toMatchObject({ kind: "result", hints: "1" });
+  });
+  it("ติด 3 อันดับแรก: บอกว่าอยู่บนแท่นรางวัลหน้าห้อง พร้อมเวลารวม", () => {
     const m = buildFinishModel(14, { ...full, overall: { ...full.overall!, rank: 2, onPodium: true } }, attemptsFull);
     expect(m.podium).toBe(true);
-    expect(m.podiumLine).toBe("เลขที่ 14 อยู่บนแท่นรางวัลบนจอหน้าห้อง");
+    expect(m.podiumLine).toBe("เลขที่ 14 อยู่บนแท่นรางวัลบนจอหน้าห้อง เวลารวม 35:07");
   });
-  it("เจ้าของตัดสิน: ขาดด่าน (เข้าสาย) มีอันดับรวม ด่านที่ขาดนับ 0 พร้อมข้อความ — ไม่ใช่ 'ยังไม่มีอันดับรวม'", () => {
+  it("เจ้าของตัดสิน: ขาดด่าน (เข้าสาย) มีอันดับรวม ด่านที่ขาดนับ 0 — ไม่ใช่ 'ยังไม่มีอันดับรวม' (แบบ 04-2)", () => {
     const late = standings({
-      byMission: { 1: null, 2: null, 3: st(11, 38, 99.77), 4: st(14, 33, 99.33) },
-      overall: { rank: 20, of: 33, totalAccuracy: 199.1, totalDurationSec: 1200, onPodium: false },
+      byMission: { 1: null, 2: null, 3: st(17, 38, 99.77, 600, 93.5), 4: st(12, 33, 99.33, 600, 94) },
+      overall: { rank: 31, of: 41, totalScore: 187.5, totalAccuracy: 199.1, totalDurationSec: 1200, onPodium: false },
     });
-    const m = buildFinishModel(14, late, [done(3, 1, 99.77), done(4, 1, 99.33)]);
-    expect([m.big, m.bigSuffix, m.bigIsText]).toEqual(["20", " จาก 33 คน", false]);
+    const m = buildFinishModel(14, late, [done(3, 1, 99.77), done(4, 1, 99.33)], "mission-3");
+    expect([m.big, m.bigSuffix, m.bigIsText]).toEqual(["31", " จาก 41 คน", false]);
     expect(m.missing).toEqual([1, 2]);
-    expect(m.rows[0]).toMatchObject({ kind: "blank", note: "ค่าว่าง นับเป็น 0" });
-    expect(m.missingNote).toContain("ด่านที่ขาดนับเป็น 0 ในอันดับรวม");
-    expect(m.missingNote).toContain("ด่าน 1 และ 2 เป็นค่าว่าง (ไม่ได้ทำ)");
-    expect(m.totalValue).toBe("199.10 จาก 400");
-    expect(m.totalLabel).toBe("รวม (ด่านที่ขาดนับ 0)");
-    expect(m.timeLabel).toBe("เวลารวมของด่านที่มีผล");
-    expect(m.sub).toBe("มี 2 ด่านที่ไม่มีผล ด่านที่ขาดนับเป็น 0 ในอันดับรวม");
+    expect(m.rows[0]).toMatchObject({ kind: "blank", note: "ค่าว่าง นับ 0 ในอันดับรวม" });
+    expect(m.sub).toBe("มี 2 ด่านที่เป็นค่าว่าง เพราะเข้าห้องตอนด่าน 3 ด่านที่ขาดนับ 0");
+    expect(m.totalValue).toBe("187.5 จาก 400");
+    expect(m.totalLabel).toBe("รวม");
     expect(m.answersLabel).toBe("ดูเฉลยด่านที่ทำ");
     expect(m.answersStart).toBe(3);
   });
-  it("ด่านไม่เสร็จ (เริ่มแล้วแต่ไม่ได้ผล) นับ 0 และบอกว่าไม่เสร็จ แยกจากค่าว่าง", () => {
+  it("ไม่รู้ว่าเข้าห้องตอนไหน → ไม่แต่งเหตุผล · ด่านไม่เสร็จนับ 0 แยกจากค่าว่าง", () => {
     const s = standings({
       byMission: { 1: st(1, 5, 100), 2: st(1, 5, 100), 3: st(1, 5, 100), 4: null },
-      overall: { rank: 1, of: 5, totalAccuracy: 300, totalDurationSec: 900, onPodium: true },
+      overall: { rank: 1, of: 5, totalScore: 300, totalAccuracy: 300, totalDurationSec: 900, onPodium: true },
     });
     const m = buildFinishModel(14, s, [done(1, 1, 100), done(2, 1, 100), done(3, 1, 100), incomplete(4, 1)]);
-    expect(m.rows[3]).toMatchObject({ kind: "incomplete", note: "ไม่เสร็จ นับเป็น 0" });
-    expect(m.missingNote).toContain("ด่าน 4 เป็นไม่เสร็จ");
+    expect(m.rows[3]).toMatchObject({ kind: "incomplete", note: "ไม่เสร็จ นับ 0 ในอันดับรวม" });
+    expect(m.sub).toBe("มี 1 ด่านที่ไม่เสร็จ (เริ่มทำแล้วแต่ไม่ได้ผลก่อนครูปิดด่าน) ด่านที่ขาดนับ 0");
+    expect(buildFinishModel(14, standings({ ...s, byMission: { ...s.byMission, 1: null } }), [done(2, 1, 100), done(3, 1, 100), incomplete(4, 1)]).sub).toBe(
+      "มี 1 ด่านที่เป็นค่าว่าง มี 1 ด่านที่ไม่เสร็จ (เริ่มทำแล้วแต่ไม่ได้ผลก่อนครูปิดด่าน) ด่านที่ขาดนับ 0",
+    );
   });
   it("ไม่มีผลของด่านใดเลย: ไม่แต่งอันดับเอง บอกว่านับ 0 ทั้ง 4 ด่าน", () => {
     const m = buildFinishModel(14, standings(), []);
     expect([m.big, m.bigIsText]).toEqual(["ยังไม่มีอันดับรวม", true]);
-    expect(m.totalValue).toBe("0.00 จาก 400");
+    expect(m.totalValue).toBe("0.0 จาก 400");
     expect(m.missing).toEqual([1, 2, 3, 4]);
-    expect(m.timeLabel).toBeNull();
   });
 });
 

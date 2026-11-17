@@ -269,7 +269,7 @@ describe("listMyAttempts: ทับด้วยฉบับที่ค้าง
 });
 
 describe("getStandings: แคช 5 วินาที + ส่งงานค้างก่อน", () => {
-  const standings: Standings = { byMission: { 1: null, 2: { rank: 1, of: 3, bestAttemptNo: 1, accuracyPct: 90, durationSec: 100 }, 3: null, 4: null }, overall: null };
+  const standings: Standings = { byMission: { 1: null, 2: { rank: 1, of: 3, bestAttemptNo: 1, accuracyPct: 90, durationSec: 100, score: 90 }, 3: null, 4: null }, overall: null };
 
   it("เรียกหลายครั้งภายใน 5 วินาที = คำขอเดียว; ครบ 5 วินาทีแล้วจึงขอใหม่", async () => {
     const h = harness({ respond: (op) => (op === "getStandings" ? standings : null) });

@@ -3,12 +3,16 @@
  * เนื้อหาเฉลยวิธีคิดรายด่าน (แบบ student/08-answers สถานะ 1-4) — ข้อความและตัวเลขตรงแบบที่อนุมัติ + หมายเหตุจาก docs/CONTENT-ADDENDUM.md ข้อ 4
  * ตัวเลขทุกค่าถูกตรวจกับ core (`referenceSolution`) ใน answers.test.ts · แถว Molecular X-Ray (ด่าน 3-4) มาจาก prop `xray` ที่ AnswersScreen ส่งให้เมื่อ FEATURE_FLAGS.xray เปิดเท่านั้น (ปิด = ไม่มีแถวนี้)
  */
-import { Fragment } from "react";
+import { Fragment, createContext, useContext } from "react";
 import type { ReactNode } from "react";
 import type { MissionId } from "@/core";
 import { Icon } from "@/ui/icons";
 import { ANSWER_NOTES } from "@/content/addendum";
 import type { MineRow } from "../answers-logic";
+import type { AnswerHintBox } from "../score-logic";
+import { AnswerHints } from "../score-parts";
+
+const HintBoxCtx = createContext<AnswerHintBox | null>(null);
 
 /** KMnO4 → KMnO₄ (ตัวห้อย) */
 function Sub({ text }: { text: string }) {
@@ -101,18 +105,22 @@ const Src = ({ t }: { t: string }) => <p className="sub">อ้างอิง: 
 const P = ({ children }: { children: ReactNode }) => <p style={{ margin: 0 }}>{children}</p>;
 
 function Mine({ rows }: { rows: MineRow[] }) {
+  const hintBox = useContext(HintBoxCtx);
   return (
-    <div className="sec" data-testid="answers-mine">
-      <h2 className="h3">สิ่งที่พบในครั้งแรกของเธอ</h2>
-      <div className="mine">
-        {rows.map((r) => (
-          <div className="row" key={r.axis}>
-            <span className="axis">{r.axis}</span>
-            <span>{r.text}</span>
-          </div>
-        ))}
+    <>
+      <div className="sec" data-testid="answers-mine">
+        <h2 className="h3">สิ่งที่พบในครั้งแรกของเธอ</h2>
+        <div className="mine">
+          {rows.map((r) => (
+            <div className="row" key={r.axis}>
+              <span className="axis">{r.axis}</span>
+              <span>{r.text}</span>
+            </div>
+          ))}
+        </div>
       </div>
-    </div>
+      {hintBox ? <AnswerHints box={hintBox} /> : null}
+    </>
   );
 }
 
@@ -302,8 +310,12 @@ function Mission4({ mine, xray }: { mine: MineRow[]; xray?: ReactNode }) {
   );
 }
 
-/** `xray` = แถวเปิด Molecular X-Ray (ด่าน 3-4 เท่านั้น ผู้เรียกส่งมาเมื่อธงเปิด) แทรกในหัวข้อที่แบบกำหนด */
-export function AnswerContent({ mission, mine, xray }: { mission: MissionId; mine: MineRow[]; xray?: ReactNode }) {
+/** `xray` = แถวเปิด Molecular X-Ray (ด่าน 3-4 เท่านั้น ผู้เรียกส่งมาเมื่อธงเปิด) แทรกในหัวข้อที่แบบกำหนด · `hints` = กล่อง "คำใบ้ที่เธอเปิดในด่านนี้" (การ์ด Dev 7c) วางต่อจากกล่อง "สิ่งที่พบในครั้งแรกของเธอ" */
+export function AnswerContent({ mission, mine, xray, hints }: { mission: MissionId; mine: MineRow[]; xray?: ReactNode; hints?: AnswerHintBox | null }) {
+  return <HintBoxCtx.Provider value={hints ?? null}>{content(mission, mine, xray)}</HintBoxCtx.Provider>;
+}
+
+function content(mission: MissionId, mine: MineRow[], xray?: ReactNode) {
   switch (mission) {
     case 1:
       return <Mission1 mine={mine} />;

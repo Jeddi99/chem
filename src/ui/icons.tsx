@@ -71,6 +71,7 @@ const PATHS: Record<string, ReactNode> = {
   ),
   flag: <path d="M5 21V4M5 4h11l-2 4 2 4H5" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
+  home: <path d="M4 11l8-7 8 7M6 10v10h12V10" />,
   bulb: (
     <>
       <path d="M9 18h6M10 21h4" />

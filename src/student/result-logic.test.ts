@@ -31,7 +31,7 @@ function m2Result(rinse: boolean) {
 
 describe("หน้าผล (โมเดลข้อความ)", () => {
   it("ด่าน 2 ถูกทุกขั้น: 0.4001 mol/L, 99.98 %, ชั่งได้ 2.338 g, ทุกด้านผ่าน, เวลา 01:05", () => {
-    const m = buildResultModel(m2Result(true), { rank: 7, of: 41, bestAttemptNo: 1, accuracyPct: 99.98, durationSec: 65 });
+    const m = buildResultModel(m2Result(true), { rank: 7, of: 41, bestAttemptNo: 1, accuracyPct: 99.98, durationSec: 65, score: 99.98 });
     expect(m.big).toBe("0.4001");
     expect(m.unit).toBe("mol/L");
     const f = Object.fromEntries(m.facts);

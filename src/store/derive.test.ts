@@ -271,8 +271,8 @@ describe("computeStandings (ผู้เล่นเห็นเฉพาะอ�
 
   it("อันดับ/จำนวนคนที่ติดอันดับ/ครั้งที่ดีสุด/ความแม่นยำ/เวลา ถูกต้องรายด่าน", () => {
     const s = computeStandings(attempts, ref(1));
-    expect(s.byMission[1]).toEqual({ rank: 3, of: 3, bestAttemptNo: 1, accuracyPct: 90, durationSec: 100 });
-    expect(s.byMission[2]).toEqual({ rank: 1, of: 1, bestAttemptNo: 3, accuracyPct: 85, durationSec: 50 });
+    expect(s.byMission[1]).toMatchObject({ rank: 3, of: 3, bestAttemptNo: 1, accuracyPct: 90, durationSec: 100 });
+    expect(s.byMission[2]).toMatchObject({ rank: 1, of: 1, bestAttemptNo: 3, accuracyPct: 85, durationSec: 50 });
     expect(s.byMission[3]).toBeNull();
     expect(s.byMission[4]).toBeNull();
     // รวม = 90 + 85 = 175
@@ -304,8 +304,8 @@ describe("computeStandings (ผู้เล่นเห็นเฉพาะอ�
     // คะแนนของเลขที่ 2/3 (95) ต้องไม่ปรากฏ และไม่มีคีย์ที่ชี้ตัวผู้เล่นอื่น
     expect(json).not.toContain("95");
     expect(json).not.toMatch(/studentNumber|player|classroom|entries/);
-    for (const m of [1, 2] as MissionId[]) expect(Object.keys(s.byMission[m]!).sort()).toEqual(["accuracyPct", "bestAttemptNo", "durationSec", "of", "rank"]);
-    expect(Object.keys(s.overall!).sort()).toEqual(["of", "onPodium", "rank", "totalAccuracy", "totalDurationSec"]);
+    for (const m of [1, 2] as MissionId[]) expect(Object.keys(s.byMission[m]!).sort()).toEqual(["accuracyPct", "bestAttemptNo", "durationSec", "of", "rank", "score"]);
+    expect(Object.keys(s.overall!).sort()).toEqual(["of", "onPodium", "rank", "totalAccuracy", "totalDurationSec", "totalScore"]);
   });
 });
 

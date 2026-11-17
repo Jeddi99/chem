@@ -434,3 +434,42 @@ body.over .sub-btn{opacity:.45;pointer-events:none}
 .hs-none svg{flex:none;margin-top:2px}
 .hs-none p{margin:0;font-size:var(--text-lg);line-height:1.5}
 .hs-none p+p{margin-top:6px;font-size:var(--text-md);color:var(--ink-2)}
+
+/* Dev 7c — คะแนนด่าน คำใบ้ที่ใช้ จบเกมแบบคะแนนด่าน (คัดจาก design/r3-hints/student/03-05 ตรง ๆ) */
+.sc-card{position:relative;padding:14px 16px 14px;border-radius:12px;background:var(--slip);border:1px solid var(--rule);display:grid;gap:6px}
+.sc-card .lbl{font-size:var(--text-sm);color:var(--muted)}
+.sc-card .v{display:flex;align-items:baseline;gap:6px;font-size:3.5rem;line-height:1;font-weight:600;color:var(--accent);font-variant-numeric:tabular-nums}
+.sc-card .v small{font-size:var(--text-xl);font-weight:400;color:var(--ink-2)}
+.sc-two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:2px}
+.sc-two>div{padding:8px 10px;border:1px solid var(--rule);border-radius:10px;background:var(--card);line-height:1.3}
+.sc-two .k{display:block;font-size:var(--text-sm);color:var(--ink-2)}
+.sc-two b{font-size:var(--text-xl);font-variant-numeric:tabular-nums}
+.sc-two .b4{display:block;font-size:var(--text-sm);color:var(--ink-2)}
+.sc-f{margin:0;font-size:var(--text-sm);color:var(--ink-2);line-height:1.45}
+.dd{display:grid;gap:8px;padding:12px;border:1px solid var(--rule);border-radius:12px;background:var(--card)}
+.dd h3{margin:0;font-size:var(--text-lg);font-weight:600;line-height:1.35;display:flex;align-items:center;gap:8px}
+.dd h3 svg{color:var(--accent);flex:none}
+.dd .row{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:start;padding:8px 0;border-top:1px solid var(--rule-2)}
+.dd .row:first-of-type{border-top:0;padding-top:2px}
+.dd .nm{font-weight:600;line-height:1.4;min-width:0;overflow-wrap:anywhere}
+.dd .lv3{font-size:var(--text-sm);color:var(--ink-2)}
+.dd .cut{text-align:right;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dd .cut small{display:block;font-size:var(--text-sm);font-weight:400;color:var(--ink-2)}
+.dd .sum{display:flex;justify-content:space-between;gap:10px;padding-top:8px;border-top:2px solid var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.dd .none{margin:0;font-size:var(--text-md);color:var(--ink-2)}
+.pill-h{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:999px;border:1px solid var(--accent);background:var(--card);color:var(--ink);font-size:var(--text-sm);font-weight:600;white-space:nowrap}
+.pill-h svg{color:var(--accent)}
+.tbl5{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.tbl5 th{font-weight:600;font-size:var(--text-sm);color:var(--ink-2);text-align:right;padding:6px 3px;border-bottom:1px solid var(--rule);line-height:1.25;vertical-align:bottom}
+.tbl5 th:first-child,.tbl5 td:first-child{text-align:left;padding-left:2px;white-space:nowrap}
+.tbl5 td{padding:8px 3px;text-align:right;border-bottom:1px solid var(--rule-2);font-size:var(--text-md)}
+.tbl5 td.sc{font-weight:600;font-size:var(--text-lg)}
+.tbl5 td.na{color:var(--muted);text-align:left}
+.tbl5 td.h0{color:var(--ink-2)}
+.tbl5 tfoot td{font-weight:600;border-bottom:0;border-top:2px solid var(--ink)}
+.rankrule{display:grid;gap:6px;padding:10px 12px;border:1px solid var(--rule);border-radius:12px;background:var(--card)}
+.rankrule h2{margin:0;font-size:var(--text-md);font-weight:600}
+.rankrule ul{margin:0;padding:0;list-style:none;display:grid;gap:6px}
+.rankrule li{display:flex;gap:8px;align-items:flex-start;font-size:var(--text-md);line-height:1.45}
+.rankrule svg{flex:none;margin-top:3px;color:var(--ink-2)}
+.bt-home{justify-content:center;min-height:52px;font-size:var(--text-lg)}

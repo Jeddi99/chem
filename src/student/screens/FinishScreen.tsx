@@ -8,6 +8,7 @@ import { useRef, useState } from "react";
 import type { MissionId } from "@/core";
 import { useStudent } from "../context";
 import { LEAVE_ROOM, buildFinishModel } from "../finish-logic";
+import { Icon } from "@/ui/icons";
 import { ConfirmSheet, useOverlayLock } from "../lab/parts";
 import { BIG_BTN_STYLE, MID_BTN_STYLE, PlainHeader } from "../ui";
 
@@ -31,7 +32,7 @@ export function FinishScreen(props: { onOpenAnswers: (m: MissionId) => void }) {
       </section>
     );
   }
-  const m = buildFinishModel(session.studentNumber, standings, attempts);
+  const m = buildFinishModel(session.studentNumber, standings, attempts, session.joinedPhase);
   return (
     <section ref={rootRef} className="screen" data-active aria-label="จบเกม" data-testid="finish" data-missing={m.missing.length}>
       {head}
@@ -44,23 +45,19 @@ export function FinishScreen(props: { onOpenAnswers: (m: MissionId) => void }) {
             {m.big}
             {m.bigSuffix ? <small>{m.bigSuffix}</small> : null}
           </span>
-          <span className="sub" style={m.podium ? { color: "var(--ink)" } : undefined}>
+          <span className="sub" data-testid="finish-rank-sub" style={m.podium ? { color: "var(--ink)" } : undefined}>
             {m.podiumLine ?? m.sub}
           </span>
         </div>
-        {m.missingNote ? (
-          <div className="note" role="note" data-testid="finish-missing-note">
-            <span style={{ flex: 1 }}>{m.missingNote}</span>
-          </div>
-        ) : null}
-        <table className="tbl" data-testid="finish-table">
-          <caption className="sr">ผลรายด่านของเลขที่ {session.studentNumber}</caption>
+        <table className="tbl5" data-testid="finish-table">
+          <caption className="sr">ผลรายด่านของเลขที่ {session.studentNumber} คะแนนด่านหลังหักคำใบ้</caption>
           <thead>
             <tr>
               <th scope="col">ด่าน</th>
+              <th scope="col">คะแนนด่าน</th>
               <th scope="col">ความแม่นยำ</th>
               <th scope="col">อันดับด่าน</th>
-              <th scope="col">ครั้งที่ทำ</th>
+              <th scope="col">คำใบ้ (ข้อ)</th>
             </tr>
           </thead>
           <tbody>
@@ -68,14 +65,15 @@ export function FinishScreen(props: { onOpenAnswers: (m: MissionId) => void }) {
               r.kind === "result" ? (
                 <tr key={r.mission} data-row={r.kind}>
                   <td>{r.name}</td>
+                  <td className="sc">{r.score}</td>
                   <td>{r.accuracy}</td>
                   <td>{r.rank}</td>
-                  <td>{r.tries}</td>
+                  <td className={r.hintsNone ? "h0" : ""}>{r.hints}</td>
                 </tr>
               ) : (
                 <tr key={r.mission} data-row={r.kind}>
                   <td>{r.name}</td>
-                  <td className="na" colSpan={3}>
+                  <td className="na" colSpan={4}>
                     {r.note}
                   </td>
                 </tr>
@@ -84,25 +82,30 @@ export function FinishScreen(props: { onOpenAnswers: (m: MissionId) => void }) {
           </tbody>
           <tfoot>
             <tr>
-              <td colSpan={2}>{m.totalLabel}</td>
-              <td colSpan={2} data-testid="finish-total">
+              <td>{m.totalLabel}</td>
+              <td colSpan={4} data-testid="finish-total">
                 {m.totalValue}
               </td>
             </tr>
-            {m.timeLabel ? (
-              <tr>
-                <td colSpan={2}>{m.timeLabel}</td>
-                <td colSpan={2}>{m.timeValue}</td>
-              </tr>
-            ) : null}
           </tfoot>
         </table>
-        <p className="sub">{m.rule}</p>
+        <div className="rankrule" data-testid="finish-rule">
+          <h2>{m.rule.title}</h2>
+          <ul>
+            {m.rule.items.map((t) => (
+              <li key={t}>
+                <Icon name="info" size={18} />
+                <span>{t}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
         <div className="push" style={{ display: "grid", gap: 8 }}>
           <button className="act primary wide" type="button" style={BIG_BTN_STYLE} data-testid="finish-answers" onClick={() => onOpenAnswers(m.answersStart)}>
             {m.answersLabel}
           </button>
-          <button ref={leaveBtnRef} className="act wide" type="button" style={MID_BTN_STYLE} data-testid="finish-leave" onClick={() => setLeaving(true)}>
+          <button ref={leaveBtnRef} className="act wide bt-home" type="button" style={MID_BTN_STYLE} data-testid="finish-leave" onClick={() => setLeaving(true)}>
+            <Icon name="home" size={20} />
             {LEAVE_ROOM.button}
           </button>
         </div>
