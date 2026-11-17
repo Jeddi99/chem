@@ -488,12 +488,25 @@ try {
       assert.deepEqual([m3.cog, m3.proc, m3.score, m3.hints], ["100", "100", "98.5", "1"]);
       const s = await noHScroll(res);
       assert.ok(s.sw <= s.cw && s.sh <= s.ch, `เลื่อนทั้งหน้า ${JSON.stringify(s)}`);
-      // ข้อสังเกต (ไม่ใช่เงื่อนไขผ่าน/ไม่ผ่าน): ตารางเลื่อนแนวนอนภายในกรอบได้ — วัดว่าคอลัมน์ป้ายรหัสท้ายแถวถูกตัดที่ 1366 px หรือไม่
+      // ที่ 1366 px ตารางต้องไม่ล้นกรอบ (SPEC 5.9; QA 7d M1): เนื้อหา ≤ กรอบ · หัวคอลัมน์สุดท้ายอยู่ในกรอบครบ · ป้ายรหัสท้ายแถวไม่ถูกตัด
       const ov = await res.evaluate(() => {
         const el = document.querySelector(".tbscroll");
-        return { sw: el.scrollWidth, cw: el.clientWidth };
+        const fr = el.getBoundingClientRect();
+        const lastTh = document.querySelector(".tbl2 thead tr.g th:last-child").getBoundingClientRect();
+        let clipped = 0;
+        let chipsMax = 0;
+        for (const box of document.querySelectorAll(".tbl2 tbody .codes")) {
+          const br = box.getBoundingClientRect();
+          const kids = [...box.children];
+          chipsMax = Math.max(chipsMax, kids.length);
+          for (const k of kids) if (k.getBoundingClientRect().right > br.right + 0.5) clipped += 1;
+        }
+        return { sw: el.scrollWidth, cw: el.clientWidth, thRight: Math.round(lastTh.right), frRight: Math.round(fr.right), clipped, chipsMax };
       });
-      console.log(`      .tbscroll (${view}): เนื้อหากว้าง ${ov.sw} px / กรอบ ${ov.cw} px${ov.sw > ov.cw + 1 ? ` → เลื่อนแนวนอนในกรอบ ${ov.sw - ov.cw} px (คอลัมน์ป้ายรหัสท้ายแถวถูกตัดที่ ${W} px)` : ""}`);
+      console.log(`      .tbscroll (${view}): เนื้อหากว้าง ${ov.sw} px / กรอบ ${ov.cw} px · หัวคอลัมน์ท้ายขวา ${ov.thRight} / กรอบขวา ${ov.frRight} · ป้ายสูงสุดต่อแถว ${ov.chipsMax} · ป้ายที่ถูกตัด ${ov.clipped}`);
+      assert.ok(ov.sw <= ov.cw, `ตารางล้นกรอบที่ ${W} px: เนื้อหา ${ov.sw} > กรอบ ${ov.cw}`);
+      assert.ok(ov.thRight <= ov.frRight + 1, `หัวคอลัมน์สุดท้ายถูกตัด (${ov.thRight} > ${ov.frRight})`);
+      assert.equal(ov.clipped, 0, "ป้ายรหัสท้ายแถวถูกตัด");
       await snap(res, view === "first" ? "teacher-scores-first" : "teacher-scores-best");
     });
   }

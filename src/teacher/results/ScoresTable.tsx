@@ -73,12 +73,13 @@ export function ScoresTable({ rows, view }: { rows: IndividualRow[]; view: Attem
     <section className="tcard tbwrap" aria-label="คะแนนรายบุคคล" data-testid="scores">
       <div className="tbscroll" tabIndex={0} role="region" aria-label="ตารางคะแนนรายบุคคล เลื่อนดูได้">
         <table className="tbl2 fixed">
+          {/* ความกว้างตามแบบ r3 (design/r3-hints/teacher/01-dashboard.html): 64/52/74 + 4×(92/68/54) = 1046 px ที่เหลือยืดเป็นคอลัมน์ป้ายรหัส — ที่ 1366 px ไม่ล้น (SPEC 5.9) */}
           <colgroup>
-            <col style={{ width: 66 }} />
-            <col style={{ width: 63 }} />
-            <col style={{ width: 63 }} />
-            {MISSION_IDS.flatMap((m) => [<col key={`${m}a`} style={{ width: 118 }} />, <col key={`${m}b`} style={{ width: 62 }} />, <col key={`${m}c`} style={{ width: 54 }} />])}
-            <col style={{ width: 230 }} />
+            <col style={{ width: 64 }} />
+            <col style={{ width: 52 }} />
+            <col style={{ width: 74 }} />
+            {MISSION_IDS.flatMap((m) => [<col key={`${m}a`} style={{ width: 92 }} />, <col key={`${m}b`} style={{ width: 68 }} />, <col key={`${m}c`} style={{ width: 54 }} />])}
+            <col />
           </colgroup>
           <thead>
             <tr className="g">
