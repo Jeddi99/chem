@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gradeExam, TEST_ITEMS } from "@/core";
+import { gradeExam, TEST_ITEMS } from "@/core/server";
 import type { ExamAnswer } from "@/core";
 import type { ExamState } from "@/store";
 import { answeredCount, chosenOption, EXAM_DURATION_MS, examEndsAtMs, examFormFor, examSeed, examViewOf, formatMmSs, isLowTime, splitNoBreak, unansweredPositions, withAnswer } from "./exam-logic";

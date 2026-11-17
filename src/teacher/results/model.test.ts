@@ -3,15 +3,14 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   ERROR_CODE_ORDER,
-  TEST_ITEMS,
   adviceFor,
-  answerKey,
   codesOfMission,
   type Attempt,
   type ErrorCode,
   type ExamAnswer,
   type OptionId,
 } from "@/core";
+import { TEST_ITEMS, answerKey } from "@/core/server";
 import { fakeAttempt, realAttempt, s2Actions } from "@/core/test-helpers";
 import { EXTRA_ADVICE } from "@/content/addendum";
 import type { TeacherSnapshot } from "@/store/types";

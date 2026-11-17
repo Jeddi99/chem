@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ERROR_CODE_ORDER } from "./error-codes";
 import { givenBlock, qty, ratioBlock } from "./factor-label";
 import { MISSIONS } from "./missions";
+import { MISSION_KEYS } from "./missions-key";
 import { SCORE_TABLE } from "./scoring-config";
 import { accuracyPct, scoreAttempt, type ScoreAttemptInput } from "./scoring";
 import { calc2, calc34, calc4From75, dilActions, refChain, s1Actions, s2Actions } from "./test-helpers";
@@ -382,7 +383,7 @@ describe("นิยามด่านสอดคล้องกับ missions.
     expect(MISSIONS[3].accuracyTarget.value).toBe(0.04);
     expect(MISSIONS[4].accuracyTarget.value).toBe(0.003);
     expect(MISSIONS[4].usableVolumeMl).toBe(75);
-    expect(MISSIONS[4].solutionNoteTh).toContain("สารไม่บริสุทธิ์");
+    expect(MISSION_KEYS[4].solutionNoteTh).toContain("สารไม่บริสุทธิ์");
   });
 });
 

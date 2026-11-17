@@ -6,7 +6,8 @@ import type { LabAction, MissionId } from "@/core";
 import { calc2, calc34, dilActions, s1Actions, s2Actions } from "@/core/test-helpers";
 import { mockInternals } from "@/store/mock-store";
 import type { ExamPhaseId, ExamState, MockSimulation, StoredAttempt } from "@/store";
-import { TEST_ITEMS, OPTION_IDS } from "@/core";
+import { OPTION_IDS } from "@/core";
+import { TEST_ITEMS } from "@/core/server";
 import { createAttempt, finishAttempt } from "@/student/attempts";
 
 const { mutate, pk, ek } = mockInternals;

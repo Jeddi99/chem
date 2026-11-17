@@ -14,14 +14,13 @@ import {
   hintLevelsForAttempt,
   hintMultiplier,
   isHintRowId,
-  lackingRowIds,
   missionScoreOf,
   nextHintLevel,
-  pickHintRowId,
   sanitizeHintLevels,
   withHintLevel,
   type HintOpenRecord,
 } from "./hints";
+import { lackingRowIds, pickHintRowId } from "./hints-pick";
 import { bestAttempt, rankMission, rankOverall } from "./ranking";
 import { HINT, MISSION_SCORE, SCORE_TABLE } from "./scoring-config";
 import { scoreAttempt } from "./scoring";

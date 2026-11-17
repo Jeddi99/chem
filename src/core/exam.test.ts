@@ -4,15 +4,11 @@ import { describe, expect, it } from "vitest";
 import {
   OPTION_IDS,
   OPTION_LABEL_TH,
-  TEST_ITEMS,
-  answerKey,
   buildExamForm,
-  correctOptionId,
-  gradeExam,
-  validateTestItems,
   type ExamAnswer,
   type OptionId,
 } from "./exam";
+import { TEST_ITEMS, answerKey, correctOptionId, gradeExam, validateTestItems } from "./exam-key";
 
 /** เฉลยตาม docs/TEST-ITEMS.md ตารางเฉลย (เขียนแยกด้วยมือ ไม่อ่านจากไฟล์ข้อมูล) */
 const EXPECTED_KEY_TH = ["ค", "ข", "ข", "ก", "ค", "ข", "ค", "ง", "ก", "ค"];

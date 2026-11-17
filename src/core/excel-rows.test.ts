@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { TEST_ITEMS, answerKey, type ExamAnswer, type OptionId } from "./exam";
+import type { ExamAnswer, OptionId } from "./exam";
+import { TEST_ITEMS, answerKey } from "./exam-key";
 import {
   ATTEMPT_COLUMNS,
   ERROR_COLUMNS,

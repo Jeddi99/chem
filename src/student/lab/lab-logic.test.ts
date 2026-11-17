@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { MISSIONS, scoreAttempt } from "@/core";
+import { MISSIONS } from "@/core";
+import { scoreAttempt } from "@/core/server";
 import type { LabAction } from "@/core";
 import type { PlayerSession } from "@/store";
 import { abandonAttempt, createAttempt, finishAttempt, labOf, pendingRedo, recordActions } from "../attempts";

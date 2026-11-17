@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { MISSION_IDS, referenceSolution } from "@/core";
+import { MISSION_IDS } from "@/core";
+import { referenceSolution } from "@/core/server";
 import type { AttemptResult, ErrorCode, MissionId } from "@/core";
 import { toErrorRecord } from "@/core";
 import type { RoomState, Standings, StoredAttempt } from "@/store";

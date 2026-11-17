@@ -7,7 +7,8 @@
  * ยังไม่ได้ทดสอบกับ Supabase จริง — ทดสอบกับ PostgreSQL ในเครื่อง (src/server/pg-store.integration.test.ts)
  */
 import { createHash } from "node:crypto";
-import { hintLevelsForAttempt, scoreAttempt } from "@/core";
+import { hintLevelsForAttempt } from "@/core";
+import { scoreAttempt } from "@/core/server";
 import type { Attempt, AttemptResult, AttemptStatus, HintLevel, HintOpenRecord, MissionId, PlayerRef, RoomPhase } from "@/core";
 import { computeProjectorState, computeStandings } from "@/store/derive";
 import { openHint as openHintOp, peekHint as peekHintOp } from "@/store/hint-ops";

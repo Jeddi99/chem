@@ -3,7 +3,7 @@
  * - ไม่รับค่าคะแนน/ผล/สถานะ/seed/ระยะเวลาจาก client เลย (เซิร์ฟเวอร์คำนวณซ้ำจากบันทึกการกระทำด้วย core)
  * - จำกัดขนาด/ชนิดของ actions, calc, ui, คำตอบสอบ
  */
-import { OPTION_IDS, TEST_ITEMS } from "@/core";
+import { OPTION_IDS, PUBLIC_TEST_ITEMS } from "@/core";
 import type { CalcSubmission, ExamAnswer, LabAction, MissionId } from "@/core";
 
 export class BadRequestError extends Error {
@@ -76,7 +76,7 @@ export function cleanHintRef(raw: unknown): { mission: MissionId; attemptNo: num
   return { mission, attemptNo };
 }
 
-const ITEM_IDS = new Set<number>(TEST_ITEMS.map((i) => i.id));
+const ITEM_IDS = new Set<number>(PUBLIC_TEST_ITEMS.map((i) => i.id));
 
 export function cleanExamAnswers(raw: unknown): ExamAnswer[] {
   if (!Array.isArray(raw) || raw.length > 40) throw new BadRequestError("คำตอบสอบไม่ถูกต้อง");

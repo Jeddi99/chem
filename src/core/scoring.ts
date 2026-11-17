@@ -17,14 +17,13 @@ import {
   type ChainAnalysis,
 } from "./factor-label";
 import { runLab, type LabFacts, type LabOutcome } from "./lab-sim";
-import { getMission, type CalcStepSpec } from "./missions";
+import { getMission } from "./missions";
+import { ACCEPTED_ANSWERS, STAGE1_CORRECT_REASON_ID, getMissionKey, type CalcStepSpec } from "./missions-key";
 import {
-  ACCEPTED_ANSWERS,
   ACCURACY_MAX_PCT,
   ACCURACY_MIN_PCT,
   HALF_CREDIT_FRACTION,
   SCORE_TABLE,
-  STAGE1_CORRECT_REASON_ID,
   TOLERANCE,
 } from "./scoring-config";
 import type {
@@ -111,8 +110,7 @@ function molesStepOk(s: StepEval): boolean {
 }
 
 function evalCalcRows(mission: MissionId, calc: CalcSubmission | null): { rows: Record<string, RowEval>; ownCalc: number | null; referenceOwn: number } {
-  const m = getMission(mission);
-  const steps = m.calcSteps.map((spec, i) => evalStep(spec, calc?.steps?.[i] ?? null));
+  const steps = getMissionKey(mission).calcSteps.map((spec, i) => evalStep(spec, calc?.steps?.[i] ?? null));
   const last = steps[steps.length - 1];
   const rows: Record<string, RowEval> = {};
 
@@ -246,7 +244,7 @@ export function scoreAttempt(input: ScoreAttemptInput): ScoredAttempt {
 
 /** ค่าเฉลยแบบไม่ปัดของค่าที่ต้องชั่ง/ตวงในแต่ละด่าน (ใช้ในเฉลยและทดสอบ) */
 export function exactTargetOwnValue(mission: MissionId): number | null {
-  const steps = getMission(mission).calcSteps;
+  const steps = getMissionKey(mission).calcSteps;
   return steps.length ? steps[steps.length - 1].exact : null;
 }
 

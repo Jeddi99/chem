@@ -4,7 +4,7 @@
  */
 import { toErrorRecord } from "./error-codes";
 import { givenBlock, qty, ratioBlock } from "./factor-label";
-import { MISSIONS } from "./missions";
+import { MISSION_KEYS } from "./missions-key";
 import { scoreAttempt } from "./scoring";
 import { SCORE_TABLE } from "./scoring-config";
 import type {
@@ -24,7 +24,7 @@ const SOL = "sol";
 
 // ───────── ผลคำนวณ ─────────
 export function refChain(mission: 2 | 3 | 4, step = 0): FactorBlock[] {
-  return MISSIONS[mission].calcSteps[step].referenceChain.map((b) => structuredClone(b));
+  return MISSION_KEYS[mission].calcSteps[step].referenceChain.map((b) => structuredClone(b));
 }
 
 /** ด่าน 2: chain ถูกทุกบล็อก + คำตอบที่กรอก (ค่าเริ่มต้น 2.3) */
@@ -37,7 +37,7 @@ export function calc34(
   mission: 3 | 4,
   opts: { moleAnswer?: number | null; volAnswer?: number | null; moleChain?: FactorBlock[]; volChain?: FactorBlock[] } = {},
 ): CalcSubmission {
-  const ref = MISSIONS[mission].calcSteps;
+  const ref = MISSION_KEYS[mission].calcSteps;
   const defMole = ref[0].exact;
   const defVol = mission === 3 ? 10 : 6;
   return {

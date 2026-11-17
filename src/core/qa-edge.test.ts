@@ -7,10 +7,11 @@ import { describe, expect, it } from "vitest";
 import { scoreAttempt, accuracyPct } from "./scoring";
 import { runLab } from "./lab-sim";
 import { isAcceptedAnswer, sanitizeChain, analyzeChain, qty, givenBlock, ratioBlock } from "./factor-label";
-import { MISSIONS } from "./missions";
+import { MISSION_KEYS } from "./missions-key";
 import { bestAttempt, rankMission, rankOverall } from "./ranking";
 import { summarizeErrors, recommendByDomain } from "./error-summary";
-import { buildExamForm, gradeExam, answerKey, TEST_ITEMS } from "./exam";
+import { buildExamForm } from "./exam";
+import { gradeExam, answerKey, TEST_ITEMS } from "./exam-key";
 import { buildExportSheets, INDIVIDUAL_COLUMNS, ATTEMPT_COLUMNS, EXAM_COLUMNS, ERROR_COLUMNS } from "./excel-rows";
 import { REMEDIAL_ADVICE, SCORE_TABLE, TOLERANCE } from "./scoring-config";
 import { ERROR_CODE_ORDER } from "./error-codes";
@@ -353,7 +354,7 @@ describe("QA: ข้อมูลเสีย/สุดโต่ง ไม่โ�
   it("sanitizeChain / analyzeChain กับหน่วยปลอมและ prototype keys", () => {
     expect(sanitizeChain([{ numerator: { value: 1, unit: "__proto__", substance: "x" } }])).toEqual([]);
     expect(sanitizeChain([{ numerator: { value: 1, unit: "constructor", substance: "x" } }])).toEqual([]);
-    const a = analyzeChain([], MISSIONS[2].calcSteps[0].spec);
+    const a = analyzeChain([], MISSION_KEYS[2].calcSteps[0].spec);
     expect(a.empty).toBe(true);
     expect(a.unitsCancelToTarget).toBe(false);
   });
@@ -382,8 +383,8 @@ describe("QA: ข้อมูลเสีย/สุดโต่ง ไม่โ�
 
 // ───────── คำตอบที่รับ (Q4) ─────────
 describe("QA: isAcceptedAnswer ขอบ", () => {
-  const s2 = MISSIONS[2].calcSteps[0];
-  const s3 = MISSIONS[3].calcSteps[1];
+  const s2 = MISSION_KEYS[2].calcSteps[0];
+  const s3 = MISSION_KEYS[3].calcSteps[1];
   it.each([
     [2.3, true], [2.34, true], [2.338, true], [2.3376, true], [2.33, false], [2.4, false], [2.35, false], [23, false], [0.23, false], [2.30000000001, true],
   ])("ด่าน 2 คำตอบ %s → %s", (v, ok) => expect(isAcceptedAnswer(v, s2.acceptedAnswers, s2.exact)).toBe(ok));

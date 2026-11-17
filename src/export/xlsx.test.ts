@@ -5,7 +5,8 @@
 import * as XLSX from "xlsx";
 import { describe, expect, it } from "vitest";
 import { SCORE_ROW_NAMES } from "@/core/score-row-names";
-import { ATTEMPT_COLUMNS, ERROR_COLUMNS, EXAM_COLUMNS, INDIVIDUAL_COLUMNS, SHEET_NAMES, TEST_ITEMS, answerKey, gradeExam, summarizeErrors } from "@/core";
+import { ATTEMPT_COLUMNS, ERROR_COLUMNS, EXAM_COLUMNS, INDIVIDUAL_COLUMNS, SHEET_NAMES, summarizeErrors } from "@/core";
+import { TEST_ITEMS, answerKey, gradeExam } from "@/core/server";
 import type { Attempt, ExamAnswer, OptionId } from "@/core";
 import type { ExamSubmission, ExportInput } from "@/core/excel-rows";
 import { fakeAttempt } from "@/core/test-helpers";

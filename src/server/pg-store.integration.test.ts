@@ -10,7 +10,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { scoreAttempt } from "@/core";
+import { scoreAttempt } from "@/core/server";
 import type { CalcSubmission, LabAction, MissionId } from "@/core";
 import { calc2, calc34, dilActions, s1Actions, s2Actions } from "@/core/test-helpers";
 import { ROOM_CAPACITY } from "@/store/types";

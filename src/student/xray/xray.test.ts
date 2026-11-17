@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { scoreAttempt } from "@/core";
+import { scoreAttempt } from "@/core/server";
 import type { LabAction, MissionId } from "@/core";
 import type { PlayerSession, StoredAttempt } from "@/store";
 import { FEATURE_FLAGS } from "@/content/feature-flags";

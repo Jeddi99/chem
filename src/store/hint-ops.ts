@@ -9,7 +9,8 @@
  *  - คำตอบไม่มีชื่อข้อ/รหัสข้อ มีแค่ระดับที่เปิดแล้ว ข้อความของระดับที่เปิดแล้ว และครั้งที่ทำที่เปิดข้อนี้ครั้งแรก
  *  - เปิดทีละระดับตามลำดับ: ขอระดับ ≤ ปัจจุบัน = อ่านซ้ำ (ไม่บันทึก ไม่เสียเพิ่ม) · ขอระดับ = ปัจจุบัน+1 = เปิดใหม่ (บันทึก 1 รายการ) · อื่น ๆ = ปฏิเสธ
  */
-import { canOpenHintLevel, firstOpenedAttemptNo, hintLevelOf, hintLevelsAt, isHintLevel, pickHintRowId } from "@/core";
+import { canOpenHintLevel, firstOpenedAttemptNo, hintLevelOf, hintLevelsAt, isHintLevel } from "@/core";
+import { pickHintRowId } from "@/core/server";
 import type { Attempt, HintLevel, HintOpenRecord } from "@/core";
 import { hintTextOf } from "@/core/hints-text";
 import type { HintReply } from "./types";

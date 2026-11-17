@@ -6,9 +6,9 @@ import {
   SOLUTE_LOSS,
   TOLERANCE,
   maxPointsOf,
-  STAGE1_CORRECT_REASON_ID,
 } from "./scoring-config";
 import { ERROR_CODE_INFO, ERROR_CODE_ORDER, domainOf, sortUniqueCodes } from "./error-codes";
+import { STAGE1_CORRECT_REASON_ID } from "./missions-key";
 import { MISSION_IDS } from "./types";
 
 describe("scoring-config: ตารางตรงกับ docs/SCORING.md ข้อ 2-5", () => {

@@ -14,12 +14,11 @@ import {
   roundToSigFigs,
   unitsCancelTo,
 } from "./factor-label";
-import { MISSIONS } from "./missions";
-import { ACCEPTED_ANSWERS } from "./scoring-config";
+import { ACCEPTED_ANSWERS, MISSION_KEYS } from "./missions-key";
 
 const NACL = "NaCl";
 const SOL = "sol";
-const stage2 = MISSIONS[2].calcSteps[0];
+const stage2 = MISSION_KEYS[2].calcSteps[0];
 
 describe("Factor-Label: ตัดหน่วย / หน่วยเหลือ / ผลคูณ (ด่าน 2)", () => {
   it("chain เฉลยตามคู่มือ = 2.3376 g NaCl หน่วยตัดกันเหลือ g NaCl", () => {
@@ -152,7 +151,7 @@ describe("analyzeChain: ด่าน 2", () => {
 
 describe("analyzeChain: ด่าน 3 และ 4 ขั้นปริมาตร (แฟกเตอร์ความเข้มข้นกลับด้านที่ถูก)", () => {
   it("ด่าน 3: 0.0040 mol × 1000 mL/0.4001 mol ผ่าน แม้ใช้ 0.40 ปัดก็ผ่านค่าแฟกเตอร์", () => {
-    const step = MISSIONS[3].calcSteps[1];
+    const step = MISSION_KEYS[3].calcSteps[1];
     const ok = analyzeChain(step.referenceChain, step.spec);
     expect(ok.issues).toEqual([]);
     expect(ok.unitsCancelToTarget).toBe(true);
@@ -171,7 +170,7 @@ describe("analyzeChain: ด่าน 3 และ 4 ขั้นปริมา�
   });
 
   it("ด่าน 4: chain เฉลย 3 × 10⁻⁴ mol และ 6 mL", () => {
-    const [moles, volume] = MISSIONS[4].calcSteps;
+    const [moles, volume] = MISSION_KEYS[4].calcSteps;
     expect(chainProduct(moles.referenceChain)).toBeCloseTo(3e-4, 15);
     expect(analyzeChain(moles.referenceChain, moles.spec).productMatchesExact).toBe(true);
     expect(chainProduct(volume.referenceChain)).toBeCloseTo(6, 12);
@@ -193,7 +192,7 @@ describe("isAcceptedAnswer", () => {
     }
   });
   it("ด่าน 3: รับ 10, 10.0, 10.00 (เลขเดียวกัน) และ 9.9975/9.998", () => {
-    const f = (v: number) => isAcceptedAnswer(v, ACCEPTED_ANSWERS.stage3VolumeMl, MISSIONS[3].calcSteps[1].exact);
+    const f = (v: number) => isAcceptedAnswer(v, ACCEPTED_ANSWERS.stage3VolumeMl, MISSION_KEYS[3].calcSteps[1].exact);
     expect(f(10)).toBe(true);
     expect(f(10.0)).toBe(true);
     expect(f(10.00)).toBe(true);
