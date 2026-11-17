@@ -1,0 +1,5 @@
+M1 คะแนนด่านในอันดับใช้ความแม่นยำแทน (derive score): vitest exit 1 ( Tests 1 failed | 243 passed (244))
+M2 รวมจบเกมคำใบ้เป็น 0 เสมอ (finish hintCount): vitest exit 1 ( Tests 2 failed | 242 passed (244))
+M3 ข้อที่ยังได้ 0 ถูกเรียกชื่อบนหน้าเฉลยเป็นถูกหัก (ตัดกิ่ง earned<=EPS): vitest exit 1 ( Tests 1 failed | 243 passed (244))
+M4 ครึ่งคะแนนเขียนว่าทำถูก (full เสมอ): vitest exit 1 ( Tests 1 failed | 243 passed (244))
+restored:        0 src files modified

@@ -10,3 +10,4 @@ dev5-closing-bar 320x700 exit 0
 dev6-leave 320x700 exit 0
 dev7b-hints 320x700 exit 0
 done
+vitest+PG (รันซ้ำหลังเพิ่มเทสต์ M1/M4 + แก้เทสต์ PG): exit 0, 39 ไฟล์ 954 ผ่าน (vitest.log ล่าสุด; บรรทัด vitest exit 1 ด้านบนคือรอบแรกก่อนแก้เทสต์ PG)
