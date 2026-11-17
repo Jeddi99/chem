@@ -1,11 +1,12 @@
 /**
- * หน้ารอระหว่างด่าน (แบบ student/07-between) — ตรรกะบริสุทธิ์ ทดสอบได้
- * 3 สถานะตามแบบ: นับถอยหลังปิดด่าน (มี/ไม่มีครั้งที่ค้าง) · ครูปิดด่านแล้วแต่ผู้เล่นมีครั้งที่ไม่เสร็จ · ครูปิดด่านแล้วรอด่านถัดไป
+ * หน้าหลังครูปิดด่าน (แบบ student/07-between สถานะ 4-5) — ตรรกะบริสุทธิ์ ทดสอบได้
+ * 2 สถานะตามแบบ: ผู้เล่นมีครั้งที่ไม่เสร็จ · ได้ผลครบ/ไม่มีครั้งที่ทำ รอด่านถัดไป
+ * (ระหว่างนับถอยหลังปิดด่านไม่มีหน้านี้ — ผู้เล่นอยู่หน้าเดิมและเห็นแถบเล็ก ดู closing-logic.ts)
  * ค่าทุกตัวมาจากครั้งที่ทำที่บันทึกไว้ (core ให้คะแนนแล้ว) ไม่คำนวณคะแนนซ้ำ
  */
 import type { MissionId } from "@/core";
 import type { StoredAttempt } from "@/store";
-import { attemptsOf, fmtPct, openAttempt } from "./attempts";
+import { attemptsOf, fmtPct } from "./attempts";
 
 /** ชื่อสิ่งที่ครูจะเปิดต่อจากด่านนี้ (ด่านสุดท้ายต่อด้วยสอบหลังเรียน) */
 export function nextLabelOf(mission: MissionId): string {
@@ -13,16 +14,6 @@ export function nextLabelOf(mission: MissionId): string {
 }
 
 export type BetweenModel =
-  | {
-      kind: "countdown";
-      mission: MissionId;
-      /** ครั้งที่ที่ยังไม่ได้ผล (กำลังทำ หรือเกินขีดรอทำใหม่) — null = ไม่มีครั้งที่ค้าง */
-      pendingNo: number | null;
-      /** ไม่เคยเริ่มด่านนี้เลย */
-      neverStarted: boolean;
-      /** ข้อความนับตามปกติของครั้งที่ได้ผลแล้ว (null = ไม่มี) */
-      keptLine: string | null;
-    }
   | {
       kind: "incomplete";
       mission: MissionId;
@@ -45,18 +36,11 @@ function factOf(a: StoredAttempt): string {
   return "ไม่เสร็จ";
 }
 
-export function buildBetweenModel(mission: MissionId, all: readonly StoredAttempt[], state: { closed: boolean }): BetweenModel {
+/** โมเดลหน้าหลังครูปิดด่าน (เรียกเมื่อด่านนี้ปิดแล้วเท่านั้น) */
+export function buildBetweenModel(mission: MissionId, all: readonly StoredAttempt[]): BetweenModel {
   const list = attemptsOf(all, mission);
   const last = lastOf(list);
   const done = list.filter(completed);
-
-  if (!state.closed) {
-    const open = openAttempt(all, mission);
-    // เกินขีดแล้วยังไม่ได้เททิ้งทำใหม่ = ยังไม่ได้ผลเหมือนกัน
-    const pending = open ?? (last && last.status === "redo" && !last.inProgress ? last : null);
-    const keptLine = done.length === 0 ? null : done.length === 1 ? `ผลครั้งที่ ${done[0].attemptNo} ที่ได้แล้ว ยังนับตามปกติ` : "ผลที่ได้แล้ว ยังนับตามปกติ";
-    return { kind: "countdown", mission, pendingNo: pending ? pending.attemptNo : null, neverStarted: list.length === 0, keptLine };
-  }
 
   if (last && !completed(last)) {
     const hasDone = done.length > 0;

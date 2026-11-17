@@ -43,24 +43,11 @@ const result = (acc: number | null, codes: ErrorCode[] = []): AttemptResult => (
   breakdown: [],
 });
 const done = (m: MissionId, no: number, acc: number, codes: ErrorCode[] = []) => att(m, no, { result: result(acc, codes) });
-const open = (m: MissionId, no: number) => att(m, no, { status: "incomplete", inProgress: true, endedAtMs: null, durationSec: null });
 const incomplete = (m: MissionId, no: number) => att(m, no, { status: "incomplete", inProgress: false });
 
-describe("หน้ารอระหว่างด่าน (07-between)", () => {
-  it("นับถอยหลัง: มีครั้งที่ค้าง → บอกครั้งที่และผลที่ได้แล้วยังนับ (แบบสถานะ 2)", () => {
-    const m = buildBetweenModel(3, [done(3, 1, 99.77), open(3, 2)], { closed: false });
-    expect(m).toMatchObject({ kind: "countdown", pendingNo: 2, neverStarted: false, keptLine: "ผลครั้งที่ 1 ที่ได้แล้ว ยังนับตามปกติ" });
-  });
-  it("นับถอยหลัง: ไม่มีครั้งที่ค้าง (แบบสถานะ 3) และไม่เคยเริ่มเลย", () => {
-    expect(buildBetweenModel(3, [done(3, 1, 99.77)], { closed: false })).toMatchObject({ kind: "countdown", pendingNo: null, neverStarted: false });
-    expect(buildBetweenModel(3, [], { closed: false })).toMatchObject({ kind: "countdown", pendingNo: null, neverStarted: true, keptLine: null });
-  });
-  it("เกินขีดแล้วยังไม่ทำใหม่ = ยังไม่ได้ผลเหมือนมีครั้งที่ค้าง", () => {
-    const redo = att(3, 1, { status: "redo" });
-    expect(buildBetweenModel(3, [redo], { closed: false })).toMatchObject({ kind: "countdown", pendingNo: 1 });
-  });
+describe("หน้าหลังครูปิดด่าน (07-between สถานะ 4-5)", () => {
   it("ครูปิดแล้ว ครั้งที่ 2 ไม่เสร็จ ครั้งที่ 1 มีผล (แบบสถานะ 4)", () => {
-    const m = buildBetweenModel(3, [done(3, 1, 99.77), incomplete(3, 2)], { closed: true });
+    const m = buildBetweenModel(3, [done(3, 1, 99.77), incomplete(3, 2)]);
     expect(m).toMatchObject({ kind: "incomplete", title: "ครั้งที่ 2 บันทึกเป็น ไม่เสร็จ" });
     if (m.kind !== "incomplete") throw new Error("kind");
     expect(m.facts).toEqual([
@@ -70,19 +57,19 @@ describe("หน้ารอระหว่างด่าน (07-between)", () 
     expect(m.tail).toContain("ครั้งที่ 1 ที่ได้ผลแล้วยังนับตามปกติ");
   });
   it("ครูปิดแล้ว ครั้งแรกไม่เสร็จ → ด่านเป็น ไม่เสร็จ ไม่ใช่ค่าว่าง (แบบสถานะ 4b)", () => {
-    const m = buildBetweenModel(3, [incomplete(3, 1)], { closed: true });
+    const m = buildBetweenModel(3, [incomplete(3, 1)]);
     expect(m).toMatchObject({ kind: "incomplete", title: "ด่าน 3 บันทึกเป็น ไม่เสร็จ" });
     if (m.kind !== "incomplete") throw new Error("kind");
     expect(m.tail).toContain("ไม่ใช่ค่าว่าง");
   });
   it("ครูปิดแล้ว ได้ผลครบ → รอด่านถัดไป (แบบสถานะ 5); ด่าน 4 ต่อด้วยสอบหลังเรียน; ไม่มีครั้งที่ทำ = ค่าว่าง", () => {
-    expect(buildBetweenModel(3, [done(3, 1, 99)], { closed: true })).toMatchObject({ kind: "waiting-next", nextLabel: "ด่าน 4", blank: false });
-    expect(buildBetweenModel(4, [done(4, 1, 99)], { closed: true })).toMatchObject({ nextLabel: "สอบหลังเรียน" });
-    expect(buildBetweenModel(2, [], { closed: true })).toMatchObject({ kind: "waiting-next", blank: true });
+    expect(buildBetweenModel(3, [done(3, 1, 99)])).toMatchObject({ kind: "waiting-next", nextLabel: "ด่าน 4", blank: false });
+    expect(buildBetweenModel(4, [done(4, 1, 99)])).toMatchObject({ nextLabel: "สอบหลังเรียน" });
+    expect(buildBetweenModel(2, [])).toMatchObject({ kind: "waiting-next", blank: true });
     expect(nextLabelOf(1)).toBe("ด่าน 2");
   });
   it("ครั้งสุดท้ายเกินขีดตอนครูปิด → ไม่เสร็จ (ไม่มีคะแนน)", () => {
-    const m = buildBetweenModel(2, [att(2, 1, { status: "redo" })], { closed: true });
+    const m = buildBetweenModel(2, [att(2, 1, { status: "redo" })]);
     expect(m).toMatchObject({ kind: "incomplete" });
     if (m.kind !== "incomplete") throw new Error("kind");
     expect(m.facts).toEqual([["ครั้งที่ 1", "เกินขีด ไม่มีผล"]]);

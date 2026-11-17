@@ -19,7 +19,6 @@ const LETTERS = "กขค";
 
 export function PlanView({
   header,
-  banner,
   goalStrip,
   options,
   value,
@@ -27,7 +26,6 @@ export function PlanView({
   onConfirm,
 }: {
   header: ReactNode;
-  banner?: ReactNode;
   goalStrip: ReactNode;
   /** เรียงตามที่แสดงแล้ว (สลับด้วย seed โดยผู้เรียก) */
   options: readonly PlanOption[];
@@ -41,7 +39,6 @@ export function PlanView({
   return (
     <div style={{ display: "contents" }} data-testid="plan-view">
       {header}
-      {banner}
       {goalStrip}
       <div className="a-b-wrap">
         <div className="prob">

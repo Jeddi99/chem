@@ -4,9 +4,12 @@
  * ไม่รู้ว่า GameStore ข้างหลังเป็น mock หรือ Supabase (เรียกผ่าน getStore())
  */
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import type { MissionId } from "@/core";
 import { clearSession, getDeviceToken, getFlag, getStore, loadSession, missionOfPhase, saveSession, setFlag } from "@/store";
 import type { PlayerSession, RoomState } from "@/store";
+import { ClosingFrame } from "./ClosingFrame";
+import { activeClosing } from "./closing-logic";
 import { StudentProvider, useStudent } from "./context";
 import { NetBanner } from "./ui";
 import { Icon } from "@/ui/icons";
@@ -113,13 +116,12 @@ function Play({ session, onLeave }: { session: PlayerSession; onLeave: () => voi
   }
   return (
     <StudentProvider store={store} session={session} room={room} onLeave={onLeave}>
-      <NetBar />
       <Router />
     </StudentProvider>
   );
 }
 
-/** แถบเน็ตหลุด/กลับเข้าห้องแล้ว (R-12) ลอยบนทุกหน้าหลังเข้าห้อง ยกเว้นหน้ารอครูที่แสดงแถบในหน้าเอง (ตามแบบ student/01-join 5-6) */
+/** แถบเน็ตหลุด/กลับเข้าห้องแล้ว (R-12) ลอยบนทุกหน้าหลังเข้าห้อง ยกเว้นหน้ารอครูที่แสดงแถบในหน้าเอง (ตามแบบ student/01-join 5-6) · อยู่ใต้แถบปิดด่านเมื่อมีแถบนั้น */
 function NetBar() {
   const { net, session, room } = useStudent();
   if (room.phase === "lobby") return null;
@@ -132,54 +134,55 @@ function Router() {
   const { room, session, attempts } = useStudent();
   const [view, setView] = useState<View>({ kind: "main" });
   const [lateAck, setLateAck] = useState<boolean>(() => getFlag(`late:${session.roomId}:${session.studentNumber}`) === "1");
-  // ระหว่างนับถอยหลังปิดด่าน ผู้เล่นเลือก "กลับไปทำต่อ" ได้ (ค่านี้หมดอายุเมื่อด่านเปลี่ยน/ปิด)
-  const [backToLab, setBackToLab] = useState<number | null>(null);
   const prevPhase = useRef(room.phase);
   useEffect(() => {
     if (prevPhase.current !== room.phase) {
       prevPhase.current = room.phase;
       setView({ kind: "main" });
-      setBackToLab(null);
     }
   }, [room.phase]);
 
   const mission = missionOfPhase(room.phase);
   const joinedInMission = missionOfPhase(session.joinedPhase) !== null;
-
-  if (view.kind === "answers") {
-    return <AnswersScreen initialMission={view.mission} onBack={() => setView({ kind: "main" })} />;
-  }
   const openAnswers = (m: MissionId) => setView({ kind: "answers", mission: m });
 
-  switch (room.phase) {
-    case "lobby":
-      return <WaitingScreen />;
-    case "pretest":
-      return <ExamScreen phase="pre" />;
-    case "posttest":
-      return <ExamScreen phase="post" />;
-    case "closed":
-      return <FinishScreen onOpenAnswers={openAnswers} />;
-    default:
-      break;
-  }
-  if (mission === null) return <WaitingScreen />;
+  const screen = (): ReactNode => {
+    if (view.kind === "answers") return <AnswersScreen initialMission={view.mission} onBack={() => setView({ kind: "main" })} />;
+    switch (room.phase) {
+      case "lobby":
+        return <WaitingScreen />;
+      case "pretest":
+        return <ExamScreen phase="pre" />;
+      case "posttest":
+        return <ExamScreen phase="post" />;
+      case "closed":
+        return <FinishScreen onOpenAnswers={openAnswers} />;
+      default:
+        break;
+    }
+    if (mission === null) return <WaitingScreen />;
 
-  if (joinedInMission && !lateAck && !attempts.some((a) => a.mission === mission)) {
-    return (
-      <LateJoinScreen
-        onStart={() => {
-          setFlag(`late:${session.roomId}:${session.studentNumber}`, "1");
-          setLateAck(true);
-        }}
-      />
-    );
-  }
+    if (joinedInMission && !lateAck && !attempts.some((a) => a.mission === mission)) {
+      return (
+        <LateJoinScreen
+          onStart={() => {
+            setFlag(`late:${session.roomId}:${session.studentNumber}`, "1");
+            setLateAck(true);
+          }}
+        />
+      );
+    }
 
-  const closed = room.closedMissions.includes(mission);
-  const closing = room.closing && room.closing.mission === mission ? room.closing : null;
-  if (closed || (closing && backToLab !== mission)) {
-    return <BetweenScreen mission={mission} onOpenAnswers={openAnswers} onBackToLab={() => setBackToLab(mission)} />;
-  }
-  return mission === 1 ? <Mission1Screen closing={closing} /> : <LabMissionScreen mission={mission} closing={closing} />;
+    // ครูปิดด่านแล้ว = หน้าหลังปิดด่าน (ไม่เสร็จ/รอด่านถัดไป) · ระหว่างนับถอยหลังอยู่หน้าเดิมทุกกรณี มีแค่แถบด้านบน (ClosingFrame)
+    if (room.closedMissions.includes(mission)) return <BetweenScreen mission={mission} onOpenAnswers={openAnswers} />;
+    return mission === 1 ? <Mission1Screen /> : <LabMissionScreen mission={mission} />;
+  };
+
+  // โครงต้นไม้คงที่: แถบโผล่/หายไปโดยไม่ทำให้หน้าข้างล่างถูก mount ใหม่
+  return (
+    <ClosingFrame closing={activeClosing(room)}>
+      <NetBar />
+      {screen()}
+    </ClosingFrame>
+  );
 }

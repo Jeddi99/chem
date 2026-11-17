@@ -15,7 +15,8 @@ import { PlanView } from "../lab/PlanView";
 import { BUILDER_DATA } from "../lab/builder-data";
 import { buildCalcSubmission, fmtOwn, ownValueOf, restoreBuilderState } from "../lab/builder-logic";
 import { planActions, readPlan } from "../lab/mission4";
-import { ClosingBanner, ConfirmSheet, GoalStrip, LabHeader } from "../lab/parts";
+import { ConfirmSheet, GoalStrip, LabHeader } from "../lab/parts";
+import { activeClosing } from "../closing-logic";
 import { useMissionAttempts } from "../lab/use-attempts";
 import { ResultScreen } from "./ResultScreen";
 import { withCalc, withUi } from "../attempts";
@@ -33,7 +34,7 @@ const MISSION_UI: Record<2 | 3 | 4, MissionUi> = {
   4: { title: "ด่าน 4 เตรียม KMnO4", goal: { label: "เป้าหมายของด่าน", strong: "KMnO4 0.003 mol/L", sub: "75 mL จาก 0.050 mol/L" }, ownLabel: "สารตั้งต้นที่เธอคำนวณ", ownUnit: "mL" },
 };
 
-export function LabMissionScreen({ mission, closing }: { mission: 2 | 3 | 4; closing: { endsAtMs: number } | null }) {
+export function LabMissionScreen({ mission }: { mission: 2 | 3 | 4 }) {
   if (!BUILDER_DATA[mission]) {
     return (
       <section className="screen" data-active aria-label="ด่านแล็บ">
@@ -44,10 +45,10 @@ export function LabMissionScreen({ mission, closing }: { mission: 2 | 3 | 4; clo
       </section>
     );
   }
-  return <LabMission key={mission} mission={mission} closing={closing} />;
+  return <LabMission key={mission} mission={mission} />;
 }
 
-function LabMission({ mission, closing }: { mission: 2 | 3 | 4; closing: { endsAtMs: number } | null }) {
+function LabMission({ mission }: { mission: 2 | 3 | 4 }) {
   const ctx = useStudent();
   const { session, room, now } = ctx;
   const data = BUILDER_DATA[mission]!;
@@ -59,14 +60,12 @@ function LabMission({ mission, closing }: { mission: 2 | 3 | 4; closing: { endsA
   const planOptions = useMemo(() => shuffle(STAGE4_PLANS, createRng(`${session.roomId}:${session.studentNumber}:m4:plans`)).map((p) => ({ id: p.id, textTh: p.textTh })), [session.roomId, session.studentNumber]);
   const firstView = mission === 4 ? "plan" : "builder";
 
-  const banner = closing ? <ClosingBanner mission={mission} endsAtMs={closing.endsAtMs} /> : null;
-
   // ทำจบแล้ว → หน้าผล (ทุกด่านใช้ร่วม)
   if (!current && result) {
     return (
       <ResultScreen
         attempt={result}
-        canRepeat={!closing && !room.closedMissions.includes(mission)}
+        canRepeat={activeClosing(room) === null && !room.closedMissions.includes(mission)}
         onRepeat={() => startNew({ ui: { view: firstView } })}
       />
     );
@@ -95,7 +94,6 @@ function LabMission({ mission, closing }: { mission: 2 | 3 | 4; closing: { endsA
       <section className="screen" data-active aria-label={`${mui.title} วางแผน`} data-testid="mission-plan">
         <PlanView
           header={<LabHeader title={mui.title} line={`${player} วางแผนก่อนคำนวณ`} />}
-          banner={banner}
           goalStrip={<GoalStrip goal={mui.goal} />}
           options={planOptions}
           value={plan}
@@ -121,7 +119,6 @@ function LabMission({ mission, closing }: { mission: 2 | 3 | 4; closing: { endsA
           onState={(s) => patchUi({ builder: s })}
           readOnly={review}
           header={<LabHeader title={mui.title} line={review ? `${player} คำนวณก่อนเข้าแล็บ ครั้งที่ ${current.attemptNo}` : `${player} คำนวณก่อนเข้าแล็บ`} onBack={review ? () => patchUi({ view: "bench" }) : undefined} backLabel="กลับโต๊ะแล็บ" />}
-          banner={banner}
           onEnter={() => {
             const c = latest();
             if (!c) return;
@@ -156,7 +153,6 @@ function LabMission({ mission, closing }: { mission: 2 | 3 | 4; closing: { endsA
       goal={mui.goal}
       own={{ label: mui.ownLabel, value: fmtOwn(ownValue, mui.ownUnit) }}
       ownValue={ownValue}
-      banner={banner}
       onSubmitRequest={() => setConfirming(true)}
       onDiscard={() => startNew({ keepCalc: true, ui: { view: "bench", builder: uiBag.builder, plan: uiBag.plan }, actions: planActions(plan) })}
       onExit={() => patchUi({ view: "review" })}

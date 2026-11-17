@@ -8,6 +8,7 @@ import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "@/ui/icons";
 import { useStudent } from "../context";
+import { STU_BODY_ID } from "../closing-logic";
 import { pickXrayModel } from "./xray-logic";
 import type { XrayMission } from "./xray-logic";
 
@@ -38,7 +39,7 @@ export default function XrayEntrySlot({ mission, label = "ดูภาพโม�
             <Suspense fallback={<section className="screen" data-active aria-busy="true" aria-label="กำลังเปิด Molecular X-Ray" />}>
               <XrayScreen initialMission={mission} onClose={close} />
             </Suspense>,
-            document.getElementById("phone") ?? document.body,
+            document.getElementById(STU_BODY_ID) ?? document.getElementById("phone") ?? document.body,
           )
         : null}
     </>

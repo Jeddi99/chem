@@ -2,8 +2,10 @@
 /** ส่วนประกอบหน้าแล็บที่ใช้ร่วมกัน: หัวจอ, การ์ดเป้าหมาย, ฉาก SVG, ตัวหน่วยตัวห้อย, แถบนับถอยหลังปิดด่าน, หน้าต่างยืนยัน */
 import { Fragment, useEffect, useRef } from "react";
 import type { CSSProperties, ReactNode } from "react";
+import { CLOSING_COUNTDOWN_MS } from "@/store";
 import { Icon } from "@/ui/icons";
 import { useStudent } from "../context";
+import { closingAnnounceSec } from "../closing-logic";
 import { useRemainingSec } from "../hooks";
 import type { SceneData } from "./svg-kit";
 
@@ -140,20 +142,33 @@ export function BackToBench({ onClick }: { onClick: () => void }) {
   );
 }
 
-/** แถบนับถอยหลังปิดด่าน (30 วินาที ไม่มีปุ่มยกเลิก) — ด่านยังทำต่อได้ระหว่างนับ */
+/**
+ * แถบนับถอยหลังปิดด่าน (30 วินาที ไม่มีปุ่มยกเลิก) — แถบเล็กด้านบนจอ ผู้เล่นอยู่หน้าเดิมและทำต่อได้ทันที (ไม่มีหน้าเต็มจอ)
+ * ติดตั้งที่เดียวใน ClosingFrame (StudentApp) ครอบทุกหน้าของด่าน · ความสูงคงที่ระหว่างนับ (ตัวเลขใช้ tabular-nums, ข้อความไม่เปลี่ยน) เนื้อหาใต้แถบไม่ขยับทุกวินาที
+ * โปรแกรมอ่านจอ: aria-live polite ไม่แย่งโฟกัส และประกาศเป็นช่วง (30/20/10/5 วินาที) แทนการอ่านทุกวินาที — ตัวเลขบนจอซ่อนจากโปรแกรมอ่านจอ
+ */
 export function ClosingBanner({ mission, endsAtMs }: { mission: number; endsAtMs: number }) {
   const { now } = useStudent();
   const sec = useRemainingSec(endsAtMs, now);
-  const total = 30;
+  const total = CLOSING_COUNTDOWN_MS / 1000;
   const p = sec === null ? 1 : Math.max(0, Math.min(1, sec / total));
   return (
-    <div className="cdbanner" role="status" data-testid="closing-banner" style={{ position: "relative", paddingBottom: 12 }}>
-      <Icon name="clock" size={22} />
-      <p>
+    <div className="cdbanner" role="status" aria-live="polite" aria-atomic="true" data-testid="closing-banner">
+      <span className="sr" data-testid="closing-announce">
+        ครูกำลังปิดด่าน {mission} เหลือไม่เกิน {closingAnnounceSec(sec)} วินาที ถ้ายังไม่ได้ผล ครั้งนี้จะบันทึกเป็น ไม่เสร็จ
+      </span>
+      <span className="cdb-ico" aria-hidden="true">
+        <Icon name="clock" size={20} />
+      </span>
+      <p aria-hidden="true">
         <b>ครูกำลังปิดด่าน {mission}</b> ถ้ายังไม่ได้ผล ครั้งนี้จะบันทึกเป็น ไม่เสร็จ
       </p>
-      <span className="n">{sec ?? ""}</span>
-      <span style={{ fontSize: "var(--text-sm)" }}>วินาที</span>
+      <span className="n" aria-hidden="true" data-testid="closing-seconds">
+        {sec ?? ""}
+      </span>
+      <span className="u" aria-hidden="true">
+        วินาที
+      </span>
       <div className="cdbar" aria-hidden="true">
         <i style={{ ["--p" as string]: p } as CSSProperties} />
       </div>

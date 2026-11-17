@@ -14,7 +14,6 @@ const pc = (y: number) => `${((y / 420) * 100).toFixed(2)}%`;
 
 export function PipetteView({
   header,
-  banner,
   goal,
   base,
   markLabel,
@@ -28,7 +27,6 @@ export function PipetteView({
   tint,
 }: {
   header: ReactNode;
-  banner?: ReactNode;
   goal: ReactNode;
   /** ค่า (mL) ของขีดหนา */
   base: number;
@@ -62,7 +60,6 @@ export function PipetteView({
   return (
     <>
       {header}
-      {banner}
       {goal}
       <SceneView scene={scene} style={{ ["--plvl" as string]: `${plvl.toFixed(1)}px` } as CSSProperties} testId="pipette-scene">
         <span className="neck-lbl" style={{ left: 6, top: pc(TUBE_MARK_Y - 44), width: 96, textAlign: "right" }} dangerouslySetInnerHTML={{ __html: markLabel }} />

@@ -10,7 +10,8 @@ import { STAGE1_REASONS, STAGE1_REASON_QUESTION } from "@/content/addendum";
 import { useStudent } from "../context";
 import { finishAttempt, recordAction } from "../attempts";
 import { PipetteView } from "../lab/PipetteView";
-import { ClosingBanner, GoalStrip, LabHeader, SceneView, useOverlayLock } from "../lab/parts";
+import { GoalStrip, LabHeader, SceneView, useOverlayLock } from "../lab/parts";
+import { activeClosing } from "../closing-logic";
 import { startPip } from "../lab/lab-logic";
 import { Scene, benchBg } from "../lab/svg-kit";
 import { useMissionAttempts } from "../lab/use-attempts";
@@ -32,7 +33,7 @@ function m1Scene(selected: Instrument | null) {
   return sc.data();
 }
 
-export function Mission1Screen({ closing }: { closing: { endsAtMs: number } | null }) {
+export function Mission1Screen() {
   const { session, room, now } = useStudent();
   const at = useMissionAttempts(1, { view: "pick" });
   const { current, result, commit, patchUi, latest, startNew } = at;
@@ -47,7 +48,7 @@ export function Mission1Screen({ closing }: { closing: { endsAtMs: number } | nu
   const scene = useMemo(() => m1Scene(instrument), [instrument]);
 
   if (!current && result) {
-    return <ResultScreen attempt={result} canRepeat={!closing && !room.closedMissions.includes(1)} onRepeat={() => startNew({ ui: { view: "pick" } })} />;
+    return <ResultScreen attempt={result} canRepeat={activeClosing(room) === null && !room.closedMissions.includes(1)} onRepeat={() => startNew({ ui: { view: "pick" } })} />;
   }
   if (!current) {
     return (
@@ -61,7 +62,6 @@ export function Mission1Screen({ closing }: { closing: { endsAtMs: number } | nu
 
   const player = `เลขที่ ${session.studentNumber}`;
   const view: "pick" | "zoom" = ui.view === "zoom" && instrument ? "zoom" : "pick";
-  const banner = closing ? <ClosingBanner mission={1} endsAtMs={closing.endsAtMs} /> : null;
   const header = <LabHeader title="ด่าน 1 เลือกอุปกรณ์" line={`${player} ครั้งที่ ${current.attemptNo}`} backLabel="ออกจากด่าน" />;
   const goal = <GoalStrip goal={{ label: "เป้าหมายของด่าน", strong: "ตวง NaCl 10.00 mL", sub: "ให้ถูกต้องแม่นยำที่สุด" }} />;
   const reasonId = typeof ui.reasonId === "string" ? ui.reasonId : null;
@@ -72,7 +72,6 @@ export function Mission1Screen({ closing }: { closing: { endsAtMs: number } | nu
       <section ref={rootRef} className="screen" data-active aria-label="ด่าน 1 อ่านท้องน้ำ" data-testid="m1-zoom">
         <PipetteView
           header={header}
-          banner={banner}
           goal={goal}
           base={TARGET_ML}
           markLabel="ขีด<br>10.00 mL"
@@ -101,7 +100,6 @@ export function Mission1Screen({ closing }: { closing: { endsAtMs: number } | nu
   return (
     <section ref={rootRef} className="screen" data-active aria-label="ด่าน 1 เลือกอุปกรณ์" data-testid="m1-pick">
       {header}
-      {banner}
       {goal}
       <SceneView scene={scene} onObj={pick} selected={instrument} testId="m1-scene" />
       <div className="a-sheet" style={{ gap: 6 }}>

@@ -41,7 +41,6 @@ export function FactorLabBuilder({
   state,
   onState,
   header,
-  banner,
   readOnly = false,
   onEnter,
 }: {
@@ -49,7 +48,6 @@ export function FactorLabBuilder({
   state: BuilderState;
   onState: (s: BuilderState) => void;
   header: ReactNode;
-  banner?: ReactNode;
   /** อ่านอย่างเดียว (หลังเข้าแล็บแล้ว ค่าที่คำนวณถูกล็อก) */
   readOnly?: boolean;
   /** กดปุ่มหลักของขั้นสุดท้าย (เข้าแล็บ/กลับเข้าแล็บ) */
@@ -106,7 +104,6 @@ export function FactorLabBuilder({
   return (
     <div style={{ display: "contents" }} data-testid="builder" data-step={stepIdx}>
       {header}
-      {banner}
       <div className="a-b-wrap">
         {data.steps.length > 1 ? (
           <div style={{ display: "flex", gap: 8 }} role="group" aria-label="ขั้นของการคำนวณ">

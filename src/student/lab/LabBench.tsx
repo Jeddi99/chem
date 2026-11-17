@@ -35,7 +35,6 @@ export interface LabBenchProps {
   /** ค่าที่ผู้เล่นคำนวณเอง (ตัวเลข): ด่าน 2 = มวล g, ด่าน 3-4 = ปริมาตรปิเปตต์ mL — ใช้วาดขีดหนาบนปิเปตต์ */
   ownValue: number | null;
   /** แถบนับถอยหลังปิดด่านที่ต้องแสดงเหนือหน้าแล็บ (ถ้ามี) */
-  banner?: ReactNode;
   onSubmitRequest: () => void;
   /** กด "เททิ้ง ทำใหม่" (ท้องน้ำเกินขีด หรือผู้เล่นเทสารละลายทิ้งเอง) */
   onDiscard: () => void;
@@ -47,7 +46,7 @@ export interface LabBenchProps {
 const pc = (y: number) => `${((y / 420) * 100).toFixed(2)}%`;
 
 export function LabBench(props: LabBenchProps) {
-  const { mission, lab, onUi, dispatch, title, subtitle, goal, own, ownValue, banner, onSubmitRequest, onDiscard, onExit, overlay } = props;
+  const { mission, lab, onUi, dispatch, title, subtitle, goal, own, ownValue, onSubmitRequest, onDiscard, onExit, overlay } = props;
   const ui: BenchUi = useMemo(() => readBenchUi(props.ui), [props.ui]);
   const drip = dripView(lab);
   const over = drip.over;
@@ -69,9 +68,9 @@ export function LabBench(props: LabBenchProps) {
 
   let body: ReactNode;
   if (view === "weigh") {
-    body = <WeighView key="weigh" {...{ header, banner, goalStrip, ui, lab, run, patchUi }} />;
+    body = <WeighView key="weigh" {...{ header, goalStrip, ui, lab, run, patchUi }} />;
   } else if (view === "drip") {
-    body = <DripScreen key="drip" {...{ header, banner, goalStrip, lab, over, drip, ui, run, patchUi, onDiscard, mission }} />;
+    body = <DripScreen key="drip" {...{ header, goalStrip, lab, over, drip, ui, run, patchUi, onDiscard, mission }} />;
   } else if (view === "pipette") {
     const base = ownValue ?? 10;
     const copy = pipetteCopy(mission === 4 ? 4 : 3, base, lab.vessel);
@@ -79,7 +78,6 @@ export function LabBench(props: LabBenchProps) {
       <PipetteView
         key="pip"
         header={header}
-        banner={banner}
         goal={goalStrip}
         base={base}
         markLabel={copy.markLabel}
@@ -97,7 +95,7 @@ export function LabBench(props: LabBenchProps) {
       />
     );
   } else {
-    body = <BenchSheetView key="bench" {...{ header, banner, goalStrip, mission, lab, ui, run, patchUi, onDiscard, note, onSubmitRequest }} />;
+    body = <BenchSheetView key="bench" {...{ header, goalStrip, mission, lab, ui, run, patchUi, onDiscard, note, onSubmitRequest }} />;
   }
 
   return (
@@ -111,7 +109,6 @@ export function LabBench(props: LabBenchProps) {
 // ───────── โต๊ะอุปกรณ์ + แผ่นการกระทำ ─────────
 function BenchSheetView({
   header,
-  banner,
   goalStrip,
   mission,
   lab,
@@ -123,7 +120,6 @@ function BenchSheetView({
   onSubmitRequest,
 }: {
   header: ReactNode;
-  banner?: ReactNode;
   goalStrip: ReactNode;
   mission: 2 | 3 | 4;
   lab: LabState;
@@ -171,7 +167,6 @@ function BenchSheetView({
   return (
     <>
       {header}
-      {banner}
       {goalStrip}
       <SceneView scene={scene} onObj={pick} selected={ui.selected} testId="bench-scene" />
       {ui.waterOpen ? (
@@ -286,7 +281,6 @@ function BenchSheetView({
 // ───────── เครื่องชั่ง ─────────
 function WeighView({
   header,
-  banner,
   goalStrip,
   ui,
   lab,
@@ -294,7 +288,6 @@ function WeighView({
   patchUi,
 }: {
   header: ReactNode;
-  banner?: ReactNode;
   goalStrip: ReactNode;
   ui: BenchUi;
   lab: LabState;
@@ -326,7 +319,6 @@ function WeighView({
   return (
     <>
       {header}
-      {banner}
       {goalStrip}
       <SceneView scene={scene} style={{ ["--mass" as string]: gInBeaker + mass / 1000 } as CSSProperties} testId="weigh-scene">
         <div style={{ position: "absolute", left: lcd.left, top: lcd.top, width: lcd.width, height: lcd.height, display: "flex", alignItems: "center", justifyContent: "flex-end", paddingRight: "5%", gap: 4 }}>
@@ -377,7 +369,6 @@ function WeighView({
 // ───────── หยดปรับท้องน้ำ ─────────
 function DripScreen({
   header,
-  banner,
   goalStrip,
   lab,
   over,
@@ -389,7 +380,6 @@ function DripScreen({
   mission,
 }: {
   header: ReactNode;
-  banner?: ReactNode;
   goalStrip: ReactNode;
   lab: LabState;
   over: boolean;
@@ -406,7 +396,6 @@ function DripScreen({
   return (
     <>
       {header}
-      {banner}
       {goalStrip}
       <SceneView scene={scene} style={{ ["--lvl" as string]: `${drip.lvlPx.toFixed(1)}px` } as CSSProperties} testId="neck-scene">
         <span className="neck-lbl" style={{ left: 8, top: pc(M - 44), width: 86, textAlign: "right" }}>
