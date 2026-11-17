@@ -515,3 +515,20 @@ describe("ค่าเริ่มต้นกันพีค (งบข้อ�
     expect(h.count("validateSession")).toBe(3); // ไม่เก็บผลที่ไม่ใช่ ok
   });
 });
+
+describe("คำใบ้ (Dev 7b)", () => {
+  it("peekHint/openHint ส่งความคืบหน้าที่ค้างรอ throttle ให้ถึงเซิร์ฟเวอร์ก่อน แล้วส่งเฉพาะ (ด่าน, ครั้งที่, ระดับ) — ไม่ส่งสถานะแล็บ/ข้อ/ข้อความ", async () => {
+    const h = harness({ respond: (op) => (op === "openHint" || op === "peekHint" ? { kind: "none" } : op === "listMyHintOpens" ? [] : null) });
+    const s = session();
+    await h.store.saveAttempt(s, attempt(s, 2, 1, 1)); // ครั้งแรก ส่งทันที
+    await h.store.saveAttempt(s, attempt(s, 2, 1, 2)); // ค้างรอ throttle 5 วินาที
+    expect(h.count("saveAttempt")).toBe(1);
+    expect(await h.store.openHint(s, { mission: 2, attemptNo: 1 }, 2)).toEqual({ kind: "none" });
+    expect(h.calls.map((c) => c.op)).toEqual(["saveAttempt", "saveAttempt", "openHint"]);
+    expect(h.calls[2].args).toEqual([s, { mission: 2, attemptNo: 1 }, 2]);
+    await h.store.peekHint(s, { mission: 2, attemptNo: 1 });
+    expect(h.calls[3]).toMatchObject({ op: "peekHint", args: [s, { mission: 2, attemptNo: 1 }] });
+    expect(await h.store.listMyHintOpens(s)).toEqual([]);
+    expect(h.calls[4]).toMatchObject({ op: "listMyHintOpens", args: [s] });
+  });
+});

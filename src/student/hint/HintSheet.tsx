@@ -42,27 +42,24 @@ export function HintSheet({ mission, attemptNo, onClose, returnFocusTo }: { miss
     [store, session, mission, attemptNo],
   );
 
-  // เปิดแผ่น = อ่านสถานะ (ไม่หักคะแนน ไม่บันทึกอะไร)
-  const load = useCallback(
-    async (alive: () => boolean) => {
-      let next: State;
-      try {
-        next = await resolve(await store.peekHint(session, { mission, attemptNo }), false);
-      } catch {
-        next = { s: "error" };
-      }
-      if (alive()) setSt(next);
-    },
-    [store, session, mission, attemptNo, resolve],
-  );
+  // เปิดแผ่น = อ่านสถานะ (ไม่หักคะแนน ไม่บันทึกอะไร) — คืนสถานะให้ผู้เรียกตั้งเอง (ไม่ setState ในนี้)
+  const fetchState = useCallback(async (): Promise<State> => {
+    try {
+      return await resolve(await store.peekHint(session, { mission, attemptNo }), false);
+    } catch {
+      return { s: "error" };
+    }
+  }, [store, session, mission, attemptNo, resolve]);
 
   useEffect(() => {
     let on = true;
-    void load(() => on);
+    void fetchState().then((next) => {
+      if (on) setSt(next);
+    });
     return () => {
       on = false;
     };
-  }, [load]);
+  }, [fetchState]);
 
   useEffect(
     () => () => {
@@ -73,7 +70,7 @@ export function HintSheet({ mission, attemptNo, onClose, returnFocusTo }: { miss
 
   const retry = () => {
     setSt({ s: "loading" });
-    void load(() => true);
+    void fetchState().then(setSt);
   };
 
   const open = async (level: HintLevel) => {
