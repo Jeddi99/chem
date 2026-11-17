@@ -16,7 +16,7 @@
  */
 // (การจัดอันดับย้ายไป derive.ts)
 import type { Attempt, HintLevel, HintOpenRecord, MissionId, PlayerRef, RoomPhase } from "@/core";
-import { hintLevelsAt } from "@/core";
+import { hintLevelsForAttempt } from "@/core";
 import {
   CLOSING_COUNTDOWN_MS,
   PHASE_ORDER,
@@ -404,10 +404,14 @@ function hintContextOf(session: PlayerSession, ref: HintRef): { ctx: HintContext
   };
 }
 
-/** ติดระดับคำใบ้ ณ ครั้งที่ทำนั้น (เปิดในครั้งที่ ≤ k) ลงครั้งที่ทำ — ที่เก็บเขียนเอง ไม่เชื่อค่าที่ผู้เล่นส่งมา; ไม่มีการเปิดเลย = ไม่มีฟิลด์ */
-function withHintLevels(a: StoredAttempt, records: readonly HintOpenRecord[]): StoredAttempt {
+/**
+ * ติดระดับคำใบ้ลงครั้งที่ทำ — ที่เก็บเขียนเอง ไม่เชื่อค่าที่ผู้เล่นส่งมา; ไม่มีการเปิดเลย = ไม่มีฟิลด์
+ * กติกาเดียวกับเซิร์ฟเวอร์ (hintLevelsForAttempt): ทุกคำใบ้ของด่านที่เปิดก่อนครั้งนี้ปิดนับ ไม่ว่าเลขครั้ง
+ * closingAtMs = เวลาของที่เก็บตอนครั้งนี้เพิ่งปิด (ใช้แทน endedAtMs ที่ผู้เล่นส่งมา)
+ */
+function withHintLevels(a: StoredAttempt, records: readonly HintOpenRecord[], closingAtMs?: number): StoredAttempt {
   const out = structuredClone(a);
-  const levels = hintLevelsAt(records, a.mission, a.attemptNo);
+  const levels = hintLevelsForAttempt(records, { mission: a.mission, attemptNo: a.attemptNo, inProgress: a.inProgress, endedAtMs: closingAtMs ?? a.endedAtMs });
   if (Object.keys(levels).length > 0) out.hintLevels = levels;
   else delete out.hintLevels;
   return out;
@@ -649,7 +653,16 @@ export const mockStore: GameStore = {
     const prev = getRecord<StoredAttempt>("attempt", attempt.id);
     // ด่านที่ครูปิดแล้ว ห้ามเขียนทับสถานะ "ไม่เสร็จ"/ผลเดิม
     if (room.closedMissions.includes(attempt.mission) && (!prev || !prev.inProgress)) return;
-    putRecord("attempt", attempt.id, withHintLevels(attempt, hintRecordsOf(session.roomId, session.studentNumber)));
+    // ครั้งที่ปิดแล้วถูกตรึงระดับคำใบ้ไว้ตอนปิด (คำใบ้ที่เปิดทีหลังไม่ย้อนมาหัก); ครั้งที่เพิ่งปิดตอนนี้ = ทุกคำใบ้ของด่านที่เปิดมาจนถึงเวลานี้ นับไม่ว่าเลขครั้ง
+    const records = hintRecordsOf(session.roomId, session.studentNumber);
+    if (prev && !prev.inProgress) {
+      const frozen = structuredClone(attempt);
+      if (prev.hintLevels) frozen.hintLevels = structuredClone(prev.hintLevels);
+      else delete frozen.hintLevels;
+      putRecord("attempt", attempt.id, frozen);
+      return;
+    }
+    putRecord("attempt", attempt.id, withHintLevels(attempt, records, attempt.inProgress ? undefined : Date.now()));
   },
 
   async peekHint(session, ref): Promise<HintReply> {

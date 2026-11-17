@@ -412,6 +412,71 @@ describe.skipIf(!BASE_URL)("คำใบ้ฝั่งเซิร์ฟเว�
   });
 
   // ───────── ผ่านตัวส่งคำสั่ง (ใช้ตอน HTTP) ─────────
+  // ───────── QA 7d H1: เลขครั้งที่ทำที่ผู้เล่นเลือกเองเลี่ยงการหักไม่ได้ ─────────
+  describe("ปลอมลำดับครั้งที่ทำเพื่อเลี่ยงการหักคำใบ้ไม่ได้ (H1)", () => {
+    const score2 = async (s: PlayerSession) => (await store.getStandings(s)).byMission[2]?.score;
+
+    it("control: เปิดคำใบ้ระดับ 3 ในครั้งที่ 1 แล้วปิดครั้งที่ 1 ด้วยคำตอบถูก → 97", async () => {
+      const room = await newRoomAt("mission-2");
+      const s = await join(room, 1);
+      await store.saveAttempt(s, attemptOf(s, 2, 1, missingRinse(), calc2(), true));
+      for (const l of [1, 2, 3] as const) expect((await store.openHint(s, ref(2, 1), l)).kind).toBe("row");
+      await store.saveAttempt(s, attemptOf(s, 2, 1, s2Actions(), calc2(), false));
+      expect(await score2(s)).toBe(97);
+    });
+
+    it("A: ครั้งที่ 1 และ 2 ค้าง → เปิดระดับ 1-3 ผ่านครั้งที่ 2 → ปิดครั้งที่ 1 ด้วยคำตอบถูก → ถูกหัก (97 ไม่ใช่ 100) ทั้งอันดับและสแนปช็อตครู", async () => {
+      const room = await newRoomAt("mission-2");
+      const s = await join(room, 2);
+      const honest = await join(room, 3);
+      await store.saveAttempt(honest, attemptOf(honest, 2, 1, missingRinse(), calc2(), true));
+      for (const l of [1, 2, 3] as const) await store.openHint(honest, ref(2, 1), l);
+      await store.saveAttempt(honest, attemptOf(honest, 2, 1, s2Actions(), calc2(), false));
+
+      await store.saveAttempt(s, attemptOf(s, 2, 1, missingRinse(), calc2(), true));
+      await store.saveAttempt(s, attemptOf(s, 2, 2, missingRinse(), calc2(), true));
+      for (const l of [1, 2, 3] as const) expect((await store.openHint(s, ref(2, 2), l)).kind).toBe("row");
+      // เปิดผ่านครั้งที่ 1 (ที่ค้างอยู่) ก็เห็นระดับเดิม ไม่เปิดซ้ำ ไม่เกิดแถวซ้ำ
+      expect(await store.openHint(s, ref(2, 1), 3)).toMatchObject({ kind: "row", level: 3 });
+      expect((await hintRows(room.id, 2)).length).toBe(3);
+      await store.saveAttempt(s, attemptOf(s, 2, 1, s2Actions(), calc2(), false));
+
+      const mine = await store.listMyAttempts(s);
+      expect(mine.find((a) => a.attemptNo === 1)?.hintLevels).toEqual({ "s2.rinseBeaker": 3 });
+      expect(await score2(s)).toBe(97);
+      const snap = await store.teacher.getSnapshot(room.id);
+      expect(snap?.attempts.find((a) => a.player.studentNumber === 2 && a.attemptNo === 1)?.hintLevels).toEqual({ "s2.rinseBeaker": 3 });
+      // ผู้ปลอมไม่แซงคนซื่อตรงที่ได้คะแนนเท่ากัน (เสมอ 97 เท่ากัน ไม่ใช่ 100 เหนือกว่า)
+      expect(await score2(honest)).toBe(97);
+    });
+
+    it("B: เริ่มที่ครั้งที่ 50 เปิดระดับ 3 แล้วส่งครั้งที่ 1 ใหม่ที่ถูกทั้งหมดทีเดียว → ถูกหัก (97)", async () => {
+      const room = await newRoomAt("mission-2");
+      const s = await join(room, 4);
+      await store.saveAttempt(s, attemptOf(s, 2, 50, missingRinse(), calc2(), true));
+      for (const l of [1, 2, 3] as const) expect((await store.openHint(s, ref(2, 50), l)).kind).toBe("row");
+      await store.saveAttempt(s, attemptOf(s, 2, 1, s2Actions(), calc2(), false));
+      expect(await score2(s)).toBe(97);
+      const a1 = (await store.listMyAttempts(s)).find((a) => a.attemptNo === 1);
+      expect(a1?.hintLevels).toEqual({ "s2.rinseBeaker": 3 });
+    });
+
+    it("ปกติไม่เปลี่ยน: ครั้งที่ปิดก่อนเปิดคำใบ้ไม่ถูกหักย้อนหลัง (ครั้งที่ 1 = 100, ครั้งที่ 2 ติดระดับ) · ครั้งที่ทำใหม่ยังสะสม", async () => {
+      const room = await newRoomAt("mission-2");
+      const s = await join(room, 5);
+      await store.saveAttempt(s, attemptOf(s, 2, 1, s2Actions(), calc2(), false)); // ครั้งที่ 1 ปิดก่อน ไม่ได้เปิดคำใบ้ = 100
+      await store.saveAttempt(s, attemptOf(s, 2, 2, missingRinse(), calc2(), true));
+      await store.openHint(s, ref(2, 2), 1);
+      await store.openHint(s, ref(2, 2), 2);
+      await store.saveAttempt(s, attemptOf(s, 2, 1, s2Actions(), calc2(), false)); // บันทึกซ้ำของครั้งที่ปิดแล้ว (ui) ไม่ทำให้ถูกหัก
+      await store.saveAttempt(s, attemptOf(s, 2, 2, s2Actions(), calc2(), false));
+      const byNo = new Map((await store.listMyAttempts(s)).map((a) => [a.attemptNo, a]));
+      expect(byNo.get(1)?.hintLevels).toBeUndefined();
+      expect(byNo.get(2)?.hintLevels).toEqual({ "s2.rinseBeaker": 2 });
+      expect(await score2(s)).toBe(100); // ครั้งที่ดีที่สุด = ครั้งที่ 1 ที่ปิดก่อนเปิดคำใบ้
+    });
+  });
+
   describe("dispatchPlayer", () => {
     it("peekHint / openHint / listMyHintOpens ส่งผ่าน dispatch ได้ ค่าผิดรูปแบบ → BadRequestError ไม่ใช่ 500", async () => {
       const room = await newRoomAt("mission-2");

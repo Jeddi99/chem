@@ -129,6 +129,36 @@ export function hintLevelsAt(records: readonly HintOpenRecord[], mission: Missio
   return out;
 }
 
+/** ฟิลด์ของครั้งที่ทำ (Attempt/StoredAttempt) ที่ใช้ตัดสินว่าบันทึกการเปิดคำใบ้ไหนนับกับครั้งนี้ — inProgress ไม่ระบุ = ยังไม่จบเมื่อ endedAtMs เป็น null */
+export interface HintAttemptView {
+  mission: MissionId;
+  attemptNo: number;
+  endedAtMs?: number | null;
+  inProgress?: boolean;
+}
+
+/**
+ * ระดับคำใบ้สูงสุดต่อข้อที่ "หักกับครั้งที่ทำนี้" = ทุกคำใบ้ของด่านนี้ที่เปิดก่อน/ขณะครั้งนี้ปิด (ADR 0003) นับเมื่อข้อใดข้อหนึ่งเป็นจริง
+ *  1) เปิดในครั้งที่ทำ ≤ ครั้งนี้ (สะสมข้ามครั้ง รวมครั้งที่จบเป็น "ทำใหม่")
+ *  2) ครั้งนี้ยังไม่จบ (จะจบหลังคำใบ้ทั้งหมดที่เปิดไว้แล้ว)
+ *  3) เปิดก่อนหรือพร้อมเวลาที่ครั้งนี้ปิด (endedAtMs ของเซิร์ฟเวอร์) — กันการเปิดคำใบ้ผ่านครั้งอื่นที่เลขมากกว่า/ค้างอยู่
+ *     แล้วค่อยปิดครั้งที่เลขน้อยกว่า (ลำดับครั้งที่ผู้เล่นเลือกเองจึงเลี่ยงการหักไม่ได้)
+ * คำใบ้ที่เปิดหลังครั้งนี้ปิดแล้ว (และเป็นครั้งที่เลขมากกว่า) ไม่ย้อนมาหักครั้งที่ปิดแล้ว
+ * ลำดับปกติ (ครั้ง n+1 เริ่มหลังครั้ง n ปิด) ให้ผลเท่ากับ hintLevelsAt(records, mission, n) ทุกกรณี
+ */
+export function hintLevelsForAttempt(records: readonly HintOpenRecord[], a: HintAttemptView): HintLevels {
+  const open = a.inProgress ?? (a.endedAtMs === null || a.endedAtMs === undefined);
+  const endedAt = a.endedAtMs ?? null;
+  const out: Record<string, HintLevel> = {};
+  for (const rec of records) {
+    if (rec.mission !== a.mission) continue;
+    if (!(open || rec.attemptNo <= a.attemptNo || (endedAt !== null && rec.atMs <= endedAt))) continue;
+    if (!isHintRowId(a.mission, rec.rowId) || !isHintLevel(rec.level)) continue;
+    if (!out[rec.rowId] || rec.level > out[rec.rowId]) out[rec.rowId] = rec.level;
+  }
+  return out;
+}
+
 /** ครั้งที่ทำแรกสุดที่เปิดคำใบ้ข้อนี้ (ระดับใดก็ได้) null = ไม่เคยเปิด */
 export function firstOpenedAttemptNo(records: readonly HintOpenRecord[], mission: MissionId, rowId: string): number | null {
   let first: number | null = null;

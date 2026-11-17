@@ -273,3 +273,47 @@ describe("ขอไม่ได้ / แยกขอบเขต", () => {
     expect(keys()).toEqual([]);
   });
 });
+
+describe("ลำดับครั้งที่ทำที่ผู้เล่นเลือกเองเลี่ยงการหักคำใบ้ไม่ได้ (QA 7d H1 — mock ใช้กติกาเดียวกับเซิร์ฟเวอร์)", () => {
+  const ref = (attemptNo: number) => ({ mission: 2 as const, attemptNo });
+
+  it("A: ครั้งที่ 1 และ 2 ค้าง → เปิดคำใบ้ผ่านครั้งที่ 2 → ปิดครั้งที่ 1 ด้วยคำตอบถูก → ครั้งที่ 1 ติดระดับคำใบ้ (คะแนนด่านต่ำกว่า 100)", async () => {
+    const { session } = await join();
+    await putAttempt(session, 2, 1, { calc: calc2(2.3), actions: LACKING_FUNNEL });
+    await putAttempt(session, 2, 2, { calc: calc2(2.3), actions: LACKING_FUNNEL });
+    for (const l of [1, 2, 3] as const) expect((await store.openHint(session, ref(2), l)).kind).toBe("row");
+    // ผู้เล่นปลอมเลขครั้งในคำขอเปิดซ้ำผ่านครั้งที่ 1 ก็เห็นระดับที่เปิดแล้ว ไม่เสียเพิ่ม ไม่ข้ามระดับ
+    expect(await store.openHint(session, ref(1), 3)).toMatchObject({ kind: "row", level: 3 });
+    expect((await store.listMyHintOpens(session)).length).toBe(3);
+    const perfect = perfectRun(2);
+    await putAttempt(session, 2, 1, { calc: perfect.calc, actions: perfect.actions, inProgress: false });
+    const mine = await store.listMyAttempts(session);
+    const a1 = mine.find((a) => a.attemptNo === 1)!;
+    expect(a1.inProgress).toBe(false);
+    expect(Object.keys(a1.hintLevels ?? {}).length).toBe(1);
+    expect(Object.values(a1.hintLevels ?? {})).toEqual([3]);
+  });
+
+  it("B: เริ่มที่ครั้งที่ 50 เปิดคำใบ้ แล้วส่งครั้งที่ 1 ที่ถูกทั้งหมดทีเดียว → ถูกหัก", async () => {
+    const { session } = await join();
+    await putAttempt(session, 2, 50, { calc: calc2(2.3), actions: LACKING_FUNNEL });
+    await store.openHint(session, ref(50), 1);
+    const perfect = perfectRun(2);
+    await putAttempt(session, 2, 1, { calc: perfect.calc, actions: perfect.actions, inProgress: false });
+    const a1 = (await store.listMyAttempts(session)).find((a) => a.attemptNo === 1)!;
+    expect(Object.values(a1.hintLevels ?? {})).toEqual([1]);
+  });
+
+  it("ปกติไม่เปลี่ยน: ครั้งที่ปิดแล้วไม่ถูกหักย้อนหลังจากคำใบ้ที่เปิดในครั้งหลัง แม้บันทึกซ้ำ (เช่น สถานะหน้าจอ)", async () => {
+    const { session } = await join();
+    await putAttempt(session, 2, 1, { calc: calc2(2.3), actions: LACKING_FUNNEL });
+    const perfect = perfectRun(2);
+    await putAttempt(session, 2, 1, { calc: perfect.calc, actions: perfect.actions, inProgress: false });
+    await putAttempt(session, 2, 2, { calc: calc2(2.3), actions: LACKING_FUNNEL });
+    await store.openHint(session, ref(2), 1);
+    await putAttempt(session, 2, 1, { calc: perfect.calc, actions: perfect.actions, inProgress: false }); // บันทึกครั้งที่ 1 ซ้ำหลังเปิดคำใบ้ในครั้งที่ 2
+    const mine = await store.listMyAttempts(session);
+    expect(mine.find((a) => a.attemptNo === 1)?.hintLevels).toBeUndefined();
+    expect(Object.values(mine.find((a) => a.attemptNo === 2)?.hintLevels ?? {})).toEqual([1]);
+  });
+});

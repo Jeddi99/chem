@@ -11,6 +11,7 @@ import {
   hintDeductPct,
   hintLevelOf,
   hintLevelsAt,
+  hintLevelsForAttempt,
   hintMultiplier,
   isHintRowId,
   lackingRowIds,
@@ -465,5 +466,45 @@ describe("ระบบเลือกข้อให้คำใบ้ (ข้�
   it("ข้อมูลแปลก (actions ไม่ใช่ array / calc เสีย) ไม่ทำให้ล้ม", () => {
     expect(pickHintRowId({ mission: 2, calc: { steps: [{ chain: null as never, answer: Number.NaN }] }, actions: undefined as never })).toBe("s2.factors");
     expect(pickHintRowId({ mission: 3, calc: {} as never, actions: [] })).toBe("s3.moles");
+  });
+});
+
+describe("hintLevelsForAttempt — ระดับคำใบ้ที่หักกับครั้งที่ทำ ไม่ขึ้นกับเลขครั้งที่ผู้เล่นเลือก (QA 7d H1)", () => {
+  const rec = (rowId: string, level: HintLevel, attemptNo: number, atMs: number, mission: MissionId = 2): HintOpenRecord => ({ mission, rowId, level, attemptNo, atMs });
+
+  it("ลำดับปกติ: ให้ผลเท่ากับ hintLevelsAt(…, k) ทุกครั้งที่ปิดแล้ว (คำใบ้ที่เปิดทีหลังไม่ย้อนหักครั้งที่ปิดแล้ว)", () => {
+    // ครั้ง 1 เปิด 1-2 แล้วปิดที่ 1500 · ครั้ง 2 เริ่มหลังนั้น เปิดข้อใหม่ที่ 2100 และปิดที่ 2500 · ครั้ง 3 เปิดระดับ 3 ที่ 3100 ยังไม่จบ
+    const records = [rec("s2.rinseBeaker", 1, 1, 1001), rec("s2.rinseBeaker", 2, 1, 1002), rec("s2.weigh", 1, 2, 2100), rec("s2.rinseBeaker", 3, 3, 3100)];
+    const a1 = { mission: 2 as const, attemptNo: 1, endedAtMs: 1500, inProgress: false };
+    const a2 = { mission: 2 as const, attemptNo: 2, endedAtMs: 2500, inProgress: false };
+    expect(hintLevelsForAttempt(records, a1)).toEqual(hintLevelsAt(records, 2, 1));
+    expect(hintLevelsForAttempt(records, a2)).toEqual(hintLevelsAt(records, 2, 2));
+    expect(hintLevelsForAttempt(records, a1)).toEqual({ "s2.rinseBeaker": 2 });
+    expect(hintLevelsForAttempt(records, { mission: 2, attemptNo: 3, endedAtMs: null, inProgress: true })).toEqual({ "s2.rinseBeaker": 3, "s2.weigh": 1 });
+  });
+
+  it("A: เปิดผ่านครั้งที่ 2 (ค้าง) ก่อนปิดครั้งที่ 1 → ครั้งที่ 1 ถูกหักด้วย (เปิดก่อนครั้งนั้นปิด)", () => {
+    const records = [rec("s2.rinseBeaker", 1, 2, 2000), rec("s2.rinseBeaker", 2, 2, 2001), rec("s2.rinseBeaker", 3, 2, 2002)];
+    expect(hintLevelsAt(records, 2, 1)).toEqual({}); // กติกาเดิมตามเลขครั้งอย่างเดียว = ช่องโหว่
+    expect(hintLevelsForAttempt(records, { mission: 2, attemptNo: 1, endedAtMs: 2500, inProgress: false })).toEqual({ "s2.rinseBeaker": 3 });
+  });
+
+  it("B: เปิดผ่านครั้งที่ 50 แล้วปิดครั้งที่ 1 ภายหลัง → ถูกหัก · ถ้าครั้งที่ 1 ปิดก่อนเปิดคำใบ้ → ไม่ถูกหัก", () => {
+    const records = [rec("s2.rinseBeaker", 1, 50, 5000)];
+    expect(hintLevelsForAttempt(records, { mission: 2, attemptNo: 1, endedAtMs: 5100, inProgress: false })).toEqual({ "s2.rinseBeaker": 1 });
+    expect(hintLevelsForAttempt(records, { mission: 2, attemptNo: 1, endedAtMs: 4900, inProgress: false })).toEqual({});
+    expect(hintLevelsForAttempt(records, { mission: 2, attemptNo: 1, endedAtMs: 5000, inProgress: false })).toEqual({ "s2.rinseBeaker": 1 }); // เวลาเท่ากัน = นับ (ฝั่งปลอดภัย)
+  });
+
+  it("ครั้งที่ยังไม่จบนับทุกการเปิดของด่าน · ไม่ระบุ inProgress ถือว่ายังไม่จบเมื่อ endedAtMs เป็น null · ปิดแล้วแต่ไม่มีเวลาปิด = ใช้เลขครั้งอย่างเดียว", () => {
+    const records = [rec("s2.weigh", 2, 7, 100), rec("s2.weigh", 1, 7, 99)];
+    expect(hintLevelsForAttempt(records, { mission: 2, attemptNo: 1, inProgress: true })).toEqual({ "s2.weigh": 2 });
+    expect(hintLevelsForAttempt(records, { mission: 2, attemptNo: 1, endedAtMs: null })).toEqual({ "s2.weigh": 2 });
+    expect(hintLevelsForAttempt(records, { mission: 2, attemptNo: 1, endedAtMs: null, inProgress: false })).toEqual({});
+  });
+
+  it("ด่านอื่น/ข้อแปลก/ระดับแปลกไม่ปน", () => {
+    const records = [rec("s3.swirl", 1, 1, 10, 3), rec("s9.x", 1, 1, 10), rec("s2.weigh", 4 as HintLevel, 1, 10), rec("s2.weigh", 1, 1, 10)];
+    expect(hintLevelsForAttempt(records, { mission: 2, attemptNo: 1, endedAtMs: 20, inProgress: false })).toEqual({ "s2.weigh": 1 });
   });
 });

@@ -4,7 +4,7 @@
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { hintLevelsAt } from "@/core";
+import { hintLevelsForAttempt } from "@/core";
 import type { HintOpenRecord } from "@/core";
 import type { GameStore, PlayerSession, RoomState, Standings, StoredAttempt } from "@/store";
 import { clearSession } from "@/store";
@@ -44,9 +44,9 @@ export function useStudent(): StudentCtx {
   return v;
 }
 
-/** ติด hintLevels ของครั้งที่ทำนั้นจากบันทึกการเปิดคำใบ้ (ฟังก์ชันเดียวกับที่ที่เก็บใช้ติดตอนบันทึก) — ไม่มีการเปิดเลย = คืนครั้งที่ทำเดิม */
+/** ติด hintLevels ของครั้งที่ทำนั้นจากบันทึกการเปิดคำใบ้ (กติกาเดียวกับที่เก็บ/เซิร์ฟเวอร์: hintLevelsForAttempt) — ไม่มีการเปิดเลย = คืนครั้งที่ทำเดิม */
 function withHintLevels(a: StoredAttempt, records: readonly HintOpenRecord[]): StoredAttempt {
-  const levels = hintLevelsAt(records, a.mission, a.attemptNo);
+  const levels = hintLevelsForAttempt(records, a);
   return Object.keys(levels).length === 0 ? a : { ...a, hintLevels: levels };
 }
 

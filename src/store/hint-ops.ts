@@ -24,7 +24,8 @@ export interface HintContext {
 }
 
 function rowReply(ctx: NonNullable<HintContext["attempt"]>, records: readonly HintOpenRecord[], rowId: string): HintReply {
-  const level = hintLevelOf(hintLevelsAt(records, ctx.mission, ctx.attemptNo), rowId);
+  // ครั้งที่ขอคำใบ้ต้องยังไม่จบ → นับทุกการเปิดของด่าน ไม่ขึ้นกับเลขครั้ง (เปิดผ่านครั้งอื่นก็ต้องเห็น)
+  const level = hintLevelOf(hintLevelsAt(records, ctx.mission), rowId);
   const texts: string[] = [];
   for (let l = 1; l <= level; l++) {
     const t = hintTextOf(rowId, l as HintLevel);
@@ -56,7 +57,7 @@ export function openHint(ctx: HintContext, level: unknown, nowMs: number): { rep
   const p = pickRow(ctx);
   if (p === "none") return { reply: { kind: "none" }, record: null };
   if (p === "unavailable") return { reply: { kind: "unavailable" }, record: null };
-  const levels = hintLevelsAt(ctx.records, p.attempt.mission, p.attempt.attemptNo);
+  const levels = hintLevelsAt(ctx.records, p.attempt.mission); // ทุกการเปิดของด่านนี้ ไม่ขึ้นกับเลขครั้ง → ไม่เปิดซ้ำ/ไม่ข้ามระดับ
   if (!isHintLevel(level) || !canOpenHintLevel(levels, p.rowId, level)) return { reply: { kind: "refused" }, record: null };
   if (level <= hintLevelOf(levels, p.rowId)) return { reply: rowReply(p.attempt, ctx.records, p.rowId), record: null }; // อ่านซ้ำ ไม่เสียเพิ่ม
   const record: HintOpenRecord = { mission: p.attempt.mission, rowId: p.rowId, level, attemptNo: p.attempt.attemptNo, atMs: nowMs };

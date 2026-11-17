@@ -7,7 +7,7 @@
  * ยังไม่ได้ทดสอบกับ Supabase จริง — ทดสอบกับ PostgreSQL ในเครื่อง (src/server/pg-store.integration.test.ts)
  */
 import { createHash } from "node:crypto";
-import { hintLevelsAt, scoreAttempt } from "@/core";
+import { hintLevelsForAttempt, scoreAttempt } from "@/core";
 import type { Attempt, AttemptResult, AttemptStatus, HintLevel, HintOpenRecord, MissionId, PlayerRef, RoomPhase } from "@/core";
 import { computeProjectorState, computeStandings } from "@/store/derive";
 import { openHint as openHintOp, peekHint as peekHintOp } from "@/store/hint-ops";
@@ -153,7 +153,8 @@ const HINT_COLS = "student_number, mission, row_id, level, attempt_no, opened_at
 const toHintRecord = (r: HintRow): HintOpenRecord => ({ mission: r.mission as MissionId, rowId: r.row_id, level: r.level as HintLevel, attemptNo: r.attempt_no, atMs: Number(r.opened_at_ms) });
 
 /**
- * ติด hintLevels ลงทุกครั้งที่ทำจาก hint_opens ของเซิร์ฟเวอร์เอง (ระดับสูงสุดต่อข้อสะสมถึงครั้งที่ทำนั้น ด่านเดียวกัน)
+ * ติด hintLevels ลงทุกครั้งที่ทำจาก hint_opens ของเซิร์ฟเวอร์เอง (ระดับสูงสุดต่อข้อของด่านเดียวกันที่เปิดก่อนครั้งนั้นปิด — hintLevelsForAttempt
+ * ไม่ขึ้นกับเลขครั้งที่ผู้เล่นเลือกเอง: เปิดผ่านครั้งอื่นแล้วปิดครั้งนี้ก็ถูกหัก)
  * คะแนนด่านหลังหักคิดจากค่านี้เท่านั้น — ตาราง attempts ไม่มีคอลัมน์ระดับคำใบ้ และ saveAttempt ไม่อ่านระดับคำใบ้จาก client เลย
  */
 export function stampHintLevels<T extends Attempt>(attempts: readonly T[], rows: readonly HintRow[]): T[] {
@@ -167,7 +168,7 @@ export function stampHintLevels<T extends Attempt>(attempts: readonly T[], rows:
   return attempts.map((a) => {
     const recs = byPlayer.get(a.player.studentNumber);
     if (!recs) return a;
-    const levels = hintLevelsAt(recs, a.mission, a.attemptNo);
+    const levels = hintLevelsForAttempt(recs, { mission: a.mission, attemptNo: a.attemptNo, endedAtMs: a.endedAtMs, inProgress: (a as { inProgress?: boolean }).inProgress });
     return Object.keys(levels).length > 0 ? { ...a, hintLevels: levels } : a;
   });
 }
