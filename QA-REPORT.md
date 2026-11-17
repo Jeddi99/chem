@@ -351,3 +351,47 @@
 
 ## ไฟล์ที่ QA เพิ่ม (`evidence/qa-dev5/`)
 - `qa-probe.mjs` (6 ผู้เล่น 6 หน้า ครูปิดจริง), `qa-drip-scroll.mjs` (วินิจฉัย L1), ภาพ `qa-closing-*`, `qa-after-*`, `closing-*` (จาก dev5-closing-bar ของรอบ QA), `logs/*`
+
+# QA — Dev 6: ปุ่ม "กลับไปหน้าแรก" ที่หน้าจบเกม + หน้าต่างยืนยัน (การ์ด t_2a97d27d, รอบ 1, lens: artifact + execution)
+
+ผู้ตรวจ: มะลิ·QA · ตรวจในเครื่องเท่านั้น ไม่ใช่สิทธิ์ push/deploy · **ไม่ได้แก้โค้ด** (เพิ่มเฉพาะ `evidence/qa-dev6/` + ส่วนนี้) · candidate: โค้ด `12af533` / HEAD `018d29c` (ฐาน `08ba7ad`) · UX ถูกข้ามตามเหตุผล CTO ในการ์ด (เจ้าของสั่งเองและตอบรายละเอียด ใช้ `ConfirmSheet` เดิม)
+
+## ผลตัดสิน: ✅ ผ่าน — ครบเกณฑ์การ์ดทุกข้อ ไม่มี Critical/High/Medium · มี Low 2 ข้อ + เรื่องให้เจ้าของตัดสิน 1 ข้อ (ชื่อหัวหน้าต่างที่ Dev ตั้งเอง)
+
+## อ่าน diff เอง (`git diff 08ba7ad 12af533`, 7 ไฟล์ src + e2e ใหม่) ก่อนอ่านสรุปของ Dev
+- `FinishScreen.tsx`: ปุ่มหลัก `finish-answers` (`act primary`) คงเดิม; ปุ่มรอง `finish-leave` (`act wide`, `MID_BTN_STYLE`) อยู่ถัดลงมาใน grid เดียวกัน · state `leaving` อยู่ในหน้านี้หน้าเดียว · เปิดแล้ว `.col` เป็น `inert` (React 19 รองรับ prop boolean) และ `useOverlayLock(rootRef, leaving, true)` เลื่อนขึ้นบน/คืนตำแหน่งตอนปิด · `onGo={leave}` = `clearSession()` + `onLeave()` ของ context เดิม (ทางเดียวกับห้องถูกลบ/ครูปลดล็อก) → **ไม่มี method ใหม่ใน GameStore** จึงไม่มีเรื่อง mock/Supabase แยกฝั่ง
+- `clearSession()` (`store/client-session.ts:58`) ล้างเฉพาะ `rec.session` และ `rec.flags` ของ `chemcraft:device:<name>` — `token` คงอยู่ (การจองเลขที่ไม่ถูกปลด) · `flags` มีแค่ `late:<room>:<number>` (ธงรับทราบเข้าสาย) ล้างได้ไม่กระทบข้อมูลคะแนน · ไม่แตะที่เก็บ mock/PG
+- `ConfirmSheet` (`lab/parts.tsx`): prop ใหม่ทั้งหมดมีค่าเริ่มต้นเท่าของเดิม (`label="ยืนยันส่งผล"`, `testId="confirm-sheet"`, `goTestId="confirm-go"`, `modal=false`) → หน้าต่างยืนยันส่งผลของแล็บไม่เปลี่ยน (vitest assert + dev5-closing-bar ผ่าน) · `useModalDialog` (`modal-dialog.ts` ใหม่): โฟกัสแรกที่ `[data-autofocus]` = "อยู่ต่อ", Tab/Shift+Tab วนรอบด้วย `nextTabTarget`, Esc (capture) → `onStay`, cleanup คืนโฟกัสให้ `returnFocusTo` (ปุ่มเปิด) — cleanup ของ `useEffect` รันหลัง DOM ถอด `inert` แล้ว จึงคืนโฟกัสได้ (ยืนยันจริงใน e2e + probe)
+- `StudentApp.onLeave` ตัด `?pin=` ด้วย `urlWithoutPin` (`history.replaceState`) ก่อนกลับหน้า join — ใช้ร่วมกับทางออกเดิม (ห้องถูกลบ/ปลดล็อก) ซึ่งเป็นผลข้างเคียงที่สมเหตุผล (ลิงก์ QR ไม่เติม PIN ห้องเก่าเอง)
+- ข้อความ `LEAVE_ROOM.detail`/ปุ่ม ตรงคำสั่งเจ้าของตามตัวอักษร (vitest `leave-room.test.ts` เทียบ string ตรง) · `title` "ออกจากห้องเกมนี้ใช่ไหม" Dev ตั้งเอง (เจ้าของไม่ได้ให้) — ดู ⚪ ข้อ O1
+- ปุ่มมีเฉพาะหน้าจบเกม: vitest สแกน src ว่า `finish-leave`/`LEAVE_ROOM`/`modal` ใช้ที่ FinishScreen ที่เดียว + e2e/probe ตรวจหน้าจริง (รอครู, สอบ, ผลด่าน 1, เฉลย, between/Builder ด่าน 2, ผู้เล่นที่ไม่เล่น)
+- diffstat: ไม่แตะ `src/server`, `supabase`, หน้าครู/จอโปรเจกเตอร์, SQL, `design/ docs/ handoffs/` · ไม่ push · พอร์ต 3210 ไม่ถูกแตะ
+
+## คำสั่งที่รันเองและผลจริง (HEAD 018d29c, next dev :3100 โหมด mock `TEACHER_CODE=chem-demo-2026` · log ใน `evidence/qa-dev6/logs/`)
+| คำสั่ง | ผล | log |
+|---|---|---|
+| `npx eslint .` | 0 errors / 1 warning เดิม (`evidence/qa-dev5/qa-probe.mjs` ไม่ใช่ของ Dev 6) exit 0 | `lint.log` |
+| `npx tsc --noEmit` | exit 0 | `tsc.log` |
+| `npx vitest run` (ไม่มี PG) | **760 ผ่าน / 90 ข้าม** (33 ไฟล์ + 1 ข้าม) รวม `leave-room.test.ts` 10 ข้อ | `vitest.log` |
+| `npm run build` | exit 0 (check:client-bundle ผ่าน) | — (รันแล้ว ผลใน terminal) |
+| `node e2e/dev6-leave.mjs 320 700` (ของ Dev, ถ่ายภาพใหม่ลง `evidence/qa-dev6/`) | **ผ่านทุกขั้น 15/15** — หน้าจบเกมสูง 835/700 เลื่อน 135 px คืนตำแหน่งจริง · หน้าต่างสูง 190 px ไม่ล้น · อยู่ต่อ/Esc ไม่เปลี่ยนอะไร โฟกัสกลับปุ่ม · ยืนยัน → PIN, session null token เดิม, ที่เก็บเหมือนเดิมทุกไบต์, รีเฟรชยังอยู่ PIN · Export .xlsx จริง: เลขที่ 14 ยังอยู่ (8 ช่องคะแนนด่าน 1, 4 แถวครั้งที่ทำ) · ?pin= ถูกตัด | `e2e-dev6-leave-320x700.log` |
+| `node e2e/full-route.mjs 360 800` | 19/19 ผ่านทุกขั้น (ถดถอยทั้งเส้นทาง รวมหน้าจบเกม 2 แบบ + เฉลย) | `e2e-full-route-360x800.log` |
+| `node e2e/dev5-closing-bar.mjs 360 800` (ถดถอย ConfirmSheet ค่าเริ่มต้น + แถบปิดด่าน) | รอบ 1 **ไม่ผ่าน 1 ขั้น** (ตัวเลขของ B เพิ่มขึ้น 1 ตัวอย่างคร่อมตอน B รีเฟรช) · รอบ 2 **ผ่าน 11/11** — ดู L2 (flake ของเทสต์เดิม ไม่ใช่โค้ด Dev 6) · ทั้งสองรอบ: หน้าต่างยืนยันส่งผลของด่าน 3 (ConfirmSheet ค่าเริ่มต้น) ทำงานเดิม A ส่งทัน = completed | `e2e-dev5-closing-bar-360x800.log`, `-run2.log` |
+| **ของ QA** `node evidence/qa-dev6/qa-probe.mjs 320 700` (สิ่งที่ e2e ของ Dev ไม่ได้ตรวจ) | **ผ่าน 7/7**: หน้า Builder/between ของเลขที่ 14 และผู้เล่นที่ไม่เล่น (16) ไม่มีปุ่ม/ข้อความ · scrim ครอบ 320×700 เต็ม สี rgba(20,35,43,.45) และอยู่บนสุดที่ 5 จุดตรวจ (elementFromPoint) · **คลิก scrim 3 ครั้ง**: หน้าต่างยังอยู่ ไม่ออกห้อง, Tab/Shift+Tab หลังคลิกเข้าหน้าต่างเท่านั้น (leave-stay ↔ leave-go), Esc จาก body = อยู่ต่อ โฟกัสกลับปุ่ม · `focus()` ปุ่มเฉลยใต้หน้าต่างไม่ติด (inert) ส่วนหัวไม่มีปุ่ม · Enter ที่ "อยู่ต่อ" ปิด โฟกัสกลับปุ่ม · **dblclick "ออกจากห้องเกม"** → PIN ไม่มี pageerror/console error ที่เก็บเหมือนเดิม ผู้เล่น 14 ยังอยู่ · เครื่อง c ยังอยู่หน้าจบเกม Esc เมื่อไม่มีหน้าต่างไม่ทำอะไร | `qa-probe-320x700.log` |
+| ดูภาพ `evidence/dev6/leave-{1,2,3}-*-{360x800,320x700}.png` (ถ่าย 11:25:37-55 หลังโค้ด `12af533` 11:25:01, `code-commit.txt`=12af533) + ภาพของฉัน `evidence/qa-dev6/leave-*-320x700.png` | 320: หัว/ข้อความ 3 บรรทัด/สองปุ่มอ่านครบ ไม่ตัดขอบ พื้นหลังมืดจาง ปุ่ม "อยู่ต่อ" ซ้ายเป็นปุ่มหลัก ตามแบบหน้าต่างส่งผล | — |
+| หลังรัน: `lsof :3100` | ปิด dev server ของ QA แล้ว; พอร์ต 3210 ไม่ถูกแตะ | — |
+
+## เทียบเกณฑ์ผ่านของการ์ด
+- ✅ กด "อยู่ต่อ" ไม่มีอะไรเปลี่ยน (localStorage/ที่เก็บ/ที่อยู่/เนื้อหา/ตำแหน่งเลื่อน) · ✅ ยืนยันแล้วอยู่หน้า PIN · ✅ รีเฟรชยังอยู่หน้า PIN · ✅ ข้อมูลคะแนน/ครั้งที่ทำ/คำตอบสอบของเลขที่ 14 ยังอยู่และออกใน Export จริง · ✅ การจองเลขที่ไม่ถูกปลด (token เดิม, vitest: เครื่องอื่นได้ number-taken)
+- ✅ โฟกัสถูกกักในหน้าต่าง (Tab วน, พื้นหลัง inert, คลิก scrim แล้วคีย์บอร์ดยังเข้าได้แค่หน้าต่าง) · ✅ Esc = อยู่ต่อ · ✅ 320 px ข้อความไม่ล้น (layoutProblems = [] + ดูภาพ)
+- ✅ ปุ่มรองใต้ปุ่มเฉลย ปุ่มหลักยังเป็นเฉลย · ✅ มีเฉพาะหน้าจบเกม · ✅ mock/Supabase ใช้ทางเดียวกัน (client-only ไม่มี method ใหม่)
+- ✅ lint/tsc/vitest/build/e2e full-route · ✅ ภาพ 360 + 320 ที่ `evidence/dev6/` ถ่ายหลังโค้ดสุดท้าย · ✅ RESULT.md ส่วน Dev 6 (บรรทัด 298-) + PROGRESS.md commit `018d29c`
+
+## ⚪ Low / ข้อสังเกต (ไม่ขวาง — ส่ง CTO)
+- **O1 (ให้เจ้าของตัดสิน)** หัวหน้าต่าง "ออกจากห้องเกมนี้ใช่ไหม" Dev ตั้งเอง เพราะเจ้าของให้เฉพาะข้อความและชื่อปุ่ม — แก้ได้ที่ `LEAVE_ROOM.title` จุดเดียว
+- **L1** คลิกพื้นหลัง (scrim) แล้วโฟกัสไปพักที่ `body` ไม่ถูกดึงกลับเข้าหน้าต่างทันที (comment ใน `modal-dialog.ts` เขียนว่าดึงกลับ — เกินจริงสำหรับกรณีนี้ เพราะ `focusin` ไม่เกิดเมื่อโฟกัสตกไป body) ผลใช้งานจริง: Tab/Shift+Tab ถัดไปเข้าหน้าต่างเท่านั้น, Esc ยังใช้ได้, Enter ต้องกด Tab ก่อน 1 ครั้ง — พฤติกรรมเดียวกับ `<dialog>` native ยอมรับได้ ถ้าจะให้เป๊ะเพิ่ม `focusout` → `relatedTarget == null` ดึงกลับ `home()` (1 บรรทัด ไม่ขอเป็น rework)
+- **L2** `e2e/dev5-closing-bar.mjs 360 800` flake 1/2 รอบที่ขั้น "ตัวเลขต้องไม่เพิ่ม" ของ B (sample 500 ms คร่อมตอน B รีเฟรช ตัวเลขขึ้น 1 ก่อน sync เวลาเซิร์ฟเวอร์) — โค้ดนับถอยหลัง/แถบไม่ถูกแตะใน Dev 6 (diffstat) และรอบ Dev 5 ผ่าน จึงเป็น flake ของเทสต์เดิม ควรให้เทสต์ตัดตัวอย่างในช่วง reload หรือยอม +1 หนึ่งครั้ง (การ์ดเล็กภายหลัง)
+- **L3** ไม่ได้รัน PG/Supabase จริง (ฝั่งเซิร์ฟเวอร์ไม่ถูกแก้) · ไม่ได้ทดสอบโปรแกรมอ่านจอ/Safari-iOS (Dev ระบุเช่นกัน) · probe ของฉันนับแถว attempts ของเลขที่ 14 ด้วยชื่อฟิลด์ผิดจึงแสดง 0 — ไม่ใช่ข้อบกพร่องของระบบ (e2e ของ Dev อ่าน Export ได้ 4 แถว และที่เก็บเท่ากันทุกไบต์ก่อน/หลังออก)
+
+## ไฟล์ที่ QA เพิ่ม (`evidence/qa-dev6/`)
+- `qa-probe.mjs` (scrim/คลิกพื้นหลัง/between/dblclick), ภาพ `leave-*-320x700.png` (จากการรัน e2e ของ Dev รอบ QA), `logs/*`
