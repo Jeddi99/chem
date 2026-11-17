@@ -1,0 +1,6 @@
+
+/Users/jeddilok/c/allproject/เคมี/app/evidence/qa-dev5/qa-probe.mjs
+  161:33  warning  Expected an assignment or function call and instead saw an expression  @typescript-eslint/no-unused-expressions
+
+✖ 1 problem (0 errors, 1 warning)
+

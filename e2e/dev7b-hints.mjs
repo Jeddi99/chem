@@ -300,6 +300,28 @@ await step("ด่าน 2: ทำถูกครบก่อนส่ง → �
   assert.equal((await hintRecords()).length, before);
 });
 
+await step("ด่าน 3 และด่าน 4: ปุ่มคำใบ้อยู่ในหน้าด่าน (Builder ด่าน 3, หน้าเลือกแผนด่าน 4) ไม่มีเลขของด่านก่อนหน้า แผ่นเปิดได้ไม่ล้น", async () => {
+  await dev.next(); // mission-3 (ด่าน 2 ปิด ครั้งที่ค้างเป็นไม่เสร็จ)
+  await A.waitForSelector('[data-testid="builder"]');
+  assert.equal(await rid(A, "hint-btn").count(), 1, "Builder ด่าน 3 ต้องมีปุ่มคำใบ้");
+  assert.equal(await badge(), 0);
+  await openSheet();
+  assert.notEqual(await state(), "error", "แผ่นด่าน 3 ต้องไม่ error");
+  assert.deepEqual(await layoutProblems(A), []);
+  await shot(A, `hint-9-m3-builder-${SIZE}`);
+  await A.keyboard.press("Escape");
+  await closed();
+  await dev.next(); // mission-4
+  await A.waitForSelector('[data-testid="plan-view"]');
+  assert.equal(await rid(A, "hint-btn").count(), 1, "หน้าเลือกแผนด่าน 4 ต้องมีปุ่มคำใบ้");
+  await openSheet();
+  assert.notEqual(await state(), "error", "แผ่นด่าน 4 ต้องไม่ error");
+  assert.deepEqual(await layoutProblems(A), []);
+  await shot(A, `hint-9-m4-plan-${SIZE}`);
+  await A.keyboard.press("Escape");
+  await closed();
+});
+
 assert.deepEqual(pageErrors, [], `มี pageerror: ${pageErrors.join(" | ")}`);
 await browser.close();
 if (failures() > 0) {

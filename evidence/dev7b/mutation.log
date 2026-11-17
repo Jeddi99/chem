@@ -1,0 +1,48 @@
+=== [M1 ข้ามระดับได้ (ตัด canOpenHintLevel)] src/store/hint-ops.ts
+60c60
+<   if (!isHintLevel(level) || !canOpenHintLevel(levels, p.rowId, level)) return { reply: { kind: "refused" }, record: null };
+---
+>   if (!isHintLevel(level)) return { reply: { kind: "refused" }, record: null };
+   × ขอคำใบ้ (peekHint / openHint) > ข้ามระดับไม่ได้ (refused ไม่บันทึก ไม่หักคะแนน) · ระดับที่ไม่ใช่ 1-3 = refused 4ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/store/mock-store-hints.test.ts > ขอคำใบ้ (peekHint / openHint) > ข้ามระดับไม่ได้ (refused ไม่บันทึก ไม่หักคะแนน) · ระดับที่ไม่ใช่ 1-3 = refused
+ Test Files  1 failed | 6 passed (7)
+      Tests  1 failed | 102 passed (103)
+=== [M2 อ่านซ้ำระดับปัจจุบันก็บันทึกใหม่] src/store/hint-ops.ts
+61c61
+<   if (level <= hintLevelOf(levels, p.rowId)) return { reply: rowReply(p.attempt, ctx.records, p.rowId), record: null }; // อ่านซ้ำ ไม่เสียเพิ่ม
+---
+>   if (level < hintLevelOf(levels, p.rowId)) return { reply: rowReply(p.attempt, ctx.records, p.rowId), record: null }; // อ่านซ้ำ ไม่เสียเพิ่ม
+   × ขอคำใบ้ (peekHint / openHint) > อ่านซ้ำระดับที่เปิดอยู่ ไม่เขียนบันทึกทับ (เวลาเปิดครั้งแรกคงเดิม ใช้ตัดสินว่าเปิดในครั้งที่เท่าไร) 7ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/store/mock-store-hints.test.ts > ขอคำใบ้ (peekHint / openHint) > อ่านซ้ำระดับที่เปิดอยู่ ไม่เขียนบันทึกทับ (เวลาเปิดครั้งแรกคงเดิม ใช้ตัดสินว่าเปิดในครั้งที่เท่าไร)
+ Test Files  1 failed | 6 passed (7)
+      Tests  1 failed | 102 passed (103)
+=== [M3 ไม่ติด hintLevels ลง Attempt] src/store/mock-store.ts
+411c411
+<   if (Object.keys(levels).length > 0) out.hintLevels = levels;
+---
+>   if (Object.keys(levels).length > 99) out.hintLevels = levels;
+   × ขอคำใบ้ (peekHint / openHint) > เลือกข้อตามสถานะปัจจุบัน: ทำข้อแรกถูกแล้ว ข้อที่เลือกขยับไปข้อถัดไป (ระดับของข้อใหม่เริ่ม 0 ข้อเดิมยังติดอยู่) 9ms
+   × ติดระดับคำใบ้ลงครั้งที่ทำ (hintLevels) — ที่เก็บเขียนเอง > เปิดคำใบ้แล้วครั้งที่ทำที่เก็บไว้มี hintLevels ทันที (รีเฟรชแล้วไม่หาย) และ saveAttempt ครั้งถัดไปไม่ทำให้หาย 2ms
+   × ติดระดับคำใบ้ลงครั้งที่ทำ (hintLevels) — ที่เก็บเขียนเอง > ผู้เล่นส่ง hintLevels ปลอมมาเองไม่มีผล (ลดระดับ ลบ หรือเพิ่มข้ออื่น) — ที่เก็บคำนวณจากบันทึกการเปิดเอง 1ms
+   × ติดระดับคำใบ้ลงครั้งที่ทำ (hintLevels) — ที่เก็บเขียนเอง > สะสมข้ามครั้งที่ทำ: ครั้งที่ 2 เห็นระดับที่เปิดในครั้งที่ 1 (ติดมา) เปิดระดับถัดไปเสียเพิ่มตามระดับสูงสุด; ครั้งที่ 1 ไม่ถูกหักย้อนหลัง 2ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/store/mock-store-hints.test.ts > ขอคำใบ้ (peekHint / openHint) > เลือกข้อตามสถานะปัจจุบัน: ทำข้อแรกถูกแล้ว ข้อที่เลือกขยับไปข้อถัดไป (ระดับของข้อใหม่เริ่ม 0 ข้อเดิมยังติดอยู่)
+ FAIL  src/store/mock-store-hints.test.ts > ติดระดับคำใบ้ลงครั้งที่ทำ (hintLevels) — ที่เก็บเขียนเอง > เปิดคำใบ้แล้วครั้งที่ทำที่เก็บไว้มี hintLevels ทันที (รีเฟรชแล้วไม่หาย) และ saveAttempt ครั้งถัดไปไม่ทำให้หาย
+ FAIL  src/store/mock-store-hints.test.ts > ติดระดับคำใบ้ลงครั้งที่ทำ (hintLevels) — ที่เก็บเขียนเอง > ผู้เล่นส่ง hintLevels ปลอมมาเองไม่มีผล (ลดระดับ ลบ หรือเพิ่มข้ออื่น) — ที่เก็บคำนวณจากบันทึกการเปิดเอง
+ FAIL  src/store/mock-store-hints.test.ts > ติดระดับคำใบ้ลงครั้งที่ทำ (hintLevels) — ที่เก็บเขียนเอง > สะสมข้ามครั้งที่ทำ: ครั้งที่ 2 เห็นระดับที่เปิดในครั้งที่ 1 (ติดมา) เปิดระดับถัดไปเสียเพิ่มตามระดับสูงสุด; ครั้งที่ 1 ไม่ถูกหักย้อนหลัง
+ Test Files  1 failed | 6 passed (7)
+      Tests  4 failed | 99 passed (103)
+=== [M4 เชื่อค่าจากผู้เล่น: ข้ามการเลือกข้อเลือกข้อสุดท้าย (pick ได้ none เสมอ)] src/store/hint-ops.ts
+40c40
+<   return rowId === null ? "none" : { attempt: a, rowId };
+---
+>   return { attempt: a, rowId: rowId ?? "s1.instrument" };
+   × ขอคำใบ้ (peekHint / openHint) > ไม่มีข้อที่ขาดหรือผิด → none ไม่บันทึก ไม่หักคะแนน (กดขอระดับไหนก็ไม่หัก) 32ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/store/mock-store-hints.test.ts > ขอคำใบ้ (peekHint / openHint) > ไม่มีข้อที่ขาดหรือผิด → none ไม่บันทึก ไม่หักคะแนน (กดขอระดับไหนก็ไม่หัก)
+ Test Files  1 failed | 6 passed (7)
+      Tests  1 failed | 102 passed (103)
+ M src/store/mock-store-hints.test.ts
+เสร็จ (ไฟล์ src ต้องไม่มีการเปลี่ยนแปลง)

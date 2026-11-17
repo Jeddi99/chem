@@ -3,7 +3,7 @@
  * ครอบคลุม: ที่เก็บเลือกข้อเอง · เปิดทีละระดับ · อ่านซ้ำไม่เสียเพิ่ม · สะสมข้ามครั้งที่ทำ · ติด hintLevels ลงครั้งที่ทำโดยที่เก็บเอง (ปลอมจากผู้เล่นไม่ได้)
  * · ไม่มีคำใบ้ = ไม่บันทึก · ด่านปิด/เครื่องอื่น/ครั้งที่จบแล้ว = ขอไม่ได้ · แยกผู้เล่น/ด่าน · ลบห้องลบบันทึกคำใบ้
  */
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { hintLevelsAt } from "@/core";
 import type { HintLevel, LabAction } from "@/core";
 import { hintTextOf } from "@/core/hints-text";
@@ -113,6 +113,23 @@ describe("ขอคำใบ้ (peekHint / openHint)", () => {
     expect(again).toEqual({ kind: "row", level: 2, texts: [text(1), text(2)], firstAttemptNo: 1 });
     expect(await store.openHint(session, ref, 2)).toEqual(again);
     expect((await store.listMyHintOpens(session)).length).toBe(2);
+  });
+
+  it("อ่านซ้ำระดับที่เปิดอยู่ ไม่เขียนบันทึกทับ (เวลาเปิดครั้งแรกคงเดิม ใช้ตัดสินว่าเปิดในครั้งที่เท่าไร)", async () => {
+    const { session } = await join();
+    await putAttempt(session, 2, 1, { calc: calc2(2.3), actions: LACKING_FUNNEL });
+    const ref = { mission: 2 as const, attemptNo: 1 };
+    await store.openHint(session, ref, 1);
+    await store.openHint(session, ref, 2);
+    const before = await store.listMyHintOpens(session);
+    const now = vi.spyOn(Date, "now").mockReturnValue(Math.max(...before.map((o) => o.atMs)) + 60_000);
+    try {
+      await store.openHint(session, ref, 2); // ระดับปัจจุบันพอดี
+      await store.openHint(session, ref, 1);
+    } finally {
+      now.mockRestore();
+    }
+    expect(await store.listMyHintOpens(session)).toEqual(before);
   });
 
   it("กดสองครั้งติด (ระดับเดียวกัน) เปิดครั้งเดียว ไม่ข้ามไประดับถัดไป", async () => {

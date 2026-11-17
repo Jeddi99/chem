@@ -1,0 +1,5 @@
+full-route 360x800 exit 0
+dev5-closing-bar 360x800 exit 0
+dev6-leave 360x800 exit 1
+dev5-closing-bar 320x700 exit 0
+done
