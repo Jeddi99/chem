@@ -126,6 +126,7 @@ html:has(.pg-projector),body:has(.pg-projector){margin:0;height:100%;overflow:hi
 .pg-projector .slot.empty .ped{background:transparent;border:3px dashed var(--rule);border-bottom:0;color:var(--muted)}
 .pg-projector .slot.empty .ped b{opacity:.75}
 .pg-projector .foot{height:104px;flex:none;display:flex;align-items:center;justify-content:center;font-size:34px;color:var(--ink-2);background:var(--card);border-top:2px solid var(--rule)}
+.pg-projector .foot2{flex-direction:column;line-height:1.35}
 
 /* ================= เพิ่มจากแบบ (ไม่มีในไฟล์ HTML ของแบบ) ================= */
 

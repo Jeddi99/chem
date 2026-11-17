@@ -324,7 +324,7 @@ await step("แท่นรางวัลด่าน 3: จังหวะ 3 �
   else console.log("    (หมายเหตุ: มีเสมอในอันดับต้น — ข้ามการเทียบเลขที่แบบตรงตัว)", JSON.stringify(exp.slice(0, 4)));
   const t = await bodyText(P);
   assert.match(t, /แท่นรางวัล ด่าน 3 เจือจาง NaCl/);
-  assert.match(t, /3 อันดับแรกของด่านนี้/);
+  assert.match(t, /เรียงตามคะแนนด่าน หลังหักคำใบ้/); assert.match(t, /เสมอกันดูความแม่นยำ แล้วดูเวลา/);
   assert.match(t, /ผู้เล่นคนอื่นดูอันดับของตัวเองบนมือถือ/);
   const numbersOnScreen = (await P.locator(".tag .nums b").allInnerTexts()).map(Number);
   assert.equal(numbersOnScreen.length, Object.values(slots).flat().length);
@@ -347,7 +347,7 @@ await step("แท่นรางวัลอันดับรวม 4 ด่�
   const noTies = new Set(exp.slice(0, 4).map((r) => `${r.acc}|${r.dur}`)).size === Math.min(4, exp.length);
   if (noTies) assert.deepEqual([slots[1], slots[2], slots[3]], [[exp[0].n], [exp[1].n], [exp[2].n]], `อันดับรวมไม่ตรง: จอ ${JSON.stringify(slots)} คำนวณ ${JSON.stringify(exp.slice(0, 3))}`);
   assert.match(await bodyText(P), /แท่นรางวัล อันดับรวม 4 ด่าน/);
-  assert.match(await bodyText(P), /3 อันดับแรกของทั้งห้อง/);
+  assert.match(await bodyText(P), /เรียงตามผลรวมคะแนนด่าน เต็ม 400/);
   await assertNoNamesOrScores(P, "แท่นรางวัลรวม");
   await assertFullScreen(P, "แท่นรางวัลรวม");
   await shot(P, "projector-03-podium-overall");
@@ -449,7 +449,7 @@ await step("ห้องเต็ม 60 คน: lobby ชิป 4 แถว × 1
   // แท่นรางวัลรวมหลังจบเกม: หัวมุมขวามี "จบเกมแล้ว" (ภาพที่ 7 ของแบบ)
   await setView(ROOM_B, { mode: "podium", scope: "overall", startedAtMs: Date.now() - 30000 });
   await B.waitForSelector('section.screen[data-scope="overall"]');
-  assert.match(await bodyText(B), /3 อันดับแรกของทั้งห้อง จบเกมแล้ว/);
+  assert.match(await bodyText(B), /เรียงตามผลรวมคะแนนด่าน เต็ม 400/);
   await B.close();
 });
 

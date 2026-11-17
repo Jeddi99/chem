@@ -263,7 +263,7 @@ export function buildPodium(state: ProjectorState): PodiumModel | null {
   return {
     scope,
     title: scope === "overall" ? "แท่นรางวัล อันดับรวม 4 ด่าน" : `แท่นรางวัล ${missionTitle(scope)}`,
-    headerNote: scope === "overall" ? (state.room.phase === "closed" ? "3 อันดับแรกของทั้งห้อง จบเกมแล้ว" : "3 อันดับแรกของทั้งห้อง") : "3 อันดับแรกของด่านนี้",
+    headerNote: scope === "overall" ? "เรียงตามผลรวมคะแนนด่าน เต็ม 400" : "เรียงตามคะแนนด่าน หลังหักคำใบ้",
     slots,
     empty: slots[1].length + slots[2].length + slots[3].length === 0,
     startedAtMs: view && view.mode === "podium" ? view.startedAtMs : null,

@@ -438,7 +438,16 @@ export function PodiumScreen({ state, model, offline, offsetMs, reduced }: { sta
             <PodiumSlot rank={3} numbers={model.slots[3]} ghost={mode === "play"} />
           </div>
         </div>
-        <footer className="foot">{model.empty ? "ยังไม่มีผู้เล่นที่ติดอันดับ" : "ผู้เล่นคนอื่นดูอันดับของตัวเองบนมือถือ"}</footer>
+        <footer className="foot foot2">
+          {model.empty ? (
+            <span>ยังไม่มีผู้เล่นที่ติดอันดับ</span>
+          ) : (
+            <>
+              <span>เสมอกันดูความแม่นยำ แล้วดูเวลา</span>
+              <span>ผู้เล่นคนอื่นดูอันดับของตัวเองบนมือถือ</span>
+            </>
+          )}
+        </footer>
       </div>
     </section>
   );

@@ -233,9 +233,9 @@ describe("แท่นรางวัล: จัดกลุ่มอันด�
   it("buildPodium: หัวเรื่องรายด่านและอันดับรวม + เวลาเริ่มจาก room.projector", () => {
     const entries = [{ rank: 1, studentNumber: 27 }];
     const m3 = buildPodium(state({ room: { phase: "mission-3", projector: { mode: "podium", scope: 3, startedAtMs: 123 } }, podium: { scope: 3, entries } }));
-    expect(m3).toMatchObject({ title: "แท่นรางวัล ด่าน 3 เจือจาง NaCl", headerNote: "3 อันดับแรกของด่านนี้", startedAtMs: 123, empty: false });
+    expect(m3).toMatchObject({ title: "แท่นรางวัล ด่าน 3 เจือจาง NaCl", headerNote: "เรียงตามคะแนนด่าน หลังหักคำใบ้", startedAtMs: 123, empty: false });
     const all = buildPodium(state({ room: { phase: "closed", projector: { mode: "podium", scope: "overall", startedAtMs: 9 } }, podium: { scope: "overall", entries } }));
-    expect(all).toMatchObject({ title: "แท่นรางวัล อันดับรวม 4 ด่าน", headerNote: "3 อันดับแรกของทั้งห้อง จบเกมแล้ว", scope: "overall" });
+    expect(all).toMatchObject({ title: "แท่นรางวัล อันดับรวม 4 ด่าน", headerNote: "เรียงตามผลรวมคะแนนด่าน เต็ม 400", scope: "overall" });
     expect(buildPodium(state())).toBeNull();
     expect(buildPodium(state({ podium: { scope: 1, entries: [] } }))?.empty).toBe(true);
   });

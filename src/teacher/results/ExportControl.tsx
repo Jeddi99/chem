@@ -71,16 +71,16 @@ export function ExportControl({ snapshot }: { snapshot: TeacherSnapshot | null }
           <p style={{ margin: 0, fontSize: 15 }}>ไฟล์เดียว 4 แผ่น ตามเลขที่ ไม่มีชื่อนักเรียน</p>
           <ul style={{ fontSize: 14.5 }}>
             <li>
-              <b>{SHEET_NAMES.individual}</b> คะแนนครั้งแรกและครั้งดีสุดของแต่ละด่าน สอบก่อน/หลัง สถานะ
+              <b>{SHEET_NAMES.individual}</b> คะแนนครั้งแรกและครั้งดีสุดของแต่ละด่าน (Cognitive Procedural ก่อนหัก, คะแนนด่าน, จำนวนข้อที่เปิดคำใบ้) สอบก่อน/หลัง สถานะ
             </li>
             <li>
-              <b>{SHEET_NAMES.attempts}</b> หนึ่งแถวต่อหนึ่งครั้ง
+              <b>{SHEET_NAMES.attempts}</b> หนึ่งแถวต่อหนึ่งครั้ง พร้อมระดับคำใบ้รายข้อ
             </li>
             <li>
               <b>{SHEET_NAMES.exam}</b> คำตอบรายข้อ ก่อนและหลัง
             </li>
             <li>
-              <b>{SHEET_NAMES.errors}</b> รหัส ด้าน จำนวนผู้เล่น แยกตามด่าน
+              <b>{SHEET_NAMES.errors}</b> รหัส ด้าน จำนวนผู้เล่น แยก 3 กลุ่ม ทำถูกเอง / ทำถูกหลังใช้คำใบ้ / ทำผิด
             </li>
           </ul>
           <div className="pop-acts">
