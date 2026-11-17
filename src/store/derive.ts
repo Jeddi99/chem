@@ -114,21 +114,14 @@ export function computeStandings(attempts: readonly Attempt[], player: PlayerRef
     const ranking = rankMission(attempts, m);
     const mine = rankOf(ranking, player);
     const entry = ranking.entries.find((e) => playerKey(e.player) === playerKey(player));
-    const best = entry ? attempts.filter((a) => playerKey(a.player) === playerKey(player) && a.mission === m && a.result?.accuracyPct != null) : [];
     byMission[m] =
       mine && entry
         ? {
             rank: mine.rank,
             of: mine.of,
-            // ครั้งที่ดีที่สุด = ครั้งที่ความแม่นยำสูงสุด (เสมอ → เวลาน้อยกว่า → ครั้งก่อน) ตรงกับ core bestAttempt
-            bestAttemptNo:
-              [...best].sort(
-                (x, y) =>
-                  (y.result!.accuracyPct as number) - (x.result!.accuracyPct as number) ||
-                  (x.durationSec ?? Infinity) - (y.durationSec ?? Infinity) ||
-                  x.attemptNo - y.attemptNo,
-              )[0]?.attemptNo ?? 1,
-            accuracyPct: entry.score,
+            // ครั้งที่ดีที่สุด = ครั้งที่คะแนนด่านสูงสุด (เสมอ → ความแม่นยำ → เวลาน้อยกว่า → ครั้งก่อน) มาจาก core โดยตรง ไม่คำนวณซ้ำ
+            bestAttemptNo: entry.bestAttemptNo,
+            accuracyPct: entry.accuracyPct,
             durationSec: entry.durationSec,
           }
         : null;
@@ -136,6 +129,6 @@ export function computeStandings(attempts: readonly Attempt[], player: PlayerRef
   const overallRanking = rankOverall(attempts);
   const oMine = rankOf(overallRanking, player);
   const oEntry = overallRanking.entries.find((e) => playerKey(e.player) === playerKey(player));
-  const overall = oMine && oEntry ? { rank: oMine.rank, of: oMine.of, totalAccuracy: oEntry.score, totalDurationSec: oEntry.durationSec, onPodium: oMine.rank <= 3 } : null;
+  const overall = oMine && oEntry ? { rank: oMine.rank, of: oMine.of, totalAccuracy: oEntry.accuracyPct, totalDurationSec: oEntry.durationSec, onPodium: oMine.rank <= 3 } : null;
   return { byMission, overall };
 }

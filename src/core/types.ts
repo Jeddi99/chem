@@ -180,6 +180,16 @@ export interface AttemptResult {
   breakdown: ScoreRow[];
 }
 
+// ───────── คำใบ้ (ADR 0003) ─────────
+/** ระดับคำใบ้ 1 ทวนหลักการ · 2 ชี้ส่วนที่ควรดู · 3 บอกเกือบครบ */
+export type HintLevel = 1 | 2 | 3;
+
+/**
+ * ระดับสูงสุดที่เปิดของแต่ละข้อให้คะแนน (id แถวใน SCORE_TABLE เช่น "s2.rinseBeaker" — id ไม่ซ้ำข้ามด่าน)
+ * ข้อที่ไม่อยู่ในแผนที่ = ไม่เปิด (ไม่มีค่า 0)
+ */
+export type HintLevels = Readonly<Partial<Record<string, HintLevel>>>;
+
 export interface Attempt {
   id: string;
   roomId: string;
@@ -197,4 +207,10 @@ export interface Attempt {
   durationSec: number | null;
   status: AttemptStatus;
   result: AttemptResult | null;
+  /**
+   * ระดับคำใบ้สูงสุดต่อข้อ ณ จบครั้งที่ทำนี้ (สะสมจากครั้งก่อนในด่านเดียวกันรวมครั้งนี้) — ใช้คิดคะแนนด่านของครั้งนี้
+   * ไม่มี = ไม่เปิดคำใบ้เลย ค่า result.cognitive/procedural เป็นค่าก่อนคูณเสมอ (ไม่ถูกแก้)
+   * ฝั่งเซิร์ฟเวอร์ต้องกำหนดเองจากบันทึกการเปิดคำใบ้ ไม่เชื่อค่าที่ผู้เล่นส่งมา (การ์ด 7d)
+   */
+  hintLevels?: HintLevels;
 }

@@ -423,22 +423,18 @@ describe("QA: อันดับ กรณีขอบ", () => {
     expect(r.total).toBe(2);
     expect(r.entries.map((e) => e.player.studentNumber)).toEqual([2, 1]);
   });
-  it("ครั้งที่ดีที่สุด: ความแม่นยำสูงสุดแม้ Cognitive ต่ำกว่า; อันดับรวมใช้ผลรวม 4 ด่าน ด่านที่ไม่มีผล = 0", () => {
-    const a1 = fakeAttempt({ no: 1, mission: 2, attemptNo: 1, accuracy: 90, cognitive: 100, durationSec: 100 });
-    const a2 = fakeAttempt({ no: 1, mission: 2, attemptNo: 2, accuracy: 95, cognitive: 50, durationSec: 300 });
-    expect(bestAttempt([a1, a2])).toBe(a2);
-    const at = [
-      a1, a2,
-      fakeAttempt({ no: 1, mission: 1, accuracy: 100, durationSec: 10 }),
-      fakeAttempt({ no: 2, mission: 1, accuracy: 100, durationSec: 10 }),
-      fakeAttempt({ no: 2, mission: 2, accuracy: 100, durationSec: 10 }),
-      fakeAttempt({ no: 2, mission: 3, accuracy: 100, durationSec: 10 }),
-      fakeAttempt({ no: 2, mission: 4, accuracy: 100, durationSec: 10 }),
-    ];
+  it("ครั้งที่ดีที่สุด: คะแนนด่านสูงสุดแม้ความแม่นยำต่ำกว่า (ADR 0003 แทนกติกา 'ความแม่นยำมาก่อน'); อันดับรวมใช้ผลรวมคะแนนด่าน 4 ด่าน ด่านที่ไม่มีผล = 0", () => {
+    // ครั้งที่ 1: ความแม่นยำ 90 แต่ Cognitive/Procedural เต็ม → คะแนนด่าน 100; ครั้งที่ 2: ความแม่นยำ 95 แต่ 50/50 → 50
+    const a1 = fakeAttempt({ no: 1, mission: 2, attemptNo: 1, accuracy: 90, cognitive: 100, procedural: 100, durationSec: 100 });
+    const a2 = fakeAttempt({ no: 1, mission: 2, attemptNo: 2, accuracy: 95, cognitive: 50, procedural: 50, durationSec: 300 });
+    expect(bestAttempt([a1, a2])).toBe(a1);
+    const full = (no: number, mission: MissionId) => fakeAttempt({ no, mission, accuracy: 100, cognitive: 100, procedural: 100, durationSec: 10 });
+    const at = [a1, a2, full(1, 1), full(2, 1), full(2, 2), full(2, 3), full(2, 4)];
     const r = rankOverall(at);
     expect(r.entries[0].player.studentNumber).toBe(2);
     expect(r.entries[0].score).toBe(400);
-    expect(r.entries[1].score).toBe(195);
+    expect(r.entries[1].score).toBe(200); // ด่าน 1 = 100 + ด่าน 2 = 100 (ครั้งที่ 1) ด่าน 3-4 ว่าง = 0
+    expect(r.entries[1].accuracyPct).toBe(190);
     expect(r.entries[1].perMission[3]).toBeNull();
   });
   it("ไม่มี attempt เลย → อันดับว่าง ไม่ล้ม", () => {

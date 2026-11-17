@@ -9,6 +9,7 @@ export * from "./factor-label";
 export * from "./missions";
 export * from "./lab-sim";
 export * from "./scoring";
+export * from "./hints";
 export * from "./ranking";
 export * from "./error-summary";
 export * from "./exam";

@@ -1,16 +1,23 @@
 /**
- * การจัดอันดับ (SCORING.md ข้อ 1 บรรทัดอันดับ และข้อ 9)
- *  - ครั้งที่ดีที่สุดต่อด่าน = ครั้งที่ "จบมีผล" ความแม่นยำสูงสุด; เสมอกันเลือกครั้งที่ใช้เวลาน้อยกว่า แล้วครั้งที่ทำก่อน (Q11)
- *  - อันดับรายด่าน: เรียงความแม่นยำของครั้งที่ดีที่สุดจากมากไปน้อย เสมอกันดูเวลาของครั้งนั้น
- *  - อันดับรวม: ผลรวมความแม่นยำของครั้งที่ดีที่สุด 4 ด่าน (ด่านที่ไม่มีผล = 0) เสมอกันดูเวลารวมของครั้งที่ดีที่สุด
- *  - ลำดับที่เท่ากันทั้งความแม่นยำและเวลา ได้อันดับเดียวกัน (1,2,2,4)
+ * การจัดอันดับ (docs/adr/0003 ข้อ 7 + docs/SCORING.md ข้อ 10 — แทนกติกา "ความแม่นยำมาก่อน" ของข้อ 1)
+ *  - คะแนนด่าน = (Cognitive หลังคูณคำใบ้ + Procedural หลังคูณ) ÷ 2 ไม่ปัดตอนจัดอันดับ (ดู hints.ts `missionScoreOf`)
+ *  - ครั้งที่ดีที่สุดต่อด่าน = ครั้งที่ "จบมีผล" คะแนนด่านสูงสุด; เสมอกันดูความแม่นยำ แล้วเวลาน้อยกว่า แล้วครั้งที่ทำก่อน (Q11)
+ *  - อันดับรายด่าน: เรียงคะแนนด่านของครั้งที่ดีที่สุดจากมากไปน้อย เสมอกันดูความแม่นยำ แล้วเวลาของครั้งนั้น
+ *  - อันดับรวม: ผลรวมคะแนนด่านของครั้งที่ดีที่สุด 4 ด่าน (เต็ม 400) ด่านที่ไม่มีผลนับ 0 ฐาน = ผู้เล่นที่มีผลอย่างน้อย 1 ด่าน
+ *    เสมอกันดูผลรวมความแม่นยำ แล้วผลรวมเวลา
+ *  - ลำดับที่เท่ากันทั้งคะแนน ความแม่นยำ และเวลา ได้อันดับเดียวกัน (1,2,2,4)
+ *  - ครั้งที่จบเป็น "ทำใหม่" (เกินขีด) และไม่เสร็จ ไม่มีผลจึงไม่เป็นครั้งที่ดีที่สุด แต่คำใบ้ที่เปิดในครั้งนั้นยังสะสม (hints.ts)
  */
+import { missionScoreOf } from "./hints";
 import { MISSION_IDS, playerKey, type Attempt, type MissionId, type PlayerRef } from "./types";
 import { RANKING } from "./scoring-config";
 
-/** ความแม่นยำเทียบกันที่ RANKING.accuracyTieDigits ตำแหน่ง เพื่อกันเลขลอยตัวทำให้ "เสมอ" กลายเป็นไม่เสมอ */
-const ACC_DIGITS = Math.pow(10, RANKING.accuracyTieDigits);
-const normAcc = (x: number): number => Math.round(x * ACC_DIGITS) / ACC_DIGITS;
+/** เทียบคะแนนด่านที่ทศนิยม RANKING.scoreTieDigits ตำแหน่ง เพื่อกันเลขลอยตัวทำให้ "เสมอ" กลายเป็นไม่เสมอ (ไม่ใช่การปัดคะแนน) */
+const SCORE_K = Math.pow(10, RANKING.scoreTieDigits);
+const normScore = (x: number): number => Math.round(x * SCORE_K) / SCORE_K;
+/** ความแม่นยำเทียบกันที่ RANKING.accuracyTieDigits ตำแหน่ง */
+const ACC_K = Math.pow(10, RANKING.accuracyTieDigits);
+const normAcc = (x: number): number => Math.round(x * ACC_K) / ACC_K;
 
 export function isRankable(a: Attempt): boolean {
   return a.status === "completed" && a.result !== null && a.result.accuracyPct !== null;
@@ -25,7 +32,13 @@ export function firstAttempt(attempts: readonly Attempt[]): Attempt | null {
   return best;
 }
 
-/** ครั้งที่ดีที่สุดจากครั้งที่ทำของผู้เล่นคนเดียวในด่านเดียว (null ถ้าไม่มีครั้งที่มีความแม่นยำ) */
+/** คะแนนด่านของครั้งที่ rankable (ใช้ภายใน — ผ่าน isRankable แล้วจึงไม่ null) */
+const scoreOfRankable = (a: Attempt): number => missionScoreOf(a) as number;
+
+/**
+ * ครั้งที่ดีที่สุดจากครั้งที่ทำของผู้เล่นคนเดียวในด่านเดียว (null ถ้าไม่มีครั้งที่มีผล)
+ * คะแนนด่านสูงสุด → ความแม่นยำสูงกว่า → เวลาน้อยกว่า → ครั้งที่ทำก่อน
+ */
 export function bestAttempt(attempts: readonly Attempt[]): Attempt | null {
   let best: Attempt | null = null;
   for (const a of attempts) {
@@ -34,11 +47,25 @@ export function bestAttempt(attempts: readonly Attempt[]): Attempt | null {
       best = a;
       continue;
     }
-    const da = normAcc(a.result!.accuracyPct!);
-    const db = normAcc(best.result!.accuracyPct!);
-    if (da > db || (da === db && (durationOf(a) < durationOf(best) || (durationOf(a) === durationOf(best) && a.attemptNo < best.attemptNo)))) {
-      best = a;
+    const sa = normScore(scoreOfRankable(a));
+    const sb = normScore(scoreOfRankable(best));
+    if (sa !== sb) {
+      if (sa > sb) best = a;
+      continue;
     }
+    const aa = normAcc(a.result!.accuracyPct!);
+    const ab = normAcc(best.result!.accuracyPct!);
+    if (aa !== ab) {
+      if (aa > ab) best = a;
+      continue;
+    }
+    const da = durationOf(a);
+    const db = durationOf(best);
+    if (da !== db) {
+      if (da < db) best = a;
+      continue;
+    }
+    if (a.attemptNo < best.attemptNo) best = a;
   }
   return best;
 }
@@ -64,14 +91,21 @@ export interface RankEntry {
   key: string;
   player: PlayerRef;
   rank: number;
-  /** ด่านเดียว = ความแม่นยำ %; อันดับรวม = ผลรวมความแม่นยำของ 4 ด่าน */
+  /** ด่านเดียว = คะแนนด่าน 0-100 ของครั้งที่ดีที่สุด; อันดับรวม = ผลรวมคะแนนด่าน 4 ด่าน (เต็ม 400) — ไม่ปัด */
   score: number;
-  /** ด่านเดียว = เวลาของครั้งที่ดีที่สุด; อันดับรวม = ผลรวมเวลาของครั้งที่ดีที่สุด (วินาที) */
+  /** ด่านเดียว = ความแม่นยำ % ของครั้งที่ดีที่สุด; อันดับรวม = ผลรวมความแม่นยำของครั้งที่ดีที่สุด (ตัวตัดสินเสมอลำดับที่ 2) */
+  accuracyPct: number;
+  /** ด่านเดียว = เวลาของครั้งที่ดีที่สุด; อันดับรวม = ผลรวมเวลาของครั้งที่ดีที่สุด (วินาที) (ตัวตัดสินเสมอลำดับที่ 3) */
   durationSec: number;
 }
 
+export interface MissionRankEntry extends RankEntry {
+  /** ครั้งที่ทำ (attemptNo) ที่เป็นครั้งที่ดีที่สุดของด่านนี้ */
+  bestAttemptNo: number;
+}
+
 export interface OverallRankEntry extends RankEntry {
-  perMission: Record<MissionId, { accuracyPct: number; durationSec: number; attemptNo: number } | null>;
+  perMission: Record<MissionId, { missionScore: number; accuracyPct: number; durationSec: number; attemptNo: number } | null>;
 }
 
 export interface Ranking<E extends RankEntry = RankEntry> {
@@ -80,31 +114,45 @@ export interface Ranking<E extends RankEntry = RankEntry> {
   total: number;
 }
 
-/** เรียงและให้อันดับแบบแข่งขัน (1,2,2,4): คะแนนมากกว่าก่อน เสมอกันเวลาน้อยกว่าก่อน */
+/** เรียงและให้อันดับแบบแข่งขัน (1,2,2,4): คะแนนมากกว่าก่อน เสมอกันความแม่นยำมากกว่าก่อน เสมออีกเวลาน้อยกว่าก่อน */
 function assignRanks<E extends Omit<RankEntry, "rank">>(rows: E[]): Array<E & { rank: number }> {
   const sorted = [...rows].sort((a, b) => {
-    const sa = normAcc(a.score);
-    const sb = normAcc(b.score);
+    const sa = normScore(a.score);
+    const sb = normScore(b.score);
     if (sa !== sb) return sb - sa;
+    const aa = normAcc(a.accuracyPct);
+    const ab = normAcc(b.accuracyPct);
+    if (aa !== ab) return ab - aa;
     if (a.durationSec !== b.durationSec) return a.durationSec - b.durationSec;
     return a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
   });
   const out: Array<E & { rank: number }> = [];
   sorted.forEach((row, i) => {
     const prev = out[i - 1];
-    const same = prev && normAcc(prev.score) === normAcc(row.score) && prev.durationSec === row.durationSec;
+    const same =
+      prev &&
+      normScore(prev.score) === normScore(row.score) &&
+      normAcc(prev.accuracyPct) === normAcc(row.accuracyPct) &&
+      prev.durationSec === row.durationSec;
     out.push({ ...row, rank: same ? prev.rank : i + 1 });
   });
   return out;
 }
 
 /** อันดับรายด่าน: เฉพาะผู้เล่นที่มีครั้งที่จบมีผลในด่านนั้น */
-export function rankMission(attempts: readonly Attempt[], mission: MissionId): Ranking {
-  const rows: Array<Omit<RankEntry, "rank">> = [];
+export function rankMission(attempts: readonly Attempt[], mission: MissionId): Ranking<MissionRankEntry> {
+  const rows: Array<Omit<MissionRankEntry, "rank">> = [];
   for (const [key, g] of groupAttempts(attempts)) {
     const best = bestAttempt(g.byMission.get(mission) ?? []);
     if (!best) continue;
-    rows.push({ key, player: g.player, score: best.result!.accuracyPct!, durationSec: durationOf(best) });
+    rows.push({
+      key,
+      player: g.player,
+      score: scoreOfRankable(best),
+      accuracyPct: best.result!.accuracyPct!,
+      durationSec: durationOf(best),
+      bestAttemptNo: best.attemptNo,
+    });
   }
   const entries = assignRanks(rows);
   return { entries, total: entries.length };
@@ -116,14 +164,17 @@ export function rankOverall(attempts: readonly Attempt[]): Ranking<OverallRankEn
   for (const [key, g] of groupAttempts(attempts)) {
     const perMission = {} as OverallRankEntry["perMission"];
     let score = 0;
+    let accuracy = 0;
     let duration = 0;
     let counted = 0;
     for (const m of MISSION_IDS) {
       const best = bestAttempt(g.byMission.get(m) ?? []);
       if (best) {
+        const ms = scoreOfRankable(best);
         const acc = best.result!.accuracyPct!;
-        perMission[m] = { accuracyPct: acc, durationSec: durationOf(best), attemptNo: best.attemptNo };
-        score += acc;
+        perMission[m] = { missionScore: ms, accuracyPct: acc, durationSec: durationOf(best), attemptNo: best.attemptNo };
+        score += ms;
+        accuracy += acc;
         duration += durationOf(best);
         counted += 1;
       } else {
@@ -131,7 +182,7 @@ export function rankOverall(attempts: readonly Attempt[]): Ranking<OverallRankEn
       }
     }
     if (counted === 0) continue;
-    rows.push({ key, player: g.player, score, durationSec: duration, perMission });
+    rows.push({ key, player: g.player, score, accuracyPct: accuracy, durationSec: duration, perMission });
   }
   const entries = assignRanks(rows);
   return { entries, total: entries.length };

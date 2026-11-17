@@ -21,7 +21,9 @@ import type { RoomState, TeacherSnapshot } from "./types";
 const CLASS = "ม.4/2";
 const P = (n: number, joinedPhase: RoomPhase = "lobby"): PlayerLite => ({ studentNumber: n, joinedPhase });
 const ref = (n: number): PlayerRef => ({ classroom: CLASS, studentNumber: n });
-const done = (no: number, mission: MissionId, accuracy: number, durationSec = 100, attemptNo = 1) => fakeAttempt({ no, mission, accuracy, durationSec, attemptNo });
+const done = (no: number, mission: MissionId, accuracy: number, durationSec = 100, attemptNo = 1) =>
+  // Cognitive = Procedural = ความแม่นยำ → คะแนนด่าน = ความแม่นยำ (ไม่มีคำใบ้) ให้ชุดทดสอบอันดับเดิมยังสื่อความหมายเดิม
+  fakeAttempt({ no, mission, accuracy, durationSec, attemptNo, cognitive: accuracy, procedural: accuracy });
 
 function room(phase: RoomPhase, closedMissions: MissionId[] = [], extra: Partial<RoomState> = {}): RoomState {
   return { id: "r1", pin: "123456", classroom: CLASS, phase, closedMissions, closing: null, joinedCount: 0, full: false, serverNowMs: 0, ...extra };

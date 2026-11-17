@@ -3,8 +3,10 @@ import { bestAttempt, firstAttempt, podium, rankMission, rankOf, rankOverall } f
 import { fakeAttempt } from "./test-helpers";
 import type { Attempt, MissionId } from "./types";
 
+// ในชุดทดสอบเก่านี้ ความแม่นยำใช้แทนคะแนนด่าน (Cognitive = Procedural = ความแม่นยำ → คะแนนด่าน = ความแม่นยำ ไม่มีคำใบ้)
+// กติกาใหม่ของคะแนนด่านและคำใบ้ทดสอบแยกที่ท้ายไฟล์และ hints.test.ts
 const A = (no: number, mission: MissionId, accuracy: number | null, durationSec: number | null, extra: Partial<Parameters<typeof fakeAttempt>[0]> = {}) =>
-  fakeAttempt({ no, mission, accuracy, durationSec, ...extra });
+  fakeAttempt({ no, mission, accuracy, durationSec, ...(accuracy === null ? {} : { cognitive: accuracy, procedural: accuracy }), ...extra });
 
 describe("ครั้งที่ดีที่สุดต่อด่าน", () => {
   it("เลือกความแม่นยำสูงสุด", () => {
@@ -104,7 +106,7 @@ describe("อันดับรวม 4 ด่าน", () => {
       [1, 1, 394],
       [2, 2, 360],
     ]);
-    expect(r.entries[0].perMission[2]).toEqual({ accuracyPct: 99, durationSec: 50, attemptNo: 1 });
+    expect(r.entries[0].perMission[2]).toEqual({ missionScore: 99, accuracyPct: 99, durationSec: 50, attemptNo: 1 });
   });
 
   it("ผลรวมเสมอกัน → เวลารวมของครั้งที่ดีที่สุดตัดสิน", () => {
