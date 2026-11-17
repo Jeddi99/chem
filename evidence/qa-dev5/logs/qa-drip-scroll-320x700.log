@@ -1,0 +1,7 @@
+bench                              {"screenScrollTop":0,"scrollH":774,"clientH":700,"overflowY":"auto","headerTop":0,"banner":false}
+after flask-swirl (sheet open)     {"screenScrollTop":32,"scrollH":790,"clientH":700,"overflowY":"auto","headerTop":-32,"banner":false}
+after close water sheet            {"screenScrollTop":0,"scrollH":790,"clientH":700,"overflowY":"auto","headerTop":0,"banner":false}
+drip page BEFORE banner            {"screenScrollTop":0,"scrollH":700,"clientH":700,"overflowY":"auto","headerTop":0,"banner":false}
+drip page AFTER banner             {"screenScrollTop":0,"scrollH":672,"clientH":652,"overflowY":"auto","headerTop":48,"banner":true}
+reset scrollTop=0, no banner       {"screenScrollTop":0,"scrollH":700,"clientH":700,"overflowY":"auto","headerTop":0,"banner":false}
+banner again from scrollTop=0      {"screenScrollTop":0,"scrollH":672,"clientH":652,"overflowY":"auto","headerTop":48,"banner":true}

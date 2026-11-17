@@ -300,3 +300,54 @@
 
 ## ไฟล์ที่ QA เพิ่ม (`evidence/qa-dev4/`)
 - `run-qa.sh`, `run-qa.out`, `logs/` (lint/typecheck/vitest/build-on/off/bundle-on/off/e2e-on/off ×2 ขนาด/full-route-off ×2/full-route-ON/server-*), ภาพ `raw/` (360×800) และ `320x700/`
+
+---
+
+# QA — Dev 5: ครูปิดด่าน แถบเล็กแทนหน้านับถอยหลังเต็มจอ (การ์ด t_6b286e65, รอบ 1, lens: artifact + execution)
+
+ผู้ตรวจ: มะลิ·QA · ตรวจในเครื่องเท่านั้น ไม่ใช่สิทธิ์ push/deploy · **ไม่ได้แก้โค้ด** (เพิ่มเฉพาะ `evidence/qa-dev5/` + ส่วนนี้) · candidate: โค้ด `6bba5af` / HEAD `07b4add` (ฐาน `8c209a6`) · UX ถูกข้ามตามเหตุผล CTO ในการ์ด (เจ้าของสั่งเองพร้อมภาพ ใช้ `ClosingBanner` เดิม)
+
+## ผลตัดสิน: ✅ ผ่าน — ครบเกณฑ์การ์ดทุกข้อ ไม่มี Critical/High/Medium · ข้อสังเกตของ Dev (หัวจอหน้าหยดปรับ 320×700) วินิจฉัยแล้วว่าไม่ใช่ข้อบกพร่องของแถบ (ดู L1)
+
+## อ่าน diff เอง (`git diff 8c209a6 6bba5af`, 20 ไฟล์ +665/−228) ก่อนอ่านสรุปของ Dev
+- `Router` (StudentApp.tsx) คืน `<ClosingFrame closing={activeClosing(room)}>` เสมอ ครอบ `NetBar` + หน้าทุกหน้า; แถบเป็น child ที่ `null ↔ <ClosingBanner>` ตำแหน่งเดิม ส่วน `#stu-body` อยู่ตำแหน่งถัดไปคงที่ → หน้าข้างล่างไม่ถูก mount ใหม่ (ยืนยันด้วย marker `__dev5`/`__qa` บน node ใน e2e และ probe ของฉัน)
+- `activeClosing()` (closing-logic.ts) คืนแถบเฉพาะ `closing.mission === missionOfPhase(phase)` และด่านยังไม่อยู่ใน `closedMissions`; ขั้น lobby/pretest/posttest/closed → null (เทสต์ 6 ข้อใน `closing-logic.test.ts` assert พฤติกรรมจริง)
+- ลบจริง ไม่ทิ้งโค้ดตาย: `backToLab`/`onBackToLab`/`between-back`/`between-count`/`kind:"countdown"`/`keptLine`/prop `banner` ของ Builder, LabBench (4 view), PipetteView, PlanView, Mission1/LabMissionScreen · CSS `.cd .n/.u` ของผู้เล่น (grep ใน src/e2e = 0; `.cd` ที่เหลือเป็นของหน้าครู `control.css` ไม่เกี่ยว) · `openAttempt` ยังมีผู้ใช้ (`use-attempts.ts`) ไม่ใช่โค้ดตาย
+- `ResultScreen.canRepeat` ใช้ `activeClosing(room) === null && !closed` = ความหมายเดิม (ระหว่างนับไม่มีปุ่มทำซ้ำ)
+- แถบ: `role=status aria-live=polite aria-atomic` + `span.sr` (class มีจริง student.css:41) ประกาศเป็นช่วง 30/20/10/5/0 (`closingAnnounceSec`) ตัวเลขบนจอ `aria-hidden` ไม่มี element โฟกัสได้ในแถบ → ไม่แย่งโฟกัส · ความสูงคงที่ (tabular-nums, ข้อความคงที่)
+- X-Ray portal ย้ายไป `#stu-body` (fallback `#phone`) → หน้าต่างทับเปิดใต้แถบ; `ConfirmSheet` อยู่ใน `.screen` ใต้แถบอยู่แล้ว
+- e2e: `full-route.mjs` ไม่ได้ลบการตรวจทิ้ง — เปลี่ยนจาก between countdown/`between-back` เป็น "อยู่หน้า Builder เดิม + แถบ + ไม่มี between/ปุ่มเดิม + รีเฟรชแล้วเวลาต่อเนื่อง" และขั้น "หมดเวลา → ไม่เสร็จ (07-4)" คงเดิม; `dev3-session.mjs` เพิ่มตรวจแถบที่แท็บผู้เล่นระหว่างครูจริงนับ + waiting-next หลังหมดเวลา
+- ไม่แตะ `src/server`, `supabase`, หน้าครู/จอโปรเจกเตอร์, `design/ docs/ handoffs/` (diffstat); ไม่ push (branch local เท่านั้น)
+
+## คำสั่งที่รันเองและผลจริง (HEAD 07b4add, next dev :3100 โหมด mock `TEACHER_CODE=chem-demo-2026`; :3500 ธง X-Ray · log ใน `evidence/qa-dev5/logs/`)
+| คำสั่ง | ผล | log |
+|---|---|---|
+| `npx eslint .` | 0 problems | `lint.log` |
+| `npx tsc --noEmit` | ผ่าน | `tsc.log` |
+| `npx vitest run` (ไม่มี PG) | **750 ผ่าน / 90 ข้าม** (32 ไฟล์) | `vitest.log` |
+| `npm run build` | ผ่าน | `build.log` |
+| `node e2e/dev5-closing-bar.mjs 360 800` / `320 700` (ธงปิด) | ผ่านทุกขั้น 11/11 ทั้งสองขนาด (13 หน้า/สถานะ รวมด่าน 1 เลือก/เหตุผล/ปิเปตต์/ผล, ด่าน 2 Builder/โต๊ะ/ชั่ง, ด่าน 3 ปิเปตต์/หยด/ยืนยัน/ผล, ด่าน 4 แผน/Builder, เข้าสาย; นับจริง 30 วิ A ส่งทัน=นับ, B ไม่ส่ง=ไม่เสร็จ; แถบสูงคงที่ตลอด 30 วิ) | `dev5-closing-bar-{360x800,320x700}.log` |
+| `BASE_URL=:3500 node e2e/dev5-closing-bar.mjs 320 700` (`NEXT_PUBLIC_FEATURE_XRAY=1`) | ผ่าน 11/11 รวมแถว 'ด่าน 3 Molecular X-Ray' (หน้าต่างเปิดใต้แถบ Esc ปิดได้) | `dev5-closing-bar-xray-on-320x700.log` |
+| `node e2e/full-route.mjs 320 700` | 19/19 ผ่านทุกขั้น | `full-route-320x700.log` |
+| `node e2e/dev3-session.mjs` (ครูจริง + จอ + ผู้เล่น 3) | ผ่านทุกขั้น (แถบที่แท็บผู้เล่นระหว่างครูนับจริง, waiting-next หลังหมดเวลา, Export 4 แผ่น, ไม่มี pageerror) | `dev3-session.log` |
+| **ของ QA** `node evidence/qa-dev5/qa-probe.mjs 320 700` — ผู้เล่น 6 คน **6 หน้าต่างกัน** ของด่าน 3 (Builder, โต๊ะแล็บ, ปิเปตต์, หยดปรับ, หน้าผล, หน้าต่างยืนยันเปิดค้าง) ครูกดปิดด่านจริง (`dev-close`, นับ 30 วิจริง) | ผ่าน 4/4: ทุกคน node เดิม · ไม่มี between · dialog ไม่เพิ่ม (ยืนยันยังเปิดอยู่) · แถบ top 0 สูง 48 ไม่ล้น · หัวจอ `header.a-top` top = 48 ทุกหน้า (ไม่ถูกบัง) · ไม่มี element ถูกเลื่อน · โฟกัสเดิม · ปุ่มที่กดโดนก่อน (7/17/9/7/0/2 ปุ่ม) ยังกดโดนตัวเองทุกปุ่ม หลุดจอ 0 · หยดปรับ+ยืนยัน ส่งผลทันโดยไม่กดปุ่มใดก่อน → `completed` acc 99.975 · Builder/โต๊ะ/ปิเปตต์ → `incomplete` หน้า "ไม่เสร็จ" · หน้าผล → รอด่านถัดไป · แถบหายหลังปิด | `qa-probe-320x700.log`, ภาพ `qa-closing-{31..36}-*-320x700.png`, `qa-after-*.png` |
+| **ของ QA** `node evidence/qa-dev5/qa-drip-scroll.mjs 320 700` (วินิจฉัยข้อสังเกต Dev) | หน้าหยดปรับก่อนแถบ `.screen` scrollTop 0 (scrollH 700 = clientH 700) → หลังแถบ scrollTop **0** headerTop **48** (scrollH 672 / clientH 652) ทั้งจากสถานะเดิมและหลัง reset — แถบไม่เลื่อนเนื้อหา | `qa-drip-scroll-320x700.log` |
+| ดูภาพ `evidence/dev5/closing-*-{360x800,320x700}.png` (8 ภาพ ถ่าย 10:35-10:37 หลัง `6bba5af` 10:34, `logs/code-commit.txt`=6bba5af) + ภาพของฉัน | แถบอ่านได้ครบที่ 320 ข้อความ 2 บรรทัดไม่ล้น ตัวเลข+“วินาที” อยู่ในแถบ; Builder 320 ปุ่ม "ไปขั้นที่ 2" ยังเห็นเต็ม; หน้าต่างยืนยัน scrim อยู่ใต้แถบ | — |
+| หลังรัน: `lsof :3100 :3500` | ไม่มี listener; พอร์ต 3210 (พรีวิวเจ้าของ) ไม่ถูกแตะ | — |
+
+## เทียบเกณฑ์ผ่านของการ์ด
+- ✅ ระหว่างนับ ผู้เล่นอยู่หน้าเดิม ทำต่อได้ทันทีโดยไม่กดปุ่มใด (probe: หยดปรับกด "ส่งผล" ได้ทันที; e2e: ด่าน 1 แตะปิเปตต์ทันที, โต๊ะแล็บแตะตาชั่งทันที) · ส่งทันก่อนหมดเวลาแล้วถูกนับ (DB `completed` acc 99.975) · ไม่ทัน → `incomplete` + หน้า "ไม่เสร็จ"
+- ✅ ใช้กับทุกหน้าในรายการ: Builder, แผนด่าน 4, โต๊ะแล็บ, ชั่ง, ปิเปตต์, หยดปรับ, ด่าน 1 (เลือก/เหตุผล/อ่านท้องน้ำ), หน้าผล, หน้าต่างยืนยัน, X-Ray (ธงเปิด), เข้าสาย/ยังไม่เริ่ม
+- ✅ แถบไม่ทำเนื้อหากระโดด (สูง 48 คงที่ตลอด 30 วิ; ดันลง 48 px ครั้งเดียวตอนโผล่) ไม่บังปุ่ม (elementFromPoint ทุกปุ่ม 2 ชุดอิสระ) ที่ 320 ไม่ล้น
+- ✅ aria-live polite ไม่แย่งโฟกัส (DOM ตรวจแล้ว; **ไม่ได้ฟังด้วยโปรแกรมอ่านจอจริง** — Dev ระบุเช่นกัน)
+- ✅ หลัง 30 วิ พฤติกรรมเดิม (ไม่เสร็จ / รอด่านถัดไป) ทั้ง e2e 3 ชุดและ probe
+- ✅ ลบโค้ดเต็มจอ/backToLab หมด · ✅ e2e ปรับโดยมีสิ่งทดแทน · ✅ lint/tsc/vitest/build · ✅ ภาพ 4 หน้า × 2 ขนาด ถ่ายหลัง commit สุดท้าย · ✅ RESULT.md ส่วน Dev 5 (บรรทัด 258-) + PROGRESS.md (156-) commit `07b4add`
+
+## ⚪ Low / ข้อสังเกต (ไม่ขวาง — ส่ง CTO)
+- **L1 ข้อสังเกตของ Dev "หยดปรับ 320×700 หัวจอเลื่อนขึ้นใต้แถบ ~15px"**: ไม่ใช่ผลของแถบ — ในสคริปต์ของ Dev ด่าน 3 นับถอยหลังต่อเนื่องจากหน้าปิเปตต์โดยไม่ล้าง ทำให้ `.screen` ของหน้าแล็บสูงเกินพื้นที่ 20 px (672/652) ตั้งแต่ก่อนถึงหน้าหยด แล้วการคลิกของ Playwright (scrollIntoViewIfNeeded บนปุ่มล่างสุดของแผ่น/น้ำ) เลื่อน `.screen` ไว้ ~15 px ก่อนถ่ายภาพ; ภาพจึงเป็นหน้าแล็บที่ถูกเลื่อนปกติใต้แถบ (แถบไม่ได้ทับหัวจอ) ผู้เล่นจริงที่ไม่ได้เลื่อนเห็นหัวจอครบ (probe ของฉัน headerTop 48, scrollTop 0) · ผลข้างเคียงเดียวคือที่ 320×700 หน้าหยดปรับเลื่อนได้ 20 px เมื่อมีแถบ — ยอมรับได้
+- L2 Builder 360×800 ปุ่ม 1 ปุ่มถูกดันลงต่ำกว่าจอ (เลื่อนถึง, ไม่ถูกบัง) ตามที่ Dev รายงาน — เป็นผลจำเป็นของแถบสูง 48 px; ที่ 320×700 ไม่มีปุ่มหลุดในทั้ง 6 หน้าของ probe
+- L3 แถบไม่ถูกทำมืดโดย scrim ของหน้าต่างยืนยัน/X-Ray (อยู่คนละชั้น) — ตั้งใจให้เห็นวินาทีตลอด ตรงเจตนาเจ้าของ
+- L4 ไม่ได้รัน vitest กับ PostgreSQL / Supabase จริง (ฝั่งเซิร์ฟเวอร์ไม่ถูกแก้ diffstat ยืนยัน) — เหมือนรอบ Dev 4
+
+## ไฟล์ที่ QA เพิ่ม (`evidence/qa-dev5/`)
+- `qa-probe.mjs` (6 ผู้เล่น 6 หน้า ครูปิดจริง), `qa-drip-scroll.mjs` (วินิจฉัย L1), ภาพ `qa-closing-*`, `qa-after-*`, `closing-*` (จาก dev5-closing-bar ของรอบ QA), `logs/*`

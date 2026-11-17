@@ -1,0 +1,21 @@
+
+> app@0.1.0 dev
+> next dev -p 3500
+
+▲ Next.js 16.4.6 (Turbopack)
+- Local:         http://localhost:3500
+- Network:       http://192.168.1.176:3500
+✓ Ready in 187ms
+✓ Running next.config.ts took 18ms
+- Cache Components enabled
+- Partial Prefetching enabled
+
+ GET / 200 in 119ms (next.js: 55ms, application-code: 65ms)
+ GET /dev 200 in 21ms (next.js: 2ms, application-code: 18ms)
+ GET / 200 in 14ms (next.js: 0.4ms, application-code: 13ms)
+ GET /?device=c 200 in 19ms (next.js: 1.0ms, application-code: 18ms)
+ GET /dev 200 in 21ms (next.js: 0.8ms, application-code: 21ms)
+ GET / 200 in 20ms (next.js: 0.6ms, application-code: 20ms)
+ GET /?device=b 200 in 17ms (next.js: 0.6ms, application-code: 17ms)
+ GET /?device=b 200 in 10ms (next.js: 0.4ms, application-code: 10ms)
+[?25h
