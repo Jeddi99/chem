@@ -8,3 +8,8 @@ build mock exit 0
 check:client-bundle exit 0
 check:secrets (build Supabase + สแกน) exit 0
 qa-http-probe exit 2 
+
+== รอบปิดงาน (รอบที่ 3) ==
+qa-http-probe (แก้ fileURLToPath แล้ว) exit 0 · สรุป: ผ่าน 42 · ล้ม 0
+tsc exit 0 (รันซ้ำ) · eslint evidence/dev8b/qa-http-probe.ts e2e exit 0
+e2e (เซิร์ฟเวอร์ 3100 mock): ดู e2e-summary-rerun.txt — dev3-results 360 exit 0 · dev3-projector 360 รันเดี่ยวซ้ำ exit 0 (RUN1/RUN2 ล้มจากจังหวะ 0.7s เก็บ log) · dev4-xray off 360 exit 0 · 320×700 ทั้ง 7 สคริปต์ exit 0 · dev4-xray on 360 (ธง, พอร์ต 3500) exit 0

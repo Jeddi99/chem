@@ -1,0 +1,303 @@
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+page.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('button:has-text("สร้างห้องเกม")')
+    - locator resolved to <button class="act primary">สร้างห้องเกม</button>
+  - attempting click action
+    - waiting for element to be visible, enabled and stable
+    - element is not stable
+  - retrying click action
+    - waiting for "http://localhost:3100/dev" navigation to finish...
+    - navigated to "http://localhost:3100/dev"
+    - waiting for element to be visible, enabled and stable
+  - element was detached from the DOM, retrying
+    - waiting for navigation to finish...
+    - navigated to "http://localhost:3100/dev"
+    - locator resolved to <button class="act primary">สร้างห้องเกม</button>
+  - attempting click action
+    - waiting for element to be visible, enabled and stable
+  - element was detached from the DOM, retrying
+    - locator resolved to <button class="act primary">สร้างห้องเกม</button>
+  - attempting click action
+    - waiting for element to be visible, enabled and stable
+    - element is visible, enabled and stable
+    - scrolling into view if needed
+    - waiting for navigation to finish...
+    2 × navigated to "http://localhost:3100/dev"
+      - locator resolved to <button class="act primary">สร้างห้องเกม</button>
+    - attempting click action
+      - waiting for element to be visible, enabled and stable
+    - element was detached from the DOM, retrying
+      - waiting for "http://localhost:3100/dev" navigation to finish...
+    - navigated to "http://localhost:3100/dev"
+    - locator resolved to <button class="act primary">สร้างห้องเกม</button>
+  - attempting click action
+    - waiting for element to be visible, enabled and stable
+    - element is visible, enabled and stable
+    - scrolling into view if needed
+    - locator resolved to <button class="act primary">สร้างห้องเกม</button>
+  - attempting click action
+    - waiting for "http://localhost:3100/dev" navigation to finish...
+    - navigated to "http://localhost:3100/dev"
+    2 × waiting for element to be visible, enabled and stable
+    - element was detached from the DOM, retrying
+      - waiting for navigation to finish...
+      - navigated to "http://localhost:3100/dev"
+      - locator resolved to <button class="act primary">สร้างห้องเกม</button>
+    - attempting click action
+    - waiting for element to be visible, enabled and stable
+  - element was detached from the DOM, retrying
+    2 × locator resolved to <button class="act primary">สร้างห้องเกม</button>
+  - attempting click action
+    - waiting for element to be visible, enabled and stable
+    - element is visible, enabled and stable
+    - scrolling into view if needed
+    - locator resolved to <button class="act primary">สร้างห้องเกม</button>
+  - attempting click action
+    - waiting for "http://localhost:3100/dev" navigation to finish...
+    - navigated to "http://localhost:3100/dev"
+    - waiting for element to be visible, enabled and stable
+  - element was detached from the DOM, retrying
+    - waiting for navigation to finish...
+    - navigated to "http://localhost:3100/dev"
+    - locator resolved to <button class="act primary">สร้างห้องเกม</button>
+  - attempting click action
+    - waiting for element to be visible, enabled and stable
+  - element was detached from the DOM, retrying
+    - locator resolved to <button class="act primary">สร้างห้องเกม</button>
+    - waiting for "http://localhost:3100/dev" navigation to finish...
+    - navigated to "http://localhost:3100/dev"
+    - locator resolved to <button class="act primary">สร้างห้องเกม</button>
+  - attempting click action
+    - waiting for element to be visible, enabled and stable
+  - element was detached from the DOM, retrying
+    - waiting for "http://localhost:3100/dev" navigation to finish...
+    - navigated to "http://localhost:3100/dev"
+    - locator resolved to <button class="act primary">สร้างห้องเกม</button>
+  - attempting click action
+    - waiting for element to be visible, enabled and stable
+    - element is visible, enabled and stable
+    - scrolling into view if needed
+    - waiting for navigation to finish...
+    - navigated to "http://localhost:3100/dev"
+    - locator resolved to <button class="act primary">สร้างห้องเกม</button>
+  - attempting click action
+    - waiting for element to be visible, enabled and stable
+    - element is visible, enabled and stable
+    - scrolling into view if needed
+    2 × locator resolved to <button class="act primary">สร้างห้องเกม</button>
+    - attempting click action
+      - waiting for element to be visible, enabled and stable
+    - element was detached from the DOM, retrying
+    - waiting for "http://localhost:3100/dev" navigation to finish...
+    - navigated to "http://localhost:3100/dev"
+    - locator resolved to <button class="act primary">สร้างห้องเกม</button>
+  - attempting click action
+    - waiting for element to be visible, enabled and stable
+    - element is visible, enabled and stable
+    - scrolling into view if needed
+    - waiting for navigation to finish...
+    2 × navigated to "http://localhost:3100/dev"
+      - locator resolved to <button class="act primary">สร้างห้องเกม</button>
+    - attempting click action
+      - waiting for element to be visible, enabled and stable
+      - element is visible, enabled and stable
+      - scrolling into view if needed
+      - waiting for "http://localhost:3100/dev" navigation to finish...
+    - navigated to "http://localhost:3100/dev"
+    - locator resolved to <button class="act primary">สร้างห้องเกม</button>
+  - attempting click action
+    - waiting for "http://localhost:3100/dev" navigation to finish...
+    - navigated to "http://localhost:3100/dev"
+    3 × waiting for element to be visible, enabled and stable
+    - element was detached from the DOM, retrying
+      - locator resolved to <button class="act primary">สร้างห้องเกม</button>
+    - attempting click action
+    - waiting for element to be visible, enabled and stable
+    - element is visible, enabled and stable
+    - scrolling into view if needed
+    - waiting for "http://localhost:3100/dev" navigation to finish...
+    - navigated to "http://localhost:3100/dev"
+    2 × locator resolved to <button class="act primary">สร้างห้องเกม</button>
+    - attempting click action
+      - waiting for element to be visible, enabled and stable
+      - element is visible, enabled and stable
+      - scrolling into view if needed
+    - waiting for navigation to finish...
+    - navigated to "http://localhost:3100/dev"
+    - locator resolved to <button class="act primary">สร้างห้องเกม</button>
+  - attempting click action
+    - waiting for element to be visible, enabled and stable
+  - element was detached from the DOM, retrying
+    2 × waiting for "http://localhost:3100/dev" navigation to finish...
+      - navigated to "http://localhost:3100/dev"
+      - locator resolved to <button class="act primary">สร้างห้องเกม</button>
+    - attempting click action
+      - waiting for element to be visible, enabled and stable
+      - element is visible, enabled and stable
+      - scrolling into view if needed
+    2 × waiting for "http://localhost:3100/dev" navigation to finish...
+      - navigated to "http://localhost:3100/dev"
+      - locator resolved to <button class="act primary">สร้างห้องเกม</button>
+    - attempting click action
+      - waiting for element to be visible, enabled and stable
+    - element was detached from the DOM, retrying
+    - waiting for navigation to finish...
+    - navigated to "http://localhost:3100/dev"
+    - locator resolved to <button class="act primary">สร้างห้องเกม</button>
+  - attempting click action
+    - waiting for element to be visible, enabled and stable
+    - element is visible, enabled and stable
+    - scrolling into view if needed
+    - locator resolved to <button class="act primary">สร้างห้องเกม</button>
+  - attempting click action
+    - waiting for element to be visible, enabled and stable
+  - element was detached from the DOM, retrying
+    - waiting for "http://localhost:3100/dev" navigation to finish...
+    - navigated to "http://localhost:3100/dev"
+    - locator resolved to <button class="act primary">สร้างห้องเกม</button>
+  - attempting click action
+    - waiting for "http://localhost:3100/dev" navigation to finish...
+    - navigated to "http://localhost:3100/dev"
+    2 × waiting for element to be visible, enabled and stable
+    - element was detached from the DOM, retrying
+      - waiting for "http://localhost:3100/dev" navigation to finish...
+      - navigated to "http://localhost:3100/dev"
+      - locator resolved to <button class="act primary">สร้างห้องเกม</button>
+    - attempting click action
+      - waiting for element to be visible, enabled and stable
+      - element is visible, enabled and stable
+      - scrolling into view if needed
+      - waiting for "http://localhost:3100/dev" navigation to finish...
+      - navigated to "http://localhost:3100/dev"
+      - locator resolved to <button class="act primary">สร้างห้องเกม</button>
+    - attempting click action
+    - waiting for element to be visible, enabled and stable
+  - element was detached from the DOM, retrying
+    - waiting for navigation to finish...
+    - navigated to "http://localhost:3100/dev"
+    - locator resolved to <button class="act primary">สร้างห้องเกม</button>
+  - attempting click action
+    - waiting for element to be visible, enabled and stable
+    - element is visible, enabled and stable
+    - scrolling into view if needed
+    - waiting for "http://localhost:3100/dev" navigation to finish...
+    - navigated to "http://localhost:3100/dev"
+    - locator resolved to <button class="act primary">สร้างห้องเกม</button>
+  - attempting click action
+    - waiting for element to be visible, enabled and stable
+    - element is visible, enabled and stable
+    - scrolling into view if needed
+
+    at Dev.createRoom (/Users/jeddilok/c/allproject/เคมี/app/e2e/helpers.mjs:61:21)
+    at async file:///Users/jeddilok/c/allproject/%E0%B9%80%E0%B8%84%E0%B8%A1%E0%B8%B5/app/e2e/dev7b-hints.mjs:27:13 {
+  log: [
+    `  - waiting for locator('button:has-text("สร้างห้องเกม")')`,
+    '    - locator resolved to <button class="act primary">สร้างห้องเกม</button>',
+    '  - attempting click action',
+    '    - waiting for element to be visible, enabled and stable',
+    '    - element is not stable',
+    '  - retrying click action',
+    '    - waiting for "http://localhost:3100/dev" navigation to finish...',
+    '    - navigated to "http://localhost:3100/dev"',
+    '    - waiting for element to be visible, enabled and stable',
+    '  - element was detached from the DOM, retrying',
+    '    - waiting for navigation to finish...',
+    '    - navigated to "http://localhost:3100/dev"',
+    '    - locator resolved to <button class="act primary">สร้างห้องเกม</button>',
+    '  - attempting click action',
+    '    - waiting for element to be visible, enabled and stable',
+    '  - element was detached from the DOM, retrying',
+    '    - locator resolved to <button class="act primary">สร้างห้องเกม</button>',
+    '  - attempting click action',
+    '    - waiting for element to be visible, enabled and stable',
+    '    - element is visible, enabled and stable',
+    '    - scrolling into view if needed',
+    '    - waiting for navigation to finish...',
+    '    2 × navigated to "http://localhost:3100/dev"',
+    '      - locator resolved to <button class="act primary">สร้างห้องเกม</button>',
+    '    - attempting click action',
+    '      - waiting for element to be visible, enabled and stable',
+    '    - element was detached from the DOM, retrying',
+    '      - waiting for "http://localhost:3100/dev" navigation to finish...',
+    '    - navigated to "http://localhost:3100/dev"',
+    '    - locator resolved to <button class="act primary">สร้างห้องเกม</button>',
+    '  - attempting click action',
+    '    - waiting for element to be visible, enabled and stable',
+    '    - element is visible, enabled and stable',
+    '    - scrolling into view if needed',
+    '    - locator resolved to <button class="act primary">สร้างห้องเกม</button>',
+    '  - attempting click action',
+    '    - waiting for "http://localhost:3100/dev" navigation to finish...',
+    '    - navigated to "http://localhost:3100/dev"',
+    '    2 × waiting for element to be visible, enabled and stable',
+    '    - element was detached from the DOM, retrying',
+    '      - waiting for navigation to finish...',
+    '      - navigated to "http://localhost:3100/dev"',
+    '      - locator resolved to <button class="act primary">สร้างห้องเกม</button>',
+    '    - attempting click action',
+    '    - waiting for element to be visible, enabled and stable',
+    '  - element was detached from the DOM, retrying',
+    '    2 × locator resolved to <button class="act primary">สร้างห้องเกม</button>',
+    '  - attempting click action',
+    '    - waiting for element to be visible, enabled and stable',
+    '    - element is visible, enabled and stable',
+    '    - scrolling into view if needed',
+    '    - locator resolved to <button class="act primary">สร้างห้องเกม</button>',
+    '  - attempting click action',
+    '    - waiting for "http://localhost:3100/dev" navigation to finish...',
+    '    - navigated to "http://localhost:3100/dev"',
+    '    - waiting for element to be visible, enabled and stable',
+    '  - element was detached from the DOM, retrying',
+    '    - waiting for navigation to finish...',
+    '    - navigated to "http://localhost:3100/dev"',
+    '    - locator resolved to <button class="act primary">สร้างห้องเกม</button>',
+    '  - attempting click action',
+    '    - waiting for element to be visible, enabled and stable',
+    '  - element was detached from the DOM, retrying',
+    '    - locator resolved to <button class="act primary">สร้างห้องเกม</button>',
+    '    - waiting for "http://localhost:3100/dev" navigation to finish...',
+    '    - navigated to "http://localhost:3100/dev"',
+    '    - locator resolved to <button class="act primary">สร้างห้องเกม</button>',
+    '  - attempting click action',
+    '    - waiting for element to be visible, enabled and stable',
+    '  - element was detached from the DOM, retrying',
+    '    - waiting for "http://localhost:3100/dev" navigation to finish...',
+    '    - navigated to "http://localhost:3100/dev"',
+    '    - locator resolved to <button class="act primary">สร้างห้องเกม</button>',
+    '  - attempting click action',
+    '    - waiting for element to be visible, enabled and stable',
+    '    - element is visible, enabled and stable',
+    '    - scrolling into view if needed',
+    '    - waiting for navigation to finish...',
+    '    - navigated to "http://localhost:3100/dev"',
+    '    - locator resolved to <button class="act primary">สร้างห้องเกม</button>',
+    '  - attempting click action',
+    '    - waiting for element to be visible, enabled and stable',
+    '    - element is visible, enabled and stable',
+    '    - scrolling into view if needed',
+    '    2 × locator resolved to <button class="act primary">สร้างห้องเกม</button>',
+    '    - attempting click action',
+    '      - waiting for element to be visible, enabled and stable',
+    '    - element was detached from the DOM, retrying',
+    '    - waiting for "http://localhost:3100/dev" navigation to finish...',
+    '    - navigated to "http://localhost:3100/dev"',
+    '    - locator resolved to <button class="act primary">สร้างห้องเกม</button>',
+    '  - attempting click action',
+    '    - waiting for element to be visible, enabled and stable',
+    '    - element is visible, enabled and stable',
+    '    - scrolling into view if needed',
+    '    - waiting for navigation to finish...',
+    '    2 × navigated to "http://localhost:3100/dev"',
+    '      - locator resolved to <button class="act primary">สร้างห้องเกม</button>',
+    '    - attempting click action',
+    '      - waiting for element to be visible, enabled and stable',
+    ... 87 more items
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v26.12.0

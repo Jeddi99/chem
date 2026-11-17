@@ -498,3 +498,36 @@ H1/M1 ตามเกณฑ์ใน `handoffs/DEV3-FIX1-CARD.md`: รัน pro
 | e2e โหมด mock (`npm run dev -- -p 3100`, Chrome จริง 360×800) | `node e2e/full-route.mjs` · `dev7b-hints.mjs` · `dev7c-results.mjs` | ทั้ง 3 สคริปต์ exit 0 ผ่านทุกขั้น (`e2e-*-360x800.log`, `e2e-summary.txt`) |
 
 **ไม่ได้ทำ/ยังไม่ตรวจ:** e2e ที่ 320×700 และสคริปต์ e2e อื่น (ครู/จอโปรเจกเตอร์/missions) · load-sim 100 คน · โหมด Supabase จริง (migration 0003 ทดสอบกับ PG ในเครื่องเท่านั้น) · ส่วน B นาฬิกาสอบ. ข้อจำกัดที่รู้: OPEN-QUESTIONS Dev 8a-1..3 (build ไม่มี ENV = mock มีเนื้อหาครบ; แผนด่าน 4 อนุมานตัวถูกจากโค้ด client; สตริงสั้น 4 ข้อความที่ซ้ำกับชื่อด่านไม่ถูกนับ).
+
+---
+
+# Dev 8b — นาฬิกาสอบรวมห้อง + QA ของ Dev 8 ทั้งหมด (การ์ด t_a197ef9b, ส่วน B ของ Dev 8; ฐาน 03211f4 ของ 8a) — รอ QA ตรวจ 8a+8b
+หลักฐานอยู่ที่ `app/evidence/dev8b/` (สรุปคำสั่ง/exit: `verify-summary.txt`, `e2e-summary-*.txt`) · ไม่ push/deploy · ไม่แตะ design/ docs/ handoffs/ พอร์ต 3210 · ไม่เปลี่ยนกติกาคะแนน/ข้อสอบ/คำใบ้/xlsx
+
+## สิ่งที่เปลี่ยน
+- **นาฬิกาห้อง (เซิร์ฟเวอร์):** migration `supabase/migrations/0004_exam_clock.sql` เพิ่ม `rooms.pretest_opened_at` / `posttest_opened_at` เขียนด้วย `clock_timestamp()` ตอนครูเปิดขั้นสอบ → จุดหมดเวลา = จุดเริ่ม + 10 นาที เท่ากันทุกเครื่อง. `RoomState.examClock {phase, startedAtMs, endsAtMs}` + `serverNowMs` ให้ไคลเอนต์ชดเชยนาฬิกาเครื่อง (`src/store/exam-clock.ts`) → นาฬิกาเครื่องนักเรียนผิดไม่มีผล · เข้าสาย/รีเฟรชเห็นเวลาที่เหลือจริง.
+- **หมดเวลา:** `PgStore.saveExamDraft/submitExam` ปฏิเสธ (403 "หมดเวลาสอบแล้ว") เมื่อเลยจุดหมด + 3 วินาที (`EXAM_GRACE_MS`) และปิดร่างที่ค้างเป็น `submittedBy: "timeout"` ด้วยคำตอบที่เลือกไว้ (ข้อว่าง = ค่าว่าง) ตอนอ่านสถานะครั้งถัดไป. ไคลเอนต์ (`ExamScreen`) ส่งอัตโนมัติเมื่อถึงจุดหมดและอ่านสถานะใหม่เมื่อเจอ 403 แทนแสดงข้อผิดพลาด. ครูกดไปขั้นถัดไปก่อนหมดเวลาได้ตามเดิม.
+- **mock-store:** นาฬิกาห้องแบบเดียวกัน (dev/สาธิต) + แก้ regression ของ 8a: `snapshotOf` ใส่ `score` ของข้อสอบ.
+- **ข้อความ 3 จุด (ไม่เพิ่มส่วนประกอบ):** หน้าชี้แจงสอบ / ป้ายหน้าครู / จอโปรเจกเตอร์ แก้ถ้อยคำจาก "นับเมื่อผู้เล่นกดเริ่ม" เป็น "นับพร้อมกันทั้งห้องตั้งแต่ครูเปิดสอบ" (OPEN-QUESTIONS Dev 8b-1). หน้าครู/จอไม่มีช่องเวลาที่เหลือในแบบ จึงไม่เพิ่ม (8b-3).
+
+## ผลที่รันจริง
+| รายการ | คำสั่ง | ผลจริง |
+|---|---|---|
+| เทสต์ PG นาฬิกา | `TEST_DATABASE_URL=postgres://postgres@127.0.0.1:54329/postgres npx vitest run src/server/exam-clock.integration.test.ts` | 16 ผ่าน: สองเครื่องเข้าต่างเวลาหมดพร้อมกัน · รีเฟรชไม่เริ่มใหม่ · นาฬิกา/`startedAtMs` เครื่องผิดไม่มีผล · ส่งหลังหมดเวลาถูกปฏิเสธ · เผื่อ ≤ 3 วิ · ครูปิดก่อนหมดเวลาได้ · mutation (commit 165df69): ถอดเกต → ล้ม 9, เผื่อ 30 วิ → ล้ม 8 แล้วคืนค่า |
+| เทสต์ mock/ฟังก์ชันบริสุทธิ์ | `src/store/exam-clock.test.ts` | 10 ผ่าน · ถอดการแก้ snapshot score → exit 1 (RED `snapshot-score-RED.log`) / คืนการแก้ exit 0 (GREEN) |
+| lint / typecheck | `npm run lint` · `npx tsc --noEmit` | lint 0 error (5 warning เดิม) · tsc exit 0 (รันซ้ำหลังแก้ probe) |
+| vitest รวมชุด PG | `TEST_DATABASE_URL=… npx vitest run` | **44 ไฟล์ 1063 ผ่าน** exit 0 (`vitest-pg.log`) |
+| build + check:client-bundle (mock) | `npm run build` · `npm run check:client-bundle` | exit 0 / exit 0 |
+| check:secrets (build Supabase ENV หลอก แล้วสแกน) | `npm run check:secrets` | exit 0 (`check-secrets-green.log`) |
+| QA โจมตีผ่าน HTTP จริง | `npx tsx evidence/dev8b/qa-http-probe.ts` | **ผ่าน 42 · ล้ม 0** (`qa-http-probe.log`; รอบแรกล้มเพราะสคริปต์ใช้ `URL.pathname` กับพาธโฟลเดอร์ไทย → แก้เป็น `fileURLToPath`) · รายละเอียดใน `QA-REPORT.md` |
+| e2e 360×800 (mock, Chrome จริง, `npm run dev -- -p 3100`) | `node e2e/<สคริปต์>.mjs` | ผ่านทั้ง 17 รายการ exit 0: full-route · join-exam · dev8b-exam-clock · dev7b-hints · dev7c-results · play · missions-1-2 · missions-3-4 · dev3-session · dev3-teacher · dev3-results · dev3-projector · dev7d-teacher · dev5-closing-bar · dev6-leave · dev4-xray off (ไม่ตั้งธง) · dev4-xray on (`NEXT_PUBLIC_FEATURE_XRAY=1`, พอร์ต 3500) |
+| e2e 320×700 | `node e2e/<สคริปต์>.mjs 320 700` | ผ่านทั้ง 7 exit 0: full-route · join-exam · dev8b-exam-clock · dev7b-hints · dev7c-results · dev5-closing-bar · dev6-leave |
+| load-sim 100 คน (mock) | `npm run load-sim -- --players 100` | **ผ่านทุกเพดาน:** progress-http + Realtime peak **82**/100 ข้อความ/วินาที · Realtime อย่างเดียว **53**/100 · Presence 0/20 · การเชื่อมต่อสูงสุด **104**/200 · submitExam 200 / saveExamDraft 4,000 ครั้ง (`load-sim-100.json/.log`; doExam ใช้ `examClock.endsAtMs` ของห้อง) |
+
+**ที่ล้มระหว่างทางแล้วแก้/รันซ้ำ (เก็บ log ไว้):**
+- `e2e dev3-results` ล้ม 3 ขั้น → สาเหตุ regression ของ 8a ในโหมด mock (snapshot ครูไม่มี `score` ข้อสอบ) แก้แล้ว + เทสต์ → ผ่าน (`e2e-dev3-results-360x800.RUN1-FAIL-before-mock-score-fix.log`).
+- `e2e dev3-projector` ล้ม 1 ขั้น 2 ครั้ง (ครั้งแรกรันขนานกับ dev3-session, ครั้งที่สองรันต่อจาก dev3-results ขณะ dev server ยังคอมไพล์ — ขั้น "แท่นรางวัลด่าน 3" ตรวจแท่นเส้นประที่ 0.7 วินาทีเป๊ะ) → รันเดี่ยวซ้ำผ่านทุกขั้น exit 0 (`...RUN1-FAIL-flake.log`, `...RUN2-FAIL-serial.log`). เป็นเทสต์ไวต่อจังหวะ ไม่เกี่ยวกับนาฬิกาสอบ (8b ไม่ได้แก้จอโปรเจกเตอร์นอกจากข้อความ 3 จุด).
+- รอบรัน e2e ซ้ำรอบหนึ่งล้มทั้งหมดเพราะ dev server 3100 ไม่ได้เปิด (ไม่ใช่ผลของโค้ด) → เก็บ log ไว้ที่ `prev-failed-server-down/` แล้วรันใหม่ทั้งหมดบนเซิร์ฟเวอร์ที่เปิดอยู่.
+- `dev3-session` ล้มรอบแรกแล้วผ่านเมื่อรันซ้ำ exit 0 (`e2e-summary-session.txt`; log ของรอบแรกไม่ได้เก็บไว้ — สาเหตุไม่ได้วิเคราะห์).
+
+**ไม่ได้ตรวจ:** Supabase จริง (migration 0004 ทดสอบกับ PG ในเครื่องเท่านั้น) · PostgREST จริงด้วย anon key (ใช้ role จำลอง anon/authenticated ใน PG แทน) · Safari/iOS · e2e `play`/`missions-*`/`dev3-*`/`dev7d-teacher`/`dev4-xray` ที่ 320×700 (ชุด 320 รันเฉพาะ 7 สคริปต์ข้างต้น). ฐานข้อมูลชั่วคราว `chemcraft_qa8_mwkmfk0y` ค้างอยู่ใน PG ในเครื่อง (จากรอบ probe แรกที่ล้มก่อนลบ — ลบเองไม่ได้เพราะระบบบล็อกคำสั่ง DROP; ไม่กระทบอะไร). ข้อจำกัดที่รู้: OPEN-QUESTIONS Dev 8b-1..6.

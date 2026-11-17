@@ -4,6 +4,7 @@
 // รัน: npx tsx evidence/dev8b/qa-http-probe.ts   (ต้อง build โหมด Supabase มาก่อน = `npm run check:secrets`)
 import { spawn } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { Pool } from "pg";
 import { s2Actions, calc2 } from "../../src/core/test-helpers";
 
@@ -54,13 +55,13 @@ async function main() {
   const url = new URL(ADMIN_URL);
   url.pathname = `/${dbName}`;
   const pool = new Pool({ connectionString: url.toString(), max: 4 });
-  const SB = new URL("../../supabase/", import.meta.url).pathname;
+  const SB = fileURLToPath(new URL("../../supabase/", import.meta.url));
   await pool.query(readFileSync(`${SB}tests/00-emulate-supabase-roles.sql`, "utf8"));
   for (const f of readdirSync(`${SB}migrations`).filter((x) => x.endsWith(".sql")).sort()) await pool.query(readFileSync(`${SB}migrations/${f}`, "utf8"));
   console.log("db", dbName);
 
   const server = spawn("npx", ["next", "start", "-p", String(PORT)], {
-    cwd: new URL("../..", import.meta.url).pathname,
+    cwd: fileURLToPath(new URL("../..", import.meta.url)),
     env: { ...process.env, NEXT_PUBLIC_SUPABASE_URL: "https://secrets-check.supabase.co", NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon-secrets-check", SUPABASE_DB_URL: url.toString(), SUPABASE_DB_SSL: "disable", TEACHER_CODE: CODE },
     stdio: "ignore",
   });
