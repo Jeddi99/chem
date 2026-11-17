@@ -28,3 +28,4 @@ export function getStore(): GameStore {
 
 export * from "./types";
 export * from "./client-session";
+export * from "./exam-clock";

@@ -13,7 +13,8 @@ import type { Attempt, AttemptResult, AttemptStatus, HintLevel, HintOpenRecord, 
 import { computeProjectorState, computeStandings } from "@/store/derive";
 import { openHint as openHintOp, peekHint as peekHintOp } from "@/store/hint-ops";
 import type { HintContext } from "@/store/hint-ops";
-import { CLOSING_COUNTDOWN_MS, PHASE_ORDER, ROOM_CAPACITY, missionOfPhase } from "@/store/types";
+import { examClockOf } from "@/store/exam-clock";
+import { CLOSING_COUNTDOWN_MS, EXAM_GRACE_MS, PHASE_ORDER, ROOM_CAPACITY, missionOfPhase } from "@/store/types";
 import type {
   ExamPhaseId,
   ExamResultReply,
@@ -73,6 +74,9 @@ interface RoomRow {
   created_ms: number;
   joined_count: number;
   now_ms: number;
+  /** จุดเริ่มนาฬิกาสอบของห้อง (เวลาของเซิร์ฟเวอร์ตอนครูเปิดขั้นสอบ; migration 0004) null = ยังไม่เปิด/ห้องเก่า */
+  pretest_opened_ms: number | null;
+  posttest_opened_ms: number | null;
 }
 
 const ROOM_SELECT = `
@@ -80,10 +84,31 @@ const ROOM_SELECT = `
          (extract(epoch from r.closing_ends_at) * 1000)::float8 as closing_ends_ms,
          r.projector, r.rev, (extract(epoch from r.created_at) * 1000)::float8 as created_ms,
          (select count(*) from public.players p where p.room_id = r.id)::int as joined_count,
-         (extract(epoch from clock_timestamp()) * 1000)::float8 as now_ms
+         (extract(epoch from clock_timestamp()) * 1000)::float8 as now_ms,
+         (extract(epoch from r.pretest_opened_at) * 1000)::float8 as pretest_opened_ms,
+         (extract(epoch from r.posttest_opened_at) * 1000)::float8 as posttest_opened_ms
     from public.rooms r`;
 
+/** จุดเริ่มนาฬิกาสอบของชุดนี้ (ms เวลาเซิร์ฟเวอร์) — null = ห้องยังไม่เคยเปิดขั้นนั้น/ห้องเก่าก่อน migration 0004 */
+const examOpenedMs = (r: RoomRow, phase: ExamPhaseId): number | null => {
+  const v = phase === "pre" ? r.pretest_opened_ms : r.posttest_opened_ms;
+  return v === null || v === undefined ? null : Math.round(v);
+};
+/** เวลาหมดของชุดนี้ (ms เวลาเซิร์ฟเวอร์) — null = ไม่มีนาฬิกา (ห้องเก่า) ไม่บังคับเวลา */
+const examEndsMs = (r: RoomRow, phase: ExamPhaseId): number | null => {
+  const o = examOpenedMs(r, phase);
+  return o === null ? null : examClockOf(phase, o).endsAtMs;
+};
+/** เลยเวลาหมด + เผื่อ 3 วินาทีแล้วไหม (เวลาเซิร์ฟเวอร์ ณ ตอนอ่านแถวห้อง) */
+const examExpired = (r: RoomRow, phase: ExamPhaseId): boolean => {
+  const ends = examEndsMs(r, phase);
+  return ends !== null && r.now_ms > ends + EXAM_GRACE_MS;
+};
+
 function toRoomState(r: RoomRow): RoomState {
+  // นาฬิกาสอบรวมทั้งห้อง: เฉพาะขณะห้องอยู่ขั้นสอบนั้น (หลังครูปิดขั้นแล้วหน้าสอบไม่แสดงอีก)
+  const examPhase: ExamPhaseId | null = r.phase === "pretest" ? "pre" : r.phase === "posttest" ? "post" : null;
+  const opened = examPhase ? examOpenedMs(r, examPhase) : null;
   return {
     id: r.id,
     pin: r.pin,
@@ -94,6 +119,7 @@ function toRoomState(r: RoomRow): RoomState {
     joinedCount: r.joined_count,
     full: r.joined_count >= ROOM_CAPACITY,
     serverNowMs: Math.round(r.now_ms),
+    ...(examPhase && opened !== null ? { examClock: examClockOf(examPhase, opened) } : {}),
     projector: r.projector ?? { mode: "auto" },
     createdAtMs: Math.round(r.created_ms),
     rev: Number(r.rev),
@@ -533,9 +559,38 @@ export class PgStore {
     if (phaseIdx(room.phase) < phaseIdx(phase === "pre" ? "pretest" : "posttest")) throw new ForbiddenError("ครูยังไม่เปิดข้อสอบ");
   }
 
+  /**
+   * ปิดร่างที่ค้างของชุดนี้เมื่อเลยเวลา + เผื่อ 3 วินาที (ใส่ในธุรกรรมของผู้เรียก) — ส่งคำตอบที่บันทึกไว้ให้ ณ จุดสิ้นสุด (submitted_by = timeout)
+   * ข้อที่ไม่ตอบคงว่าง คะแนนตรวจโดยเซิร์ฟเวอร์ ไม่เปลี่ยนคำตอบใด ๆ · studentNumber ไม่ระบุ = ทั้งห้อง · ไม่ทำอะไรถ้ายังไม่เลยเวลา/ห้องเก่าไม่มีนาฬิกา
+   */
+  private async finalizeExpiredExams(q: Queryable, room: RoomRow, phase: ExamPhaseId, studentNumber?: number): Promise<void> {
+    const ends = examEndsMs(room, phase);
+    if (ends === null || !examExpired(room, phase)) return;
+    const own = studentNumber !== undefined;
+    const { rows } = await q.query<Pick<ExamRow, "student_number" | "answers">>(
+      `select student_number, answers from public.exams where room_id = $1 and phase = $2 and submitted_at_ms is null${own ? " and student_number = $3" : ""} for update`,
+      own ? [room.id, phase, studentNumber] : [room.id, phase],
+    );
+    for (const r of rows) {
+      const g = gradeExam(r.answers ?? []);
+      await q.query("update public.exams set submitted_at_ms = $4, submitted_by = 'timeout', score = $5, total = $6 where room_id = $1 and student_number = $2 and phase = $3 and submitted_at_ms is null", [room.id, r.student_number, phase, ends, g.score, g.total]);
+    }
+  }
+
+  /**
+   * ผู้เล่นขอเขียน (ร่าง/ส่ง) หลังหมดเวลา + เผื่อ 3 วินาที: ปฏิเสธทุกกรณี (แม้เคยส่งไปแล้ว — ผู้เรียกอ่านสถานะจริงด้วย getExamState) แต่ปิดร่างที่ค้างของเขาให้ก่อน
+   * ตามคำตอบที่บันทึกไว้ คืน null = ผู้เรียกต้องโยน ForbiddenError หลังธุรกรรมจบ (ไม่ให้การปิดร่างถูก rollback)
+   */
+  private async expiredWrite(q: Queryable, room: RoomRow, phase: ExamPhaseId, studentNumber: number): Promise<null> {
+    await this.finalizeExpiredExams(q, room, phase, studentNumber);
+    return null;
+  }
+
   async getExamState(session: PlayerSession, phase: ExamPhaseId): Promise<ExamState> {
     const { room } = await this.authPlayer(this.pool, session);
     if (phase !== "pre" && phase !== "post") throw new BadRequestError("ชุดข้อสอบไม่ถูกต้อง");
+    // เปิดหน้าสอบ/รีเฟรชหลังหมดเวลา: ร่างที่ค้างถูกปิดเป็น "หมดเวลา" ตามคำตอบที่บันทึกไว้ (ไม่รับคำตอบใหม่)
+    if (examExpired(room, phase)) await this.tx((q) => this.finalizeExpiredExams(q, room, phase, session.studentNumber));
     const { rows } = await this.pool.query<ExamRow>("select student_number, phase, started_at_ms, answers, cursor, submitted_at_ms, submitted_by from public.exams where room_id = $1 and student_number = $2 and phase = $3", [
       room.id,
       session.studentNumber,
@@ -548,9 +603,11 @@ export class PgStore {
     const answers = patch.answers !== undefined ? cleanExamAnswers(patch.answers) : null;
     const cursor = patch.cursor !== undefined ? Math.min(9, Math.max(0, Math.round(Number(patch.cursor) || 0))) : null;
     const wantsStart = patch.startedAtMs !== undefined && patch.startedAtMs !== null;
-    return this.tx(async (q) => {
+    const out = await this.tx(async (q) => {
       const { room } = await this.authPlayer(q, session);
       this.examGate(room, phase);
+      // นาฬิกาสอบของห้อง (เวลาเซิร์ฟเวอร์ ไม่ใช่ค่าจากเครื่องนักเรียน): เลยเวลา + 3 วินาที = ไม่รับร่างใหม่
+      if (examExpired(room, phase)) return this.expiredWrite(q, room, phase, session.studentNumber);
       await q.query("insert into public.exams (room_id, student_number, phase) values ($1,$2,$3) on conflict do nothing", [room.id, session.studentNumber, phase]);
       // ส่งแล้วห้ามแก้; เริ่มแล้วห้ามเริ่มใหม่ (เวลาเริ่ม = ของเซิร์ฟเวอร์)
       await q.query(
@@ -568,13 +625,17 @@ export class PgStore {
       ]);
       return toExamState(phase, rows[0]);
     });
+    if (out === null) throw new ForbiddenError("หมดเวลาสอบแล้ว");
+    return out;
   }
 
   async submitExam(session: PlayerSession, phase: ExamPhaseId, by: "player" | "timeout"): Promise<ExamState> {
     if (by !== "player" && by !== "timeout") throw new BadRequestError("ผู้ส่งไม่ถูกต้อง");
-    return this.tx(async (q) => {
+    const out = await this.tx(async (q) => {
       const { room } = await this.authPlayer(q, session);
       this.examGate(room, phase);
+      // หมดเวลา + เผื่อ 3 วินาทีแล้ว: ไม่รับคำตอบ (ร่างที่ค้างถูกส่งให้ตามที่บันทึกไว้ก่อนหมดเวลา)
+      if (examExpired(room, phase)) return this.expiredWrite(q, room, phase, session.studentNumber);
       await q.query("insert into public.exams (room_id, student_number, phase) values ($1,$2,$3) on conflict do nothing", [room.id, session.studentNumber, phase]);
       await q.query(
         "update public.exams set submitted_at_ms = (extract(epoch from clock_timestamp()) * 1000)::bigint, submitted_by = $4 where room_id = $1 and student_number = $2 and phase = $3 and submitted_at_ms is null",
@@ -585,13 +646,15 @@ export class PgStore {
         session.studentNumber,
         phase,
       ]);
-      // เซิร์ฟเวอร์ตรวจและเก็บคะแนนตอนส่ง (เฉลยอยู่ในโค้ดฝั่งเซิร์ฟเวอร์เท่านั้น) — ส่งให้นักเรียนผ่าน getExamResult หลังครูปิดขั้นสอบเท่านั้น
+      // เซิร์ฟเวอร์ตรวจและเก็บคะแนนตอนส่ง (เฉลยอยู่ในโค้ดฝั่งเซิร์ฟเวอร์เท่านั้น) — ส่งให้นักเรียนผ่าน getExamResult หลังครูปิดขั้นสอบนั้นเท่านั้น
       if (rows[0] && rows[0].submitted_at_ms !== null && rows[0].score === null) {
         const g = gradeExam(rows[0].answers ?? []);
         await q.query("update public.exams set score = $4, total = $5 where room_id = $1 and student_number = $2 and phase = $3 and score is null", [room.id, session.studentNumber, phase, g.score, g.total]);
       }
       return toExamState(phase, rows[0]);
     });
+    if (out === null) throw new ForbiddenError("หมดเวลาสอบแล้ว");
+    return out;
   }
 
   /**
@@ -603,6 +666,8 @@ export class PgStore {
   async getExamResult(session: PlayerSession, phase: ExamPhaseId): Promise<ExamResultReply> {
     if (phase !== "pre" && phase !== "post") throw new BadRequestError("ชุดข้อสอบไม่ถูกต้อง");
     const { room } = await this.authPlayer(this.pool, session);
+    // ร่างที่ค้างและเลยเวลาแล้วถูกปิดเป็นส่งแล้ว (หมดเวลา) ก่อนอ่านคะแนน — ไม่ขึ้นกับว่าเครื่องนักเรียนยังเปิดอยู่ไหม
+    if (examExpired(room, phase)) await this.tx((q) => this.finalizeExpiredExams(q, room, phase, session.studentNumber));
     const over = phase === "pre" ? phaseIdx(room.phase) > phaseIdx("pretest") : room.phase === "closed";
     if (!over) return { kind: "locked" };
     const { rows } = await this.pool.query<ExamRow>("select student_number, phase, started_at_ms, answers, cursor, submitted_at_ms, submitted_by, score from public.exams where room_id = $1 and student_number = $2 and phase = $3", [
@@ -669,7 +734,15 @@ export class PgStore {
         // ข้ามไปขั้นถัดไปโดยด่านเดิมยังไม่ปิด → ปิดด่านให้ก่อน (ครั้งที่ค้างเป็น "ไม่เสร็จ")
         if (m && !cur.closed_missions.includes(m)) await this.closeMissionTx(q, id, m);
         const next = PHASE_ORDER[i + 1];
-        await q.query(`update public.rooms set phase = $2, closing_mission = null, closing_ends_at = null, projector = '{"mode":"auto"}'::jsonb, rev = rev + 1 where id = $1`, [id, next]);
+        // จุดเริ่มนาฬิกาสอบ (Dev 8b): เวลาของเซิร์ฟเวอร์ตอนครูเปิดขั้นสอบ เก็บถาวรต่อชุด (ไม่ถูกเขียนทับเมื่อครูเปิดขั้นถัดไป) — เซิร์ฟเวอร์ใช้ตัดสินว่ารับคำตอบหลังหมดเวลาไหม
+        await q.query(
+          `update public.rooms set phase = $2::text, closing_mission = null, closing_ends_at = null, projector = '{"mode":"auto"}'::jsonb, rev = rev + 1,
+              phase_opened_at = clock_timestamp(),
+              pretest_opened_at = case when $2::text = 'pretest' then clock_timestamp() else pretest_opened_at end,
+              posttest_opened_at = case when $2::text = 'posttest' then clock_timestamp() else posttest_opened_at end
+            where id = $1`,
+          [id, next],
+        );
         return { room: (await this.roomRow(q, id))!, changed: true };
       });
       if (changed) this.ring(id, Number(room.rev));
@@ -743,6 +816,12 @@ export class PgStore {
       await this.finalizeIfDue(id);
       const room = await this.roomRow(this.pool, id);
       if (!room) return null;
+      // ข้อสอบที่ค้างและเลยเวลาแล้วถูกปิดเป็น "หมดเวลา" ก่อนครูอ่าน (หน้าครู/จอโปรเจกเตอร์/Export เห็นตรงกันโดยไม่ต้องพึ่งเครื่องนักเรียน)
+      for (const ph of ["pre", "post"] as const) {
+        if (!examExpired(room, ph)) continue;
+        const open = await this.pool.query("select 1 from public.exams where room_id = $1 and phase = $2 and submitted_at_ms is null limit 1", [id, ph]);
+        if (open.rows.length > 0) await this.tx((q) => this.finalizeExpiredExams(q, room, ph));
+      }
       const [players, attempts, exams, hints] = await Promise.all([
         this.pool.query<{ student_number: number; device_hash: string; joined_phase: RoomPhase }>("select student_number, device_hash, joined_phase from public.players where room_id = $1 order by student_number", [id]),
         this.pool.query<AttemptRow>(`select ${LIGHT_ATTEMPT_COLS} from public.attempts where room_id = $1 order by student_number, mission, attempt_no`, [id]),
