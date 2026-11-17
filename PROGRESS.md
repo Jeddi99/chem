@@ -263,3 +263,7 @@ A เข้าห้อง+รอ+เข้าสาย · B สอบ · C ด�
 (7) เทสต์ PG ใหม่ `src/server/secrets.integration.test.ts` (anon SET ROLE อ่านทุกตารางไม่ได้/เรียกฟังก์ชันไม่ได้; getMissionAnswer/getExamResult ก่อนปิด = locked; ขอคำใบ้ข้ามระดับ = refused และ JSON ไม่มีข้อความระดับอื่น/ข้ออื่น; สถานะปลอมไม่เปลี่ยนข้อ) + เทสต์ store mock/Remote ของเมธอดใหม่ ·
 (8) lint/e2e (student 8 สคริปต์×2 ขนาด, teacher/projector)/load-sim 100 → commit ส่วน A → **ส่วน B** (แผนข้างบน: rooms.phase_opened_at → RoomState.examClock; submitExam/saveExamDraft ปฏิเสธเมื่อ now > ends+3s; ExamScreen ใช้ examClock; ตรวจว่าหน้าครู/โปรเจกเตอร์มีช่องเวลาอยู่แล้วไหม ไม่มี → OPEN-QUESTIONS) ·
 ข้อจำกัดที่รู้: `student/lab/mission4.ts` ยังแมปแผน `flask100-split` → ภาชนะที่ถูกฝั่ง client (ตัวถูกของ "แผน" ด่าน 4 อนุมานได้จากโค้ด) — บันทึกใน OPEN-QUESTIONS ตอนปิดส่วน A
+
+### Dev 8 — ผล build โหมด Supabase (checkpoint 3, วัดจริง)
+`NEXT_PUBLIC_SUPABASE_URL=https://x.supabase.co NEXT_PUBLIC_SUPABASE_ANON_KEY=anon-test TEACHER_CODE=… npx next build` ผ่าน · สแกน `.next/static`: `chemcraft:mock:v2` 0 ไฟล์ (mock-store ถูกตัดจริง), `คูณ 0.40` (คำใบ้ระดับ 3) 0, `stage2MassG` 0, `referenceChain` 0, `2.3376` 0 →
+การตัดกิ่ง `require("./mock-store")` ใน store/index.ts + teacher-client.ts ใช้ได้กับ Turbopack. ยังเหลือพบ: `1.169` 1 ไฟล์ (ต้องดูบริบท — อาจเป็นเลขอื่นที่ไม่ใช่เฉลย) และข้อความตัวเลือกเหตุผลด่าน 1 (`STAGE1_REASONS` ใน addendum.ts แสดงให้นักเรียนอยู่แล้วทั้ง 4 ตัวเลือก ไม่ใช่เฉลย — สคริปต์ check:secrets ต้องไม่นับข้อความนี้).
