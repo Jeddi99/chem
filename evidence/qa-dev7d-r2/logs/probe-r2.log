@@ -1,0 +1,22 @@
+
+ RUN  v3.2.7 /Users/jeddilok/c/allproject/เคมี/app
+
+stdout | evidence/qa-dev7d-r2/probe-hint-forge-r2.test.ts > QA r2 forge probes > C: ปิดครั้งที่ 1 แบบผิดก่อน → เปิดคำใบ้ผ่านครั้งที่ 2 → ส่งครั้งที่ 1 ใหม่ด้วยคำตอบถูก (แก้ครั้งที่ปิดแล้ว) → ต้องไม่ได้ 100
+C before [33m94[39m after [33m94[39m [{"no":1,"st":"completed","h":null},{"no":2,"st":"incomplete","h":{"s2.rinseBeaker":3}}]
+
+stdout | evidence/qa-dev7d-r2/probe-hint-forge-r2.test.ts > QA r2 forge probes > D race ×12: openHint ระดับ 1 ผ่านครั้งที่ 2 พร้อมกับปิดครั้งที่ 1 ถูก → ถ้าได้ 100 ต้องเป็นเพราะคำใบ้เปิดหลังปิดจริง (opened_at > ended_at)
+D race (kind:score:opened-ended ms) row:99.1:-1 row:99.1:-1 row:99.1:-1 row:99.1:-1 row:99.1:-1 row:99.1:-1 row:99.1:0 row:99.1:-1 row:99.1:-1 row:99.1:0 row:99.1:-1 row:99.1:-1
+
+stdout | evidence/qa-dev7d-r2/probe-hint-forge-r2.test.ts > QA r2 forge probes > E: คำใบ้ด่าน 2 ไม่หักด่าน 3 (แยกด่าน)
+E m3 {"rank":1,"of":1,"bestAttemptNo":1,"accuracyPct":99.97500000000001,"durationSec":6,"score":100}
+
+stdout | evidence/qa-dev7d-r2/probe-hint-forge-r2.test.ts > QA r2 forge probes > F ปกติ: เปิดระดับ 1 ในครั้งที่ 1 → ปิดผิด → ครั้งที่ 2 เปิดระดับ 2 → ปิดถูก → ครั้งที่ 2 ติดระดับ 2 (สะสม) ครั้งที่ 1 ติดแค่ระดับ 1
+F [{"no":1,"h":{"s2.rinseBeaker":1}},{"no":2,"h":{"s2.rinseBeaker":2}}] [33m98.2[39m
+
+ ✓ evidence/qa-dev7d-r2/probe-hint-forge-r2.test.ts (5 tests) 257ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  17:11:36
+   Duration  672ms (transform 106ms, setup 0ms, collect 152ms, tests 257ms, environment 0ms, prepare 41ms)
+

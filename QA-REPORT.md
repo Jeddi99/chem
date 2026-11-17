@@ -458,3 +458,42 @@
 
 ## ไฟล์ที่ QA เพิ่ม (`evidence/qa-dev7d/`)
 - `probe-hint-forge.test.ts` + `vitest.qa.config.ts` (`TEST_DATABASE_URL=… npx vitest run --config evidence/qa-dev7d/vitest.qa.config.ts`), `http-forge-probe.ts`, `hand-cases.ts`, `excel-check.ts`, `qa-export.xlsx`, `run-e2e.sh`, `shots/`, `logs/`
+
+# QA — Dev 7d รอบ 2 (ตรวจซ้ำหลังแก้ H1/M1) · การ์ด t_7faff219 · lens: execution
+
+ผู้ตรวจ: มะลิ·QA · ตรวจในเครื่องเท่านั้น ไม่ใช่สิทธิ์ push/deploy · **ไม่ได้แก้โค้ดแอป** (เพิ่ม `evidence/qa-dev7d-r2/` + ส่วนนี้ + ใส่ eslint-disable บรรทัดแรกในสคริปต์ QA รอบ 1 `evidence/qa-dev7d/http-forge-probe.ts` ให้ `npm run lint` ทั้ง repo ผ่าน) · candidate HEAD `47b5730` (ฐาน QA `35b356d`)
+
+## ผลตัดสิน: ✅ ผ่าน (APPROVED) — H1 และ M1 ปิดแล้ว ไม่มี Critical/High/Medium ค้าง
+
+## H1 (ปลอมลำดับครั้งที่ทำเพื่อเลี่ยงการหักคำใบ้) — ปิด ✅
+- วิธีแก้: `hintLevelsForAttempt` (core) นับคำใบ้ของด่านเมื่อ (เลขครั้ง ≤ ครั้งนี้) หรือ (ครั้งนี้ยังไม่จบ) หรือ (เปิดก่อน/พร้อมเวลาปิดของครั้งนี้) · ใน PG เวลาปิด `ended_at_ms` และเวลาเปิดคำใบ้ `opened_at_ms` มาจาก `clock_timestamp()` ของฐานทั้งคู่ (ผู้เล่นปลอมไม่ได้) · ครั้งที่ปิดแล้วแก้ได้แค่ `ui` (`pg-store.ts:394`)
+- probe QA รอบ 1 (PG) ที่ HEAD: control 97 · A **97** · B **97** (เดิม 100/100) → `logs/probe-r1-rerun.log`
+- HTTP จริง (`next start :3610` โหมด supabase + PG ฐานชั่วคราว ลบแล้ว) `http-forge-probe-r2.ts` (รอบ 1 + เพิ่มกรณี B): ซื่อตรง 97 · ปลอม A **97** · ปลอม B **97** · สแนปช็อตครูครั้งที่ 1 ของผู้ปลอมทั้งสองติด `hintLevels {"s2.rinseBeaker":3}` (เดิม null) → `logs/http-forge-probe-r2.log`
+- ทางปลอมใหม่ที่ Dev ไม่ได้เทสต์ (`probe-hint-forge-r2.test.ts`, PG): **C** ปิดครั้งที่ 1 ผิดก่อน → เปิดคำใบ้ผ่านครั้งที่ 2 → ส่งครั้งที่ 1 ใหม่ด้วยคำตอบถูก = คงเดิม 94 (แก้ครั้งที่ปิดแล้วไม่ได้) ✅ · **C2** เปิดคำใบ้ผ่านครั้งที่เลขน้อยกว่าที่ค้าง แล้วปิดครั้งนั้น = 97 ✅ · **D** race ×12 เปิดคำใบ้พร้อมปิดครั้งที่ 1: ทุกรอบคำใบ้มีเวลา ≤ เวลาปิด → ถูกหัก (99.1) และ assert ว่า "ได้ 100 ต่อเมื่อเปิดหลังปิดจริง" ผ่าน ✅ · **E** คำใบ้ด่าน 2 ไม่หักด่าน 3 (100) ✅ · **F** ปกติ: สะสมข้ามครั้ง ครั้งที่ 1 ติดระดับ 1 ครั้งที่ 2 ติดระดับ 2 ✅ → `logs/probe-r2.log` 5/5
+- RED ทำซ้ำเอง: worktree ชั่วคราวที่ HEAD ถอดกติกา 2/3 ใน `stampHintLevels` → เทสต์ PG ของ Dev A/B ล้ม 2 ข้อ (17 ผ่าน), probe QA A/B ล้ม + D ล้ม; ที่ HEAD ไม่แก้ = ผ่านทั้งหมด (worktree ลบแล้ว)
+
+## M1 (ตารางคะแนนรายบุคคลล้นที่ 1366) — ปิด ✅
+- colgroup = 64/52/74 + 4×(92/68/54) + คอลัมน์ท้ายยืด ตรงแบบ r3 · e2e dev7d-teacher (รันเอง) ทั้ง "ครั้งแรก"/"ครั้งดีสุด": เนื้อหา 1316 = กรอบ 1316 · หัวคอลัมน์ท้ายขวา 1341 = กรอบขวา 1341 · ป้ายสูงสุด 3 ใบ/แถว ถูกตัด 0 · ภาพ `evidence/dev7d-r2/teacher-scores-{first,best}.png` ตรวจด้วยตา: หัวทุกคอลัมน์ไม่ซ้อน ป้าย 2 ใบ + "+N" เห็นครบ ไม่มีแถบเลื่อนแนวนอน
+
+## คำสั่งที่รันเองและผลจริง (HEAD 47b5730 · log ใน `evidence/qa-dev7d-r2/logs/`)
+| คำสั่ง | ผล | log |
+|---|---|---|
+| `npx tsc --noEmit` | exit 0 | `tsc.log` |
+| `npx eslint src e2e scripts` / `npm run lint` | exit 0 / exit 0 (0 error, 4 warning ในไฟล์ evidence เดิม) | `eslint.log`, `lint.log` |
+| `TEST_DATABASE_URL=…54329 npx vitest run` | **40 ไฟล์ 988 ผ่าน** | `vitest.log` |
+| `npm run build` + `check:client-bundle` | exit 0 / ผ่าน (66 ไฟล์ ไม่พบความลับ) | `build.log`, `check-client-bundle.log` |
+| probe QA รอบ 1 + รอบ 2 (PG) | 3/3 + 5/5 | `probe-r1-rerun.log`, `probe-r2.log` |
+| HTTP forge probe (next start supabase + PG) | FIXED: A/B ถูกหัก | `http-forge-probe-r2.log` |
+| e2e นักเรียน 8 สคริปต์ × 360×800 / 320×700 (next dev :3100 mock) | **16/16 exit 0** | `e2e-*.log`, `e2e-summary.txt` |
+| e2e dev7d-teacher / dev3-results / dev3-teacher | exit 0 ทั้งหมด | `e2e-dev7d-teacher.log` ฯลฯ |
+| e2e dev3-projector × 3 รอบ | รอบ 1 และ 3 ล้ม 1 ขั้น (ดู L4) รอบ 2 ผ่าน 16/16 · ขั้นอื่นผ่านทุกรอบ | `e2e-dev3-projector*.log` |
+| load-sim 100 | ไม่ได้รันซ้ำ — รอบ 2 ไม่แตะเส้นทาง realtime/โหลด (รันเองแล้วรอบ 1 ที่ a733dd4 ผ่าน, Dev รันที่ HEAD ผ่าน) | — |
+
+## ⚪ Low / ข้อสังเกต (ไม่ขวาง — ส่ง CTO)
+- **L1-L3** จากรอบ 1 ยังคงอยู่ (100.00 % หักบรรทัดที่ 320, load-sim ไม่มีการเปิดคำใบ้/ยังไม่วัด local-pg, ยังไม่รัน Supabase จริง/Safari)
+- **L4 (ใหม่)** e2e `dev3-projector` ขั้น "lobby → สอบก่อน" ล้ม 2 ใน 3 รอบ: อ่าน `stat-done` ทันทีที่ `data-status="exam"` ได้ "0 จาก 41" ก่อนผลสอบของบอตมาถึง (คาด 23) — เป็นการรอในเทสต์ไม่พอ (`e2e/dev3-projector.mjs:199` ไม่เปลี่ยนตั้งแต่ Dev 3 `bf6f37d`) โค้ดจอส่วนนี้ 7d ไม่ได้แตะ (7d เปลี่ยนแค่ป้ายแท่น) ไม่ใช่ regression · แนะนำเปลี่ยนเป็น `waitForFunction` รอข้อความ "23จาก41คน" (การ์ดถัดไป)
+- **L5 (ใหม่)** กติกาข้อ 3 (นับคำใบ้ที่เปิดก่อนเวลาปิด) อาจหักเกินในกรณีแคบมาก: การปิดครั้งที่ 1 ส่งไม่สำเร็จ **สองรอบ** (openHint เรียก `flushAll` ก่อนเสมอ) ระหว่างที่ผู้เล่นกด "ทำใหม่" และเปิดคำใบ้ในครั้งที่ 2 สำเร็จ → ครั้งที่ 1 ถูกหักด้วย · เป็นทิศทางปลอดภัย (ไม่เปิดช่องโกง) ไม่ต้องแก้ตอนนี้ บันทึกไว้ให้ CTO
+- ไม่ได้เล่นผ่าน UI ในโหมด PG/Supabase (ฝั่ง client โหมดนี้ต้องมี Supabase Realtime จริง) — เส้นทางเซิร์ฟเวอร์ยืนยันด้วย HTTP probe + PG tests แทน
+
+## ไฟล์ที่ QA เพิ่ม (`evidence/qa-dev7d-r2/`)
+- `probe-hint-forge-r2.test.ts` + `vitest.qa.config.ts` (`TEST_DATABASE_URL=… npx vitest run --config evidence/qa-dev7d-r2/vitest.qa.config.ts`), `http-forge-probe-r2.ts`, `run-e2e.sh`, `logs/`, `shots/`

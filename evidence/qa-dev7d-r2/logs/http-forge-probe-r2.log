@@ -1,0 +1,9 @@
+teacher login 200
+room phase mission-2 pin 588517
+forger hint replies [{"kind":"row","level":1,"texts":1},{"kind":"row","level":2,"texts":2},{"kind":"row","level":3,"texts":3}]
+forgerB m2 {"rank":1,"of":3,"bestAttemptNo":1,"accuracyPct":99.98288843258042,"durationSec":10,"score":97}
+honest  m2 {"rank":1,"of":3,"bestAttemptNo":1,"accuracyPct":99.98288843258042,"durationSec":10,"score":97}
+forger  m2 {"rank":1,"of":3,"bestAttemptNo":1,"accuracyPct":99.98288843258042,"durationSec":10,"score":97}
+teacher attempts [{"n":1,"no":1,"status":"completed","hintLevels":{"s2.rinseBeaker":3}},{"n":2,"no":1,"status":"completed","hintLevels":{"s2.rinseBeaker":3}},{"n":2,"no":2,"status":"incomplete","hintLevels":{"s2.rinseBeaker":3}},{"n":3,"no":1,"status":"completed","hintLevels":{"s2.rinseBeaker":3}},{"n":3,"no":50,"status":"incomplete","hintLevels":{"s2.rinseBeaker":3}}]
+FIXED: forgers A/B penalised
+no bypass

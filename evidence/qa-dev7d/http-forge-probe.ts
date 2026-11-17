@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- QA probe script, not app code */
 // QA (มะลิ·QA Dev 7d): ปลอมให้ไม่ถูกหักคำใบ้ผ่าน HTTP จริง (/api/play) — next start :3610 โหมด supabase (PostgreSQL ในเครื่อง)
 import { calc2, s2Actions } from "../../src/core/test-helpers";
 const BASE = "http://localhost:3610";

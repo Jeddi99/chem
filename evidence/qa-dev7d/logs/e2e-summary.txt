@@ -20,3 +20,5 @@ dev3-results exit 0
 dev7d-teacher exit 0
 dev3-projector exit 0
 dev4-xray off 360x800 exit 0
+dev4-xray exit 1
+done
