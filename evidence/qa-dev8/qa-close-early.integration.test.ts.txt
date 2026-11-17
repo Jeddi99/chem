@@ -1,0 +1,143 @@
+/**
+ * นาฬิกาสอบรวมทั้งห้อง (การ์ด Dev 8b ส่วน B) — ทดสอบกับ PostgreSQL จริง รันเมื่อมี TEST_DATABASE_URL เท่านั้น
+ *   TEST_DATABASE_URL=postgres://postgres@127.0.0.1:54329/postgres npx vitest run src/server/exam-clock.integration.test.ts
+ * สร้างฐานข้อมูลชื่อสุ่ม แล้วรัน supabase/tests/00-emulate-supabase-roles.sql + migration ทั้งหมดเอง (เหมือน secrets.integration.test.ts)
+ *
+ * เวลา: เทสต์ย้อนจุดเริ่มนาฬิกาของห้องใน SQL (rooms.pretest_opened_at = เวลาเซิร์ฟเวอร์ − X) แทนการรอจริง 10 นาที
+ *
+ * สิ่งที่พิสูจน์
+ *  A. นาฬิกาเริ่มเมื่อครูเปิดขั้นสอบ (เวลาเซิร์ฟเวอร์) +10 นาที มีเฉพาะขณะห้องอยู่ขั้นสอบนั้น
+ *  B. สองเครื่องเข้าต่างเวลา: เห็นจุดหมดเวลาเดียวกัน เวลาที่เหลือของคนเข้าสายน้อยกว่าจริง และหมดพร้อมกัน (ทั้งคู่รับ/ทั้งคู่ปฏิเสธที่ขอบเดียวกัน)
+ *  C. รีเฟรช/เข้าซ้ำ/กดเริ่มสอบอีกครั้ง ไม่เริ่มนาฬิกาใหม่
+ *  D. นาฬิกาเครื่องนักเรียนผิดไม่มีผล: เวลาที่เครื่องอ้าง (startedAtMs ปลอม) ไม่ถูกใช้ และการคำนวณเวลาที่เหลือฝั่งเครื่องหักล้างความคลาดเคลื่อนด้วย serverNowMs
+ *  E. ส่ง/บันทึกร่างหลังหมดเวลา (+3 วินาที) ถูกปฏิเสธ (ForbiddenError → 403) ร่างที่ค้างถูกส่งให้ตามที่เลือกไว้ ข้อที่ไม่ตอบว่าง ไม่มีคำตอบใหม่เข้า
+ *  F. ครูปิดขั้นสอบก่อนหมดเวลาได้ตามเดิม (ร่างค้างเป็นร่าง ไม่ถูกปิดก่อนเวลา) · ห้องเก่าไม่มีนาฬิกาไม่ถูกบังคับเวลา
+ *  G. คอลัมน์จุดเริ่มนาฬิกา anon อ่าน/แก้ไม่ได้
+ */
+import { randomBytes } from "node:crypto";
+import { readFileSync, readdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { Pool } from "pg";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { ExamAnswer } from "@/core";
+import { TEST_ITEMS, correctOptionId, gradeExam } from "@/core/server";
+import { EXAM_DURATION_MS, EXAM_GRACE_MS, examRemainingMs } from "@/store";
+import type { PlayerSession, RoomState } from "@/store/types";
+import { dispatchPlayer } from "./dispatch";
+import { ForbiddenError, PgStore } from "./pg-store";
+import type { PoolLike } from "./pg-store";
+
+const BASE_URL = process.env.TEST_DATABASE_URL;
+const SUPABASE_DIR = process.cwd() + "/supabase/";
+
+describe.skipIf(!BASE_URL)("QA probe Dev 8 — ครูปิดสอบก่อนเวลา + แชร์เฉลย", () => {
+  let dbName = "";
+  let pool: Pool;
+  let store: PgStore;
+  let seq = 0;
+
+  const q = async <T = Record<string, unknown>>(text: string, params: unknown[] = []): Promise<T[]> => (await pool.query(text, params)).rows as T[];
+
+  beforeAll(async () => {
+    dbName = `chemcraft_it_${Date.now().toString(36)}_${randomBytes(3).toString("hex")}`;
+    const admin = new Pool({ connectionString: BASE_URL, max: 1 });
+    try {
+      await admin.query(`create database ${dbName}`);
+    } finally {
+      await admin.end();
+    }
+    const url = new URL(BASE_URL!);
+    url.pathname = `/${dbName}`;
+    pool = new Pool({ connectionString: url.toString(), max: 8 });
+    await pool.query(readFileSync(`${SUPABASE_DIR}tests/00-emulate-supabase-roles.sql`, "utf8"));
+    for (const f of readdirSync(`${SUPABASE_DIR}migrations`).filter((x) => x.endsWith(".sql")).sort()) {
+      await pool.query(readFileSync(`${SUPABASE_DIR}migrations/${f}`, "utf8"));
+    }
+    store = new PgStore(pool as unknown as PoolLike);
+  }, 60_000);
+
+  afterAll(async () => {
+    await pool?.end();
+  });
+
+  // ───────── ตัวช่วย ─────────
+  const tok = (tag: string) => `device-${tag}-${++seq}-abcdef12`;
+  async function advanceTo(room: RoomState, phase: RoomState["phase"]): Promise<RoomState> {
+    let cur = room;
+    for (let i = 0; i < 20 && cur.phase !== phase; i++) cur = await store.teacher.openNextPhase(room.id);
+    expect(cur.phase).toBe(phase);
+    return cur;
+  }
+  async function newRoomAt(phase: RoomState["phase"]): Promise<RoomState> {
+    return advanceTo(await store.teacher.createRoom("ม.4/C"), phase);
+  }
+  async function join(room: RoomState, n: number): Promise<PlayerSession> {
+    const r = await store.joinRoom({ pin: room.pin, studentNumber: n, deviceToken: tok(`p${n}`) });
+    if (!r.ok) throw new Error(`join ล้มเหลว: ${r.reason}`);
+    return r.session;
+  }
+  /** ย้อนจุดเริ่มนาฬิกาของชุดนั้น → ตอนนี้ผ่านไป elapsedMs แล้ว (เวลาเซิร์ฟเวอร์ของ PostgreSQL เอง) */
+  async function setElapsed(roomId: string, phase: "pre" | "post", elapsedMs: number): Promise<void> {
+    const col = phase === "pre" ? "pretest_opened_at" : "posttest_opened_at";
+    await pool.query(`update public.rooms set ${col} = clock_timestamp() - ($2::float8 * interval '1 millisecond') where id = $1`, [roomId, elapsedMs]);
+  }
+  const A = (itemId: number, optionId: ExamAnswer["optionId"]): ExamAnswer => ({ itemId, optionId });
+  const rightAnswers = (n: number): ExamAnswer[] => TEST_ITEMS.slice(0, n).map((it) => A(it.id, correctOptionId(it)));
+  const examRow = async (roomId: string, n: number, phase: "pre" | "post") =>
+    (await q<{ answers: ExamAnswer[]; submitted_at_ms: string | null; submitted_by: string | null; score: number | null; total: number | null; started_at_ms: string | null }>(
+      "select answers, submitted_at_ms, submitted_by, score, total, started_at_ms from public.exams where room_id = $1 and student_number = $2 and phase = $3",
+      [roomId, n, phase],
+    ))[0];
+
+
+  it("P1 posttest: ครูปิดขั้นสอบหลังเรียนตอน 3 นาที → A อ่านเฉลยเต็ม → B ส่งคำตอบตามเฉลยได้ไหม", async () => {
+    const room = await newRoomAt("posttest");
+    const a = await join(room, 1);
+    const b = await join(room, 2);
+    await store.saveExamDraft(a, "post", { startedAtMs: 1, answers: [A(TEST_ITEMS[0].id, "a")] });
+    await store.submitExam(a, "post", "player");
+    await store.saveExamDraft(b, "post", { startedAtMs: 1, answers: [] }); // B เปิดหน้าสอบไว้ ยังไม่ส่ง
+    await setElapsed(room.id, "post", 3 * 60_000);
+    const closed = await store.teacher.openNextPhase(room.id);
+    console.log("P1 room phase after teacher close:", closed.phase);
+    const keyA = await store.getExamResult(a, "post");
+    console.log("P1 A result kind:", keyA.kind, "items with correctOptionId:", keyA.kind === "full" ? keyA.items.length : 0);
+    if (keyA.kind !== "full") return;
+    const answers = keyA.items.map((it) => A(it.itemId, it.correctOptionId));
+    let draftOk = "?", submitOk = "?";
+    try { await store.saveExamDraft(b, "post", { answers }); draftOk = "ACCEPTED"; } catch (e) { draftOk = "REJECTED " + (e as Error).message; }
+    try { await store.submitExam(b, "post", "player"); submitOk = "ACCEPTED"; } catch (e) { submitOk = "REJECTED " + (e as Error).message; }
+    const rowB = await examRow(room.id, 2, "post");
+    const resB = await store.getExamResult(b, "post");
+    console.log("P1 B draft:", draftOk, "| submit:", submitOk, "| B row score:", rowB?.score, "/", rowB?.total, "by", rowB?.submitted_by, "| B result:", resB.kind, (resB as {score?: number}).score);
+    // dispatcher path (HTTP-equivalent) for a third player C who joins after close?
+    let joinC = "?";
+    try { const r = await store.joinRoom({ pin: room.pin, studentNumber: 3, deviceToken: tok("p3") }); joinC = r.ok ? "JOINED" : "refused " + r.reason; } catch (e) { joinC = "error " + (e as Error).message; }
+    console.log("P1 late join after closed:", joinC);
+  });
+
+  it("P2 pretest: ครูปิดขั้นสอบก่อนเรียนตอน 2 นาที → B (ยังไม่ส่ง) ส่งระหว่างด่าน 1 ได้ไหม + ได้คะแนนกลับไหม", async () => {
+    const room = await newRoomAt("pretest");
+    const b = await join(room, 2);
+    await store.saveExamDraft(b, "pre", { startedAtMs: 1, answers: [] });
+    await setElapsed(room.id, "pre", 2 * 60_000);
+    const m1 = await store.teacher.openNextPhase(room.id);
+    let sub = "?";
+    try { await store.submitExam(b, "pre", "player"); sub = "ACCEPTED"; } catch (e) { sub = "REJECTED " + (e as Error).message; }
+    const r = await store.getExamResult(b, "pre");
+    console.log("P2 phase:", m1.phase, "| B pre submit during mission-1:", sub, "| result:", JSON.stringify(r).slice(0, 80));
+  });
+
+  it("P3 ขอบเวลา: ร่างที่ ends+2.5s รับ / ส่งที่ ends+3.5s ปฏิเสธ และคำตอบถูกปิดตามร่าง", async () => {
+    const room = await newRoomAt("pretest");
+    const b = await join(room, 2);
+    await store.saveExamDraft(b, "pre", { startedAtMs: 1, answers: [] });
+    await setElapsed(room.id, "pre", 10 * 60_000 + 2500);
+    let d = "?"; try { await store.saveExamDraft(b, "pre", { answers: rightAnswers(3) }); d = "ACCEPTED"; } catch (e) { d = "REJECTED"; }
+    await setElapsed(room.id, "pre", 10 * 60_000 + 3500);
+    let s = "?"; try { await store.saveExamDraft(b, "pre", { answers: rightAnswers(10) }); s = "ACCEPTED"; } catch (e) { s = "REJECTED " + (e as Error).message; }
+    let s2 = "?"; try { await store.submitExam(b, "pre", "player"); s2 = "ACCEPTED"; } catch (e) { s2 = "REJECTED " + (e as Error).message; }
+    const row = await examRow(room.id, 2, "pre");
+    console.log("P3 draft@+2.5s:", d, "| draft@+3.5s:", s, "| submit@+3.5s:", s2, "| final:", row.submitted_by, row.score, "answers", row.answers.length);
+  });
+});

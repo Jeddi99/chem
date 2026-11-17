@@ -524,3 +524,39 @@ HEAD ที่ตรวจ: ดู `git log` ของ `app/` (ฐาน 8a = 03
 
 ## คำสั่งทำซ้ำ
 `npm run check:secrets` (build Supabase + สแกน) → `npx tsx evidence/dev8b/qa-http-probe.ts` · `TEST_DATABASE_URL=postgres://postgres@127.0.0.1:54329/postgres npx vitest run src/server/secrets.integration.test.ts src/server/exam-clock.integration.test.ts`
+
+---
+
+# QA อิสระ — Dev 8 (8a + 8b รวม) รอบ 1 · การ์ด t_a197ef9b · lens: artifact (+ probe โจมตีแบบนักเรียน)
+
+ตรวจโดย มะลิ·QA ที่ HEAD `7644fea` (ฐาน 8a `03211f4`) ในเครื่องเท่านั้น ไม่ได้แก้โค้ดแอป ไม่ push/deploy ไม่แตะพอร์ต 3210 (process นั้นรันจาก `preview-dev3/` ไม่ใช่ `app/`)
+
+## ผลตัดสิน: ❌ ส่งกลับแก้ (CHANGES REQUESTED) — พบ 🟠 High 1 ข้อ
+
+## 🟠 H1 — ครูปิดสอบหลังเรียนก่อนหมดเวลา → เฉลยเต็มออกแล้ว แต่เซิร์ฟเวอร์ยังรับคำตอบสอบชุดนั้น → คัดลอกเฉลยไปส่งได้ 10/10
+- ที่มา: `src/server/pg-store.ts` `examGate()` (บรรทัด ~557) ตรวจแค่ "ห้องถึงขั้นสอบแล้ว" ส่วน `saveExamDraft`/`submitExam` ปฏิเสธเฉพาะ `examExpired` (เลย 10 นาที+3 วิ) ขณะที่ `getExamResult(post)` คืน `kind:"full"` (correctOptionId + rationale ทั้ง 10 ข้อ) ทันทีที่ `room.phase === "closed"`
+- ทำซ้ำ (PG จริง, `evidence/qa-dev8/qa-close-early.integration.test.ts.txt` → คัดลอกไป `src/server/` แล้วรันด้วย `TEST_DATABASE_URL=postgres://postgres@127.0.0.1:54329/postgres npx vitest run`):
+  1. ห้องขั้น posttest, A ส่งแล้ว, B เปิดหน้าสอบค้างไว้ · ผ่านไป 3 นาที ครูกดปิด → `closed`
+  2. A `getExamResult("post")` → `full` 10 ข้อ (มีตัวเลือกที่ถูก)
+  3. B `saveExamDraft` ด้วยเฉลยของ A → **ACCEPTED**, `submitExam` → **ACCEPTED**, คะแนนในฐาน **10/10 by player**
+  - ผลจริง: `P1 B draft: ACCEPTED | submit: ACCEPTED | B row score: 10 / 10 by player | B result: full 10`
+- ทาง HTTP: `dispatch.ts` บรรทัด 78-83 ส่งต่อ `saveExamDraft/submitExam/getExamResult` ตรงเข้า store ไม่มีเกตเพิ่ม → ผลเดียวกันผ่าน `/api/play` (ไม่ได้รันซ้ำทาง HTTP รอบนี้)
+- ทำไมขัดการ์ด: ส่วน A ข้อ 2 "คะแนนสอบและเฉลยส่งกลับได้ต่อเมื่อครูปิดขั้นสอบนั้นแล้ว" + จุดประสงค์ "กันนักเรียนแอบดู" — เฉลยที่ปล่อยแล้วต้องไม่ใช้กับคำตอบที่ยังรับได้ · ด่าน 1-4 ทำถูกอยู่แล้ว (ปิดด่าน = ปิดครั้งที่ค้าง + ห้ามเขียน, `pg-store.ts:429`) แต่ข้อสอบไม่สอดคล้อง
+- กรณีเดียวกันกับชุดก่อนเรียน: ถ้าครูเดินทั้งเกมจบภายใน 10 นาทีหลังเปิด pretest เฉลยชุดเดียวกันออกขณะ pre ยังรับคำตอบ (โอกาสน้อย แต่รากเดียวกัน) · และ `P2`: ครูปิด pretest ตอน 2 นาที → B ยังส่ง pre ระหว่างด่าน 1 ได้ (ACCEPTED) — ไม่รั่วเฉลย แต่เป็นรากเดียวกัน
+- ผลที่ต้องการ (เลือกวิธีได้ ขอให้ CTO/Dev ตัดสิน): **ไม่มีช่วงเวลาใดที่เฉลยรายข้อของชุดข้อสอบออกได้ ขณะที่เซิร์ฟเวอร์ยังรับคำตอบชุดนั้นจากใครก็ได้ในห้อง** เช่น (ก) เมื่อห้องเลยขั้นสอบนั้น ปิดร่างที่ค้างเป็น timeout ตามคำตอบที่บันทึกไว้แล้วปฏิเสธการเขียน (เหมือนด่าน — แก้ 8b-2 ไปด้วย) หรือ (ข) ไม่ส่ง `full` จนกว่าทั้ง pre และ post จะ `examExpired` แล้ว · ต้องมีเทสต์ PG สำหรับเส้นทาง P1 (RED บนโค้ดปัจจุบัน → GREEN)
+
+## ⚪ Low / ข้อสังเกต (ไม่ขวาง)
+- L1 (design-inherited): CSS ที่ส่งถึงนักเรียนมี `--mass:2.338` (`src/styles/student.css:24`, `src/projector/projector.css:37` มาจาก design/r2-full) = หนึ่งในคำตอบที่รับของด่าน 2 (`missions-key.ts:24`) ไม่ใช่ JS และไม่อยู่ในบริบทเฉลย จึงไม่ขัดเกณฑ์ข้อ 7 ตรงตัว และค่าคำนวณได้จากโจทย์ — ถ้าจะเก็บให้หมดจด เปลี่ยนค่าเริ่มเป็น 0 (LabBench ตั้งค่าจริงแบบ inline อยู่แล้ว)
+- L2: `getExamResult` ของคนที่ยังไม่ส่งตอนครูปิดก่อนเวลาได้ `none` จนกว่านาฬิกาห้องหมด (ผลของ 8b-2) — ถ้าเลือกวิธี (ก) ข้อนี้หายไปด้วย
+
+## ตรวจแล้วผ่าน (รันเอง · log ใน `evidence/qa-dev8/`)
+- `npx tsc --noEmit` exit 0 · `npm run lint` exit 0 (0 error, 5 warning เดิม)
+- `TEST_DATABASE_URL=… npx vitest run` → 44 ไฟล์ **1063 ผ่าน** (exam-clock.integration 16, secrets.integration 21, pg-store-hints 19, pg-store 90 รันจริง ไม่ skip)
+- `npm run check:secrets` exit 0 (build โหมด Supabase, สแกน 66 ไฟล์ 1849 KB) · ค้นเอง `.next/static`: `correctIndex`/`answerKey`/`gradeExam`/`correctOptionId`/`isCorrect` = 0 ไฟล์; `2.338` พบเฉพาะ CSS var (L1)
+- ขอบเวลา (P3, PG): ร่างที่ ends+2.5 วิ รับ · ร่าง/ส่งที่ ends+3.5 วิ ปฏิเสธ "หมดเวลาสอบแล้ว" · แถวปิดเป็น `timeout` ด้วย 3 คำตอบที่บันทึกก่อนหมด (คำตอบหลังหมดไม่เข้า)
+- อ่านโค้ดนาฬิกา: จุดเริ่ม = `clock_timestamp()` ตอน `openNextPhase` เก็บถาวรต่อชุด (migration 0004, คอลัมน์ใน `rooms` ที่ RLS ไม่มี policy) · เทียบหมดเวลาด้วย `now_ms` ของ DB ทั้งคู่ (นาฬิกาเดียวกัน) · ฝั่งเครื่องหักล้าง offset ด้วย `serverNowMs` · `startedAtMs` จากเครื่องไม่ถูกใช้ตัดสิน
+- ทบทวน `evidence/dev8b/qa-http-probe.log` (42/0): anon/คุกกี้ครู, getAnswerKey ไม่มี, เฉลยด่านก่อนปิด locked, คำใบ้ข้ามระดับ/สถานะปลอม/session ปลอม refused/403 — **แต่ไม่มีเคส "ครูปิดก่อนเวลาแล้วใช้เฉลย" (H1)**
+- ไม่ได้รันซ้ำเอง: e2e ทั้งชุด, load-sim 100 (อ่าน log ของ Dev แล้ว ตัวเลขตรงกับ handoff), Supabase จริง, Safari/iOS
+
+## ไฟล์ที่ QA เพิ่ม (`evidence/qa-dev8/`)
+- `qa-close-early.integration.test.ts.txt` (probe P1-P3, นามสกุล .txt เพื่อไม่ให้ tsc ของแอปรวม), `tsc.log`, `lint.log`, `vitest-pg.log`, `check-secrets.log`
