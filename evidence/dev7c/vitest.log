@@ -1,0 +1,174 @@
+
+ RUN  v3.2.7 /Users/jeddilok/c/allproject/เคมี/app
+
+ ✓ src/core/hints-data.test.ts (11 tests) 117ms
+ ✓ src/export/xlsx.test.ts (21 tests) 74ms
+ ✓ src/store/mock-lock.test.ts (10 tests) 446ms
+ ✓ src/core/lab-sim.test.ts (36 tests) 381ms
+   ✓ lab-sim: ลำดับการกระทำแปลก ๆ ไม่ทำให้ล้ม > fuzz: ลำดับสุ่ม 400 ชุดต่อด่าน (seed คงที่) ไม่ล้ม และสถานะ/ตัวเลขสมเหตุสมผล  350ms
+ ✓ src/core/exam.test.ts (17 tests) 129ms
+ ✓ src/store/mock-store-multitab.test.ts (11 tests) 179ms
+ ✓ scripts/check-client-bundle.test.ts (27 tests) 1017ms
+   ✓ บรรทัดคำสั่ง (exit code) > ไม่มีโฟลเดอร์ (ยังไม่ build) หรือโฟลเดอร์ว่าง → exit 2 (ตรวจไม่ได้ ไม่ใช่ผ่าน)  422ms
+ ✓ src/core/scoring.test.ts (115 tests) 71ms
+ ✓ src/store/mock-store.test.ts (8 tests) 31ms
+ ✓ src/core/hints.test.ts (47 tests) 110ms
+ ✓ src/server/broadcast.test.ts (4 tests) 22ms
+ ✓ src/store/remote-store.test.ts (24 tests) 1529ms
+   ✓ saveAttempt: ≤ 1 คำขอ/5 วินาที/ครั้งที่ทำ > ผู้เล่น 100 คน (RemoteStore คนละตัว) บันทึกทุก 200 ms เป็นเวลา 60 วินาที: ค่าเฉลี่ยรวม ≤ 100/5 = 20 คำขอ/วินาที และรายคน ≤ 1/5 วินาที  1295ms
+ ✓ src/student/xray/xray.test.ts (28 tests) 250ms
+ ✓ src/core/integration.test.ts (9 tests) 25ms
+ ✓ src/projector/logic.test.ts (47 tests) 103ms
+ ✓ src/student/leave-room.test.ts (10 tests) 207ms
+ ✓ src/store/mock-store-hints.test.ts (16 tests) 202ms
+ ✓ src/student/screens-step8.test.ts (19 tests) 186ms
+ ✓ src/core/factor-label.test.ts (21 tests) 20ms
+ ✓ src/teacher/results/model.test.ts (24 tests) 28ms
+ ✓ src/core/error-summary.test.ts (11 tests) 17ms
+ ✓ scripts/load-sim/rate.test.ts (20 tests) 19ms
+ ✓ src/student/lab/mission34.test.ts (19 tests) 49ms
+ ✓ src/student/lab/lab-logic.test.ts (15 tests) 68ms
+ ✓ src/core/ranking.test.ts (16 tests) 10ms
+ ✓ src/core/qa-edge.test.ts (89 tests) 3165ms
+   ✓ QA: ข้อมูลเสีย/สุดโต่ง ไม่โยน exception > ลำดับยาว 2,100 action ไม่ล้ม และ actionCount ถูก  3086ms
+ ❯ src/server/pg-store.integration.test.ts (90 tests | 1 failed) 3247ms
+   ✓ PgStore + PostgreSQL จริง > migration / โครงสร้าง > รัน migration ซ้ำได้ ไม่พัง และไม่ลบข้อมูล (idempotent) 9ms
+   ✓ PgStore + PostgreSQL จริง > migration / โครงสร้าง > ไม่มีคอลัมน์ที่เก็บชื่อคน (ADR 0001): ตาราง 4 ตารางมีเฉพาะ classroom เป็นข้อความห้องเรียน 5ms
+   ✓ PgStore + PostgreSQL จริง > migration / โครงสร้าง > ข้อจำกัดของตารางกันข้อมูลผิดรูปแบบ: id ไม่ตรงรูปแบบ / ผู้เล่นไม่มี / ด่านนอก 1-4 / คู่ closing ไม่ครบ 35ms
+   ✓ PgStore + PostgreSQL จริง > สร้างห้อง / ค้น PIN / เข้าห้อง > createRoom: PIN 6 หลัก ขั้น lobby ว่างเปล่า เวลาเซิร์ฟเวอร์ใกล้เวลาเครื่อง; PIN ไม่ซ้ำกันข้ามห้อง 20ms
+   ✓ PgStore + PostgreSQL จริง > สร้างห้อง / ค้น PIN / เข้าห้อง > ชื่อห้องเรียนไม่ถูกต้อง (ว่าง/ยาวเกิน/อักขระควบคุม) → BadRequestError และตัดช่องว่างซ้ำ 3ms
+   ✓ PgStore + PostgreSQL จริง > สร้างห้อง / ค้น PIN / เข้าห้อง > findRoomByPin: พบ/ไม่พบ/รูปแบบผิด (ไม่ใช่ 6 หลัก = null โดยไม่ query) 7ms
+   ✓ PgStore + PostgreSQL จริง > สร้างห้อง / ค้น PIN / เข้าห้อง > getRoom: ไม่พบ = null, id ไม่ใช่ uuid = BadRequestError 7ms
+   ✓ PgStore + PostgreSQL จริง > สร้างห้อง / ค้น PIN / เข้าห้อง > joinRoom: ได้ session ครบ, นับจำนวนคน, เก็บ sha256 ของ token (ไม่เก็บ token), เข้าซ้ำด้วยเครื่องเดิม = resumed 37ms
+   ✓ PgStore + PostgreSQL จริง > สร้างห้อง / ค้น PIN / เข้าห้อง > joinRoom: เลขที่นอก 1-99/ไม่ใช่จำนวนเต็ม = bad-number; PIN ผิด/รูปแบบผิด = no-room; token ผิดรูปแบบ = BadRequestError 10ms
+   ✓ PgStore + PostgreSQL จริง > สร้างห้อง / ค้น PIN / เข้าห้อง > joinedPhase บันทึกขั้นตอนเข้าห้อง (เข้าสายรู้ได้) และไม่เปลี่ยนเมื่อเข้าซ้ำภายหลัง 110ms
+   ✓ PgStore + PostgreSQL จริง > สร้างห้อง / ค้น PIN / เข้าห้อง > ห้องปิดแล้วเข้าไม่ได้ (room-closed) แต่ผู้เล่นเดิมยังตรวจเซสชันได้ 78ms
+   ✓ PgStore + PostgreSQL จริง > สร้างห้อง / ค้น PIN / เข้าห้อง > ห้องเต็ม 60 คน: คนที่ 61 = room-full, คนเดิมกลับเข้าได้, ปลดล็อกแล้วเครื่องใหม่ของเลขเดิมเข้าได้, findRoomByPin/getRoom แจ้ง full 88ms
+   ✓ PgStore + PostgreSQL จริง > สร้างห้อง / ค้น PIN / เข้าห้อง > เข้าห้องพร้อมกันหลายเครื่องที่ชิงเลขที่เดียวกัน: ได้สิทธิ์เพียงเครื่องเดียว ที่เหลือ number-taken 9ms
+   ✓ PgStore + PostgreSQL จริง > สร้างห้อง / ค้น PIN / เข้าห้อง > deleteRoom: ลบต่อเนื่อง players/attempts/exams, ส่งกริ่ง rev -1, ลบห้องที่ไม่มีไม่พัง 20ms
+   ✓ PgStore + PostgreSQL จริง > เลขที่ซ้ำ: เครื่องแรกได้สิทธิ์ → เครื่องที่สองถูกปฏิเสธ → ครูปลดล็อก → เครื่องใหม่เข้าได้ คะแนนเดิมอยู่ครบ > เส้นทางเต็ม 22ms
+   ✓ PgStore + PostgreSQL จริง > เลขที่ซ้ำ: เครื่องแรกได้สิทธิ์ → เครื่องที่สองถูกปฏิเสธ → ครูปลดล็อก → เครื่องใหม่เข้าได้ คะแนนเดิมอยู่ครบ > ปลดล็อกแล้วยังไม่มีใครเข้า: เครื่องเก่าไม่มีสิทธิ์แล้ว (unlocked) และเครื่องไหนก็ได้ที่เข้ามาก่อนได้สิทธิ์ 5ms
+   ✓ PgStore + PostgreSQL จริง > เลขที่ซ้ำ: เครื่องแรกได้สิทธิ์ → เครื่องที่สองถูกปฏิเสธ → ครูปลดล็อก → เครื่องใหม่เข้าได้ คะแนนเดิมอยู่ครบ > ปลดล็อกเลขที่ที่ไม่มี/เลขที่ไม่ถูกต้อง: ไม่พังและไม่กระทบคนอื่น 2ms
+   ✓ PgStore + PostgreSQL จริง > saveAttempt: เซิร์ฟเวอร์คำนวณคะแนนซ้ำเอง ไม่เชื่อ client > ปลอม result/status/seed/id/player/duration ที่ client ส่งมา ไม่มีผล — ผลที่เก็บ = scoreAttempt ที่คำนวณเองจาก actions 17ms
+   ✓ PgStore + PostgreSQL จริง > saveAttempt: เซิร์ฟเวอร์คำนวณคะแนนซ้ำเอง ไม่เชื่อ client > ครั้งที่ยังไม่ปิด: client อ้าง status completed + ผลเต็ม → เก็บเป็น incomplete ไม่มีผล (inProgress) 7ms
+   ✓ PgStore + PostgreSQL จริง > saveAttempt: เซิร์ฟเวอร์คำนวณคะแนนซ้ำเอง ไม่เชื่อ client > วงจรเต็ม: บันทึกระหว่างทางหลายครั้ง (actions เพิ่มขึ้น) → ปิดครั้ง → ผลตรง scoreAttempt; ระยะเวลาใช้เวลาเซิร์ฟเวอร์ (ปลอมให้สั้นกว่าจริงไม่ได้) 15ms
+   ✓ PgStore + PostgreSQL จริง > saveAttempt: เซิร์ฟเวอร์คำนวณคะแนนซ้ำเอง ไม่เชื่อ client > ครั้งที่เพิ่งเห็นครั้งแรกแล้วปิดเลย: เวลาไม่ต่ำกว่าจำนวนการกระทำ (วินาที) แม้ client อ้าง 0 63ms
+   ✓ PgStore + PostgreSQL จริง > saveAttempt: เซิร์ฟเวอร์คำนวณคะแนนซ้ำเอง ไม่เชื่อ client > ครั้งที่ปิดแล้วแก้ไม่ได้ (ผล/การกระทำคงเดิม) ยกเว้นสถานะหน้าจอ ui 107ms
+   ✓ PgStore + PostgreSQL จริง > saveAttempt: เซิร์ฟเวอร์คำนวณคะแนนซ้ำเอง ไม่เชื่อ client > ครั้งที่เกินขีด (redo) ปิดเลย ไม่มี accuracy; ครั้งที่ 2 ทำใหม่ได้ และอันดับใช้ครั้งที่ดีสุด 20ms
+   ✓ PgStore + PostgreSQL จริง > saveAttempt: เซิร์ฟเวอร์คำนวณคะแนนซ้ำเอง ไม่เชื่อ client > อ้างว่าปิดแต่ไม่มี finish → เซิร์ฟเวอร์ปิดเป็น incomplete ไม่มีผล (ไม่ให้ได้คะแนนจากการอ้าง) 5ms
+   ✓ PgStore + PostgreSQL จริง > saveAttempt: เซิร์ฟเวอร์คำนวณคะแนนซ้ำเอง ไม่เชื่อ client > seed ที่ client ส่งไม่มีผล: ผลสุ่มของการชั่ง/ตวงมือขึ้นกับ seed แต่เซิร์ฟเวอร์ใช้ seed ของตัวเองเสมอ (ผู้เล่น 24 คนอ้าง seed เดียวกัน) 258ms
+   ✓ PgStore + PostgreSQL จริง > saveAttempt: เซิร์ฟเวอร์คำนวณคะแนนซ้ำเอง ไม่เชื่อ client > บันทึกครั้งเดียวกันพร้อมกันหลายคำขอ (ส่งทันที + ส่งตอนปิดหน้า + ส่งปิดครั้ง): ไม่มี duplicate key/deadlock เหลือแถวเดียวและปิดครบ 221ms
+   ✓ PgStore + PostgreSQL จริง > saveAttempt: เซิร์ฟเวอร์คำนวณคะแนนซ้ำเอง ไม่เชื่อ client > ครั้งที่ปิดแล้วไม่ถูกเขียนทับแม้มีการบันทึกพร้อมกันหลายคำขอ: ผลสุดท้ายเป็นของ 'ปิดครั้ง' เสมอถ้าส่งมาถึงก่อนหรือหลัง (ไม่ย้อนกลับเป็น in-progress) 15ms
+   ✓ PgStore + PostgreSQL จริง > saveAttempt: เซิร์ฟเวอร์คำนวณคะแนนซ้ำเอง ไม่เชื่อ client > token ผิด / เลขที่ผิด / ห้องไม่มี = ForbiddenError และไม่เขียนอะไร 11ms
+   ✓ PgStore + PostgreSQL จริง > saveAttempt: เซิร์ฟเวอร์คำนวณคะแนนซ้ำเอง ไม่เชื่อ client > ข้อมูลที่ client ส่งผิดรูปแบบ → BadRequestError (ด่าน/ครั้งที่/actions/ชนิดการกระทำ/ขนาด) และ id ห้องที่ไม่ใช่ uuid 9ms
+   ✓ PgStore + PostgreSQL จริง > ด่านยังไม่เปิด/ปิดแล้วเขียนไม่ได้ > ก่อนด่านเปิด (lobby/pretest/ด่านถัดไป) เขียนไม่ได้ (ไม่สร้างแถว) 12ms
+   ✓ PgStore + PostgreSQL จริง > ด่านยังไม่เปิด/ปิดแล้วเขียนไม่ได้ > ครูปิดด่านแล้ว (closeNow): ครั้งที่ค้างเป็น incomplete ไม่มีผล, เขียนครั้งใหม่ไม่ได้, ครั้งที่ปิดไปแล้วยังอยู่, ส่งปิดภายหลังก็ไม่ได้ผล 18ms
+   ✓ PgStore + PostgreSQL จริง > ด่านยังไม่เปิด/ปิดแล้วเขียนไม่ได้ > เปิดขั้นถัดไปโดยด่านเดิมยังไม่ปิด → ปิดด่านให้ก่อน (ครั้งที่ค้างเป็น incomplete) ล้างนับถอยหลัง/มุมมองโปรเจกเตอร์ และเพิ่ม rev 10ms
+   ✓ PgStore + PostgreSQL จริง > ด่านยังไม่เปิด/ปิดแล้วเขียนไม่ได้ > นับถอยหลัง 30 วินาที: startClosing ตั้งเวลาปิด ≈ +30 วินาที (เวลาเซิร์ฟเวอร์) ระหว่างนับยังเขียนได้ ครบเวลาแล้ว getRoom ปิดด่านเอง + ส่งกริ่ง 48ms
+   ✓ PgStore + PostgreSQL จริง > ด่านยังไม่เปิด/ปิดแล้วเขียนไม่ได้ > ยังไม่ครบเวลานับถอยหลัง: finalizeClosing/getRoom ไม่ปิดด่าน 7ms
+   ✓ PgStore + PostgreSQL จริง > ด่านยังไม่เปิด/ปิดแล้วเขียนไม่ได้ > getSnapshot ก็ปิดด่านที่ครบเวลาให้เอง (หน้าครู/จอโปรเจกเตอร์ไม่ต้องรอผู้เล่น) 7ms
+   ✓ PgStore + PostgreSQL จริง > ด่านยังไม่เปิด/ปิดแล้วเขียนไม่ได้ > ครูปิดด่านพร้อมกับผู้เล่น 30 คนที่กำลังบันทึก: จบแล้วไม่มีครั้งที่ค้าง (in_progress) ของด่านนั้นเหลือเลย 127ms
+   ✓ PgStore + PostgreSQL จริง > ด่านยังไม่เปิด/ปิดแล้วเขียนไม่ได้ > setProjectorView: podium ได้เวลาเริ่มแอนิเมชันจากเซิร์ฟเวอร์ ไม่ใช่ค่าที่ client ส่ง; ค่าไม่ถูกต้อง = BadRequestError 12ms
+   ✓ PgStore + PostgreSQL จริง > ด่านยังไม่เปิด/ปิดแล้วเขียนไม่ได้ > startClosing/closeNow ด่านนอก 1-4 = BadRequestError; ห้องไม่มี = BadRequestError 4ms
+   ✓ PgStore + PostgreSQL จริง > ด่านยังไม่เปิด/ปิดแล้วเขียนไม่ได้ > กริ่ง: ทุกคำสั่งครูที่เปลี่ยนสถานะส่งกริ่งพร้อม rev ที่เพิ่มขึ้น; การอ่านและการเขียนของผู้เล่นไม่ส่งกริ่ง 20ms
+   ✓ PgStore + PostgreSQL จริง > สอบก่อน/หลัง > ก่อนครูเปิดสอบ: เขียนไม่ได้ (Forbidden) อ่านได้สถานะว่าง; สอบหลังเปิดเมื่อถึง posttest เท่านั้น 26ms
+   ✓ PgStore + PostgreSQL จริง > สอบก่อน/หลัง > เริ่มสอบ: เวลาเริ่ม = เวลาเซิร์ฟเวอร์ (ไม่ใช่ที่ client ส่ง) เริ่มใหม่ไม่ได้; เลือกคำตอบ/เลื่อนข้อบันทึกต่อเนื่อง; คำตอบที่ไม่ถูกต้องถูกทิ้ง 172ms
+   ✓ PgStore + PostgreSQL จริง > สอบก่อน/หลัง > ส่งข้อสอบแล้วแก้ไม่ได้ ส่งซ้ำไม่เปลี่ยนผู้ส่ง/เวลา; สถานะไม่ปะปนระหว่างผู้เล่น/ชุด 36ms
+   ✓ PgStore + PostgreSQL จริง > สอบก่อน/หลัง > snapshot ของครู: ข้อสอบที่ส่งแล้วอยู่ใน exams, ที่เริ่มแล้วยังไม่ส่งอยู่ใน examDrafts (เลขที่เท่านั้น) 12ms
+   × PgStore + PostgreSQL จริง > getStandings / getProjectorState: ไม่ปล่อยข้อมูลคนอื่น > getStandings: คืนเฉพาะอันดับของตนเอง (rank/of/ครั้งที่ดีสุด/ความแม่นยำ/เวลา) ไม่มีเลขที่หรือคะแนนของคนอื่น 49ms
+     → expected [ Array(6) ] to deeply equal [ Array(5) ]
+   ✓ PgStore + PostgreSQL จริง > getStandings / getProjectorState: ไม่ปล่อยข้อมูลคนอื่น > getProjectorState: โครงสร้างมีเฉพาะ room/joinedNumbers/exam/missions/podium; ไม่มีชื่อ/คะแนนรายคน; ไม่เปิดแท่นรางวัลจนกว่าครูสั่ง 150ms
+   ✓ PgStore + PostgreSQL จริง > getStandings / getProjectorState: ไม่ปล่อยข้อมูลคนอื่น > แท่นรางวัล: เสมอได้หลายเลขต่ออันดับ แต่ไม่เกิน 3 อันดับ มีเฉพาะ rank+เลขที่ (ไม่มีคะแนน) 54ms
+   ✓ PgStore + PostgreSQL จริง > getStandings / getProjectorState: ไม่ปล่อยข้อมูลคนอื่น > getSnapshot (หน้าครู): attempts ไม่มี actions/calc (เบา) แต่มีผลคะแนนรายคน; ผู้เล่น/ห้องที่ไม่มี = null 20ms
+   ✓ PgStore + PostgreSQL จริง > getStandings / getProjectorState: ไม่ปล่อยข้อมูลคนอื่น > listRooms: เรียงใหม่สุดก่อน มีจำนวนคน 10ms
+   ✓ PgStore + PostgreSQL จริง > คำสั่งครูที่ไม่เปลี่ยนสถานะ: ไม่เพิ่ม rev ไม่ส่งกริ่ง > startClosing ซ้ำ/ผิดขั้น, closeNow ซ้ำ, openNextPhase ที่ขั้นสุดท้าย → ไม่มีกริ่งและ rev เท่าเดิม 19ms
+   ✓ PgStore + PostgreSQL จริง > คำสั่งครูที่ไม่เปลี่ยนสถานะ: ไม่เพิ่ม rev ไม่ส่งกริ่ง > startClosing ด่านที่ปิดไปแล้ว: ไม่ตั้งนับถอยหลังใหม่ 6ms
+   ✓ PgStore + PostgreSQL จริง > ข้อมูลเสียจาก client: ตอบด้วย BadRequestError หรือบันทึกอย่างปลอดภัย ไม่โยนข้อผิดพลาดภายใน > ด่าน 1: actions/calc แปลก ๆ ทุกแบบ (ปิดครั้ง) → ไม่มีข้อผิดพลาดภายใน 45ms
+   ✓ PgStore + PostgreSQL จริง > ข้อมูลเสียจาก client: ตอบด้วย BadRequestError หรือบันทึกอย่างปลอดภัย ไม่โยนข้อผิดพลาดภายใน > ด่าน 2: actions/calc แปลก ๆ ทุกแบบ (ปิดครั้ง) → ไม่มีข้อผิดพลาดภายใน 54ms
+   ✓ PgStore + PostgreSQL จริง > ข้อมูลเสียจาก client: ตอบด้วย BadRequestError หรือบันทึกอย่างปลอดภัย ไม่โยนข้อผิดพลาดภายใน > ด่าน 3: actions/calc แปลก ๆ ทุกแบบ (ปิดครั้ง) → ไม่มีข้อผิดพลาดภายใน  375ms
+   ✓ PgStore + PostgreSQL จริง > ข้อมูลเสียจาก client: ตอบด้วย BadRequestError หรือบันทึกอย่างปลอดภัย ไม่โยนข้อผิดพลาดภายใน > ด่าน 4: actions/calc แปลก ๆ ทุกแบบ (ปิดครั้ง) → ไม่มีข้อผิดพลาดภายใน 210ms
+   ✓ PgStore + PostgreSQL จริง > ข้อมูลเสียจาก client: ตอบด้วย BadRequestError หรือบันทึกอย่างปลอดภัย ไม่โยนข้อผิดพลาดภายใน > startedAtMs สุดโต่ง (ใหญ่เกิน bigint / ติดลบ / ไม่ใช่ตัวเลข) ไม่ทำให้ล้ม และระยะเวลาไม่เกิน 6 ชั่วโมง 36ms
+   ✓ PgStore + PostgreSQL จริง > RLS: anon และ authenticated แตะตารางไม่ได้เลย > anon: select rooms → permission denied 8ms
+   ✓ PgStore + PostgreSQL จริง > RLS: anon และ authenticated แตะตารางไม่ได้เลย > anon: insert rooms → permission denied 11ms
+   ✓ PgStore + PostgreSQL จริง > RLS: anon และ authenticated แตะตารางไม่ได้เลย > anon: update rooms → permission denied 5ms
+   ✓ PgStore + PostgreSQL จริง > RLS: anon และ authenticated แตะตารางไม่ได้เลย > anon: delete rooms → permission denied 5ms
+   ✓ PgStore + PostgreSQL จริง > RLS: anon และ authenticated แตะตารางไม่ได้เลย > anon: select players → permission denied 6ms
+   ✓ PgStore + PostgreSQL จริง > RLS: anon และ authenticated แตะตารางไม่ได้เลย > anon: insert players → permission denied 4ms
+   ✓ PgStore + PostgreSQL จริง > RLS: anon และ authenticated แตะตารางไม่ได้เลย > anon: update players → permission denied 6ms
+   ✓ PgStore + PostgreSQL จริง > RLS: anon และ authenticated แตะตารางไม่ได้เลย > anon: delete players → permission denied 4ms
+   ✓ PgStore + PostgreSQL จริง > RLS: anon และ authenticated แตะตารางไม่ได้เลย > anon: select attempts → permission denied 6ms
+   ✓ PgStore + PostgreSQL จริง > RLS: anon และ authenticated แตะตารางไม่ได้เลย > anon: insert attempts → permission denied 9ms
+   ✓ PgStore + PostgreSQL จริง > RLS: anon และ authenticated แตะตารางไม่ได้เลย > anon: update attempts → permission denied 16ms
+   ✓ PgStore + PostgreSQL จริง > RLS: anon และ authenticated แตะตารางไม่ได้เลย > anon: delete attempts → permission denied 12ms
+   ✓ PgStore + PostgreSQL จริง > RLS: anon และ authenticated แตะตารางไม่ได้เลย > anon: select exams → permission denied 11ms
+   ✓ PgStore + PostgreSQL จริง > RLS: anon และ authenticated แตะตารางไม่ได้เลย > anon: insert exams → permission denied 13ms
+   ✓ PgStore + PostgreSQL จริง > RLS: anon และ authenticated แตะตารางไม่ได้เลย > anon: update exams → permission denied 7ms
+   ✓ PgStore + PostgreSQL จริง > RLS: anon และ authenticated แตะตารางไม่ได้เลย > anon: delete exams → permission denied 3ms
+   ✓ PgStore + PostgreSQL จริง > RLS: anon และ authenticated แตะตารางไม่ได้เลย > authenticated: select rooms → permission denied 8ms
+   ✓ PgStore + PostgreSQL จริง > RLS: anon และ authenticated แตะตารางไม่ได้เลย > authenticated: insert rooms → permission denied 11ms
+   ✓ PgStore + PostgreSQL จริง > RLS: anon และ authenticated แตะตารางไม่ได้เลย > authenticated: update rooms → permission denied 14ms
+   ✓ PgStore + PostgreSQL จริง > RLS: anon และ authenticated แตะตารางไม่ได้เลย > authenticated: delete rooms → permission denied 12ms
+   ✓ PgStore + PostgreSQL จริง > RLS: anon และ authenticated แตะตารางไม่ได้เลย > authenticated: select players → permission denied 15ms
+   ✓ PgStore + PostgreSQL จริง > RLS: anon และ authenticated แตะตารางไม่ได้เลย > authenticated: insert players → permission denied 13ms
+   ✓ PgStore + PostgreSQL จริง > RLS: anon และ authenticated แตะตารางไม่ได้เลย > authenticated: update players → permission denied 6ms
+   ✓ PgStore + PostgreSQL จริง > RLS: anon และ authenticated แตะตารางไม่ได้เลย > authenticated: delete players → permission denied 10ms
+   ✓ PgStore + PostgreSQL จริง > RLS: anon และ authenticated แตะตารางไม่ได้เลย > authenticated: select attempts → permission denied 12ms
+   ✓ PgStore + PostgreSQL จริง > RLS: anon และ authenticated แตะตารางไม่ได้เลย > authenticated: insert attempts → permission denied 12ms
+   ✓ PgStore + PostgreSQL จริง > RLS: anon และ authenticated แตะตารางไม่ได้เลย > authenticated: update attempts → permission denied 8ms
+   ✓ PgStore + PostgreSQL จริง > RLS: anon และ authenticated แตะตารางไม่ได้เลย > authenticated: delete attempts → permission denied 13ms
+   ✓ PgStore + PostgreSQL จริง > RLS: anon และ authenticated แตะตารางไม่ได้เลย > authenticated: select exams → permission denied 34ms
+   ✓ PgStore + PostgreSQL จริง > RLS: anon และ authenticated แตะตารางไม่ได้เลย > authenticated: insert exams → permission denied 12ms
+   ✓ PgStore + PostgreSQL จริง > RLS: anon และ authenticated แตะตารางไม่ได้เลย > authenticated: update exams → permission denied 4ms
+   ✓ PgStore + PostgreSQL จริง > RLS: anon และ authenticated แตะตารางไม่ได้เลย > authenticated: delete exams → permission denied 4ms
+   ✓ PgStore + PostgreSQL จริง > RLS: anon และ authenticated แตะตารางไม่ได้เลย > สิทธิ์ระดับตาราง/คอลัมน์ของ anon และ authenticated ไม่มีเลย (ทุกชนิด) และไม่มี policy ใด ๆ 25ms
+   ✓ PgStore + PostgreSQL จริง > RLS: anon และ authenticated แตะตารางไม่ได้เลย > anon: แม้มีคนเผลอ GRANT คืน (ในทรานแซกชันที่ rollback) RLS ที่เปิดโดยไม่มี policy ก็ยังเห็น 0 แถว/แก้ 0 แถว/ลบ 0 แถว/เขียนเข้าไม่ได้ 10ms
+   ✓ PgStore + PostgreSQL จริง > RLS: anon และ authenticated แตะตารางไม่ได้เลย > authenticated: แม้มีคนเผลอ GRANT คืน (ในทรานแซกชันที่ rollback) RLS ที่เปิดโดยไม่มี policy ก็ยังเห็น 0 แถว/แก้ 0 แถว/ลบ 0 แถว/เขียนเข้าไม่ได้ 9ms
+ ✓ src/core/excel-rows.test.ts (15 tests) 23ms
+ ✓ src/teacher/control/logic.test.ts (34 tests) 40ms
+ ✓ src/store/derive.test.ts (31 tests) 54ms
+ ✓ src/student/exam-logic.test.ts (9 tests) 70ms
+ ✓ src/student/score-logic.test.ts (22 tests) 15ms
+ ✓ src/student/result-logic.test.ts (5 tests) 145ms
+ ✓ src/core/config.test.ts (7 tests) 7ms
+ ✓ src/student/join-logic.test.ts (6 tests) 33ms
+ ✓ src/teacher/login/logic.test.ts (9 tests) 5ms
+ ✓ src/student/hint/hint-logic.test.ts (3 tests) 7ms
+ ✓ src/student/closing-logic.test.ts (6 tests) 3ms
+ ✓ src/server/http.test.ts (40 tests) 6879ms
+   ✓ ล็อกอินครู: รหัสผิด / ถูกบล็อก / ไม่ตั้งค่า > รหัสผิด → 401 ไม่ออกคุกกี้ (รหัสว่าง/ชนิดผิด/ยาวเกิน ก็ 401)  2413ms
+   ✓ ล็อกอินครู: รหัสผิด / ถูกบล็อก / ไม่ตั้งค่า > รหัสผิดซ้ำหลายครั้งจาก IP เดียวกัน → 429 (แม้ครั้งต่อไปใส่รหัสถูกก็ยังถูกบล็อก) IP อื่นไม่ถูกกระทบ  404ms
+   ✓ ล็อกอินครู: รหัสผิด / ถูกบล็อก / ไม่ตั้งค่า > ลองผิดจริงผ่าน HTTP 10 ครั้งติด → ครั้งที่ 11 = 429  4015ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/server/pg-store.integration.test.ts > PgStore + PostgreSQL จริง > getStandings / getProjectorState: ไม่ปล่อยข้อมูลคนอื่น > getStandings: คืนเฉพาะอันดับของตนเอง (rank/of/ครั้งที่ดีสุด/ความแม่นยำ/เวลา) ไม่มีเลขที่หรือคะแนนของคนอื่น
+AssertionError: expected [ Array(6) ] to deeply equal [ Array(5) ]
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[33m@@ -2,6 +2,7 @@[39m
+[2m    "accuracyPct",[22m
+[2m    "bestAttemptNo",[22m
+[2m    "durationSec",[22m
+[2m    "of",[22m
+[2m    "rank",[22m
+[31m+   "score",[39m
+[2m  ][22m
+
+ ❯ src/server/pg-store.integration.test.ts:916:53
+    914|         const json = JSON.stringify(s);
+    915|         expect(json).not.toMatch(/studentNumber|player|classroom|entri…
+    916|         expect(Object.keys(s.byMission[1]!).sort()).toEqual(["accuracy…
+       |                                                     ^
+    917|       }
+    918|       // คะแนนของคนอื่น (100) ต้องไม่ปรากฏใน getStandings ของ 8 (ตัวเอ…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 38 passed (39)
+      Tests  1 failed | 951 passed (952)
+   Start at  14:50:46
+   Duration  7.43s (transform 1.77s, setup 0ms, collect 5.31s, tests 18.98s, environment 10ms, prepare 5.04s)
+

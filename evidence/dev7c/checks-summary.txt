@@ -1,0 +1,12 @@
+tsc exit 0
+eslint exit 0
+vitest(+PG) exit 1
+full-route 360x800 exit 0
+dev5-closing-bar 360x800 exit 0
+dev6-leave 360x800 exit 0
+dev7b-hints 360x800 exit 0
+full-route 320x700 exit 0
+dev5-closing-bar 320x700 exit 0
+dev6-leave 320x700 exit 0
+dev7b-hints 320x700 exit 0
+done

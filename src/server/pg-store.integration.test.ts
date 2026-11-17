@@ -913,8 +913,11 @@ describe.skipIf(!BASE_URL)("PgStore + PostgreSQL จริง", () => {
       for (const s of [s3, s8]) {
         const json = JSON.stringify(s);
         expect(json).not.toMatch(/studentNumber|player|classroom|entries|numbers/i);
-        expect(Object.keys(s.byMission[1]!).sort()).toEqual(["accuracyPct", "bestAttemptNo", "durationSec", "of", "rank"]);
+        // 7c: เพิ่ม score (คะแนนด่านของตัวเองหลังหักคำใบ้) — ยังไม่มีเลขที่/คะแนนของคนอื่น
+        expect(Object.keys(s.byMission[1]!).sort()).toEqual(["accuracyPct", "bestAttemptNo", "durationSec", "of", "rank", "score"]);
+        expect(typeof s.byMission[1]!.score).toBe("number");
       }
+      expect(Object.keys(s3.overall!).sort()).toEqual(["of", "onPodium", "rank", "totalAccuracy", "totalDurationSec", "totalScore"]);
       // คะแนนของคนอื่น (100) ต้องไม่ปรากฏใน getStandings ของ 8 (ตัวเองได้น้อยกว่า 100)
       expect(JSON.stringify(s8)).not.toContain("100");
     });
