@@ -146,7 +146,7 @@ describe("แถบขั้นตอน", () => {
 describe("buildProgress", () => {
   it("กำลังเล่น: 23 จาก 41 คน (ยังทำอยู่ 18)", () => {
     const m = buildProgress(state({ room: { phase: "mission-3" }, m: { 3: { submitted: 23, working: 18 } } }));
-    expect(m).toMatchObject({ status: "playing", title: "ด่าน 3 เจือจาง NaCl", done: 23, working: 18, total: 41, pct: 56 });
+    expect(m).toMatchObject({ status: "playing", title: "ด่าน 3 โมแลล & เศษส่วนโมล", done: 23, working: 18, total: 41, pct: 56 });
     expect(m.tubes.filter((t) => t === "done")).toHaveLength(23);
     expect(m.tubes.filter((t) => t === "work")).toHaveLength(18);
   });
@@ -233,15 +233,15 @@ describe("แท่นรางวัล: จัดกลุ่มอันด�
   it("buildPodium: หัวเรื่องรายด่านและอันดับรวม + เวลาเริ่มจาก room.projector", () => {
     const entries = [{ rank: 1, studentNumber: 27 }];
     const m3 = buildPodium(state({ room: { phase: "mission-3", projector: { mode: "podium", scope: 3, startedAtMs: 123 } }, podium: { scope: 3, entries } }));
-    expect(m3).toMatchObject({ title: "แท่นรางวัล ด่าน 3 เจือจาง NaCl", headerNote: "เรียงตามคะแนนด่าน หลังหักคำใบ้", startedAtMs: 123, empty: false });
+    expect(m3).toMatchObject({ title: "แท่นรางวัล ด่าน 3 โมแลล & เศษส่วนโมล", headerNote: "เรียงตามคะแนนด่าน หลังหักคำใบ้", startedAtMs: 123, empty: false });
     const all = buildPodium(state({ room: { phase: "closed", projector: { mode: "podium", scope: "overall", startedAtMs: 9 } }, podium: { scope: "overall", entries } }));
     expect(all).toMatchObject({ title: "แท่นรางวัล อันดับรวม 4 ด่าน", headerNote: "เรียงตามผลรวมคะแนนด่าน เต็ม 400", scope: "overall" });
     expect(buildPodium(state())).toBeNull();
     expect(buildPodium(state({ podium: { scope: 1, entries: [] } }))?.empty).toBe(true);
   });
   it("missionTitle ตรงกับชื่อด่านในแบบ", () => {
-    expect(missionTitle(2)).toBe("ด่าน 2 เตรียม NaCl");
-    expect(missionTitle(4)).toBe("ด่าน 4 เตรียม KMnO4");
+    expect(missionTitle(2)).toBe("ด่าน 2 โมลาริตี (M)");
+    expect(missionTitle(4)).toBe("ด่าน 4 เปลี่ยนหน่วยความเข้มข้น");
   });
   it("ขนาดเลขบนป้าย: 1 เลข = ตามแบบ (190/150), เสมอ = ย่อลง แต่ไม่เล็กกว่า 52px (ไกลสุดต้องอ่านออก)", () => {
     expect(tagFontPx(1, 1)).toBe(190);

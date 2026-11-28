@@ -6,7 +6,7 @@ const rec = (mission: 1 | 2 | 3 | 4, rowId: string, level: 1 | 2 | 3, attemptNo:
 
 describe("ตรรกะแผ่นคำใบ้ (Dev 7b)", () => {
   it("ตัวเลขบนปุ่มนับ 'ข้อ' ไม่ใช่ระดับ แยกด่าน ไม่มีเลข 0; ชื่อปุ่มบอกจำนวนให้โปรแกรมอ่านจอ", () => {
-    const recs = [rec(2, "s2.funnel", 1, 1), rec(2, "s2.funnel", 2, 1), rec(2, "s2.weigh", 1, 2), rec(3, "s3.moles", 1, 1)];
+    const recs = [rec(2, "s2.factors", 1, 1), rec(2, "s2.factors", 2, 1), rec(2, "s2.answer", 1, 2), rec(3, "s3.moles", 1, 1)];
     expect(hintCountOf(recs, 2)).toBe(2);
     expect(hintCountOf(recs, 3)).toBe(1);
     expect(hintCountOf(recs, 1)).toBe(0);

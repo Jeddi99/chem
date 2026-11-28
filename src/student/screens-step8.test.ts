@@ -169,21 +169,20 @@ describe("เฉลยวิธีคิด (08-answers)", () => {
     expect(MISSION_IDS.every((m) => isAnswerUnlocked(room([], "closed"), m))).toBe(true);
   });
   it("สิ่งที่พบในครั้งแรก: มาจากรหัสข้อผิดพลาดจริง แยกตามด้าน", () => {
-    const rows = mineRows(2, [done(2, 1, 98, ["P-RINSE-B"]), done(2, 2, 100)]);
-    expect(rows.map((r) => r.axis)).toEqual(["การคำนวณ", "อุปกรณ์", "ขั้นตอนปฏิบัติ"]);
+    const rows = mineRows(2, [done(2, 1, 98, ["P-ANSWER"]), done(2, 2, 100)]);
+    expect(rows.map((r) => r.axis)).toEqual(["แนวคิดและความหมายหน่วย", "การตั้งแฟกเตอร์และหน่วย", "คำตอบสุดท้าย"]);
     expect(rows[0].text).toBe("ไม่พบข้อผิดพลาดในด้านนี้");
-    expect(rows[2].text).toBe("ไม่ชะบีกเกอร์ด้วยน้ำกลั่นแล้วเทลงขวด");
+    expect(rows[2].text).toBe("คำตอบสุดท้ายไม่ตรงตามค่าที่ถูกต้อง");
   });
-  it("ใช้ครั้งแรกเสมอ ไม่ใช่ครั้งล่าสุด; ด่าน 1 ไม่มีแถวการคำนวณถ้าไม่พบ C-REASON", () => {
-    const rows = mineRows(1, [done(1, 1, 80, ["E-BEAKER"]), done(1, 2, 100)]);
-    expect(rows.map((r) => r.axis)).toEqual(["อุปกรณ์", "ขั้นตอนปฏิบัติ"]);
-    expect(rows[0].text).toBe("ใช้บีกเกอร์แทนปิเปตต์ในการตวง");
-    expect(mineRows(1, [done(1, 1, 80, ["C-REASON"])]).map((r) => r.axis)).toContain("การคำนวณ");
+  it("ใช้ครั้งแรกเสมอ ไม่ใช่ครั้งล่าสุด", () => {
+    const rows = mineRows(1, [done(1, 1, 80, ["E-FACTOR"]), done(1, 2, 100)]);
+    expect(rows.map((r) => r.axis)).toEqual(["แนวคิดและความหมายหน่วย", "การตั้งแฟกเตอร์และหน่วย", "คำตอบสุดท้าย"]);
+    expect(rows[1].text).toBe("ตั้งแฟกเตอร์เปลี่ยนหน่วยผิดหรือวางกลับด้านจนหน่วยไม่ตัดกัน");
+    expect(mineRows(1, [done(1, 1, 80, ["C-PPM"])]).map((r) => r.axis)).toContain("แนวคิดและความหมายหน่วย");
   });
-  it("ไม่มีครั้งที่ทำ = ค่าว่าง · ครั้งแรกไม่เสร็จ/เกินขีด = ไม่มีผลรายด้าน", () => {
+  it("ไม่มีครั้งที่ทำ = ค่าว่าง · ครั้งแรกไม่เสร็จ = ไม่มีผลรายด้าน", () => {
     expect(mineRows(3, [])[0].text).toContain("ค่าว่าง");
     expect(mineRows(3, [incomplete(3, 1)])[0].text).toContain("ไม่เสร็จ");
-    expect(mineRows(3, [att(3, 1, { status: "redo" })])[0].text).toContain("เกินขีด");
   });
 
   const html = (m: MissionId) => renderToStaticMarkup(createElement(AnswerContent, { doc: answerDocOf(m), mine: [{ axis: "อุปกรณ์", text: "ตัวอย่าง" }] }));
@@ -205,19 +204,15 @@ describe("เฉลยวิธีคิด (08-answers)", () => {
         if (m !== 4) expect(final.some((v) => accepted.includes(v) || v === Number(s.exact.toPrecision(2))), `ด่าน ${m} ขั้น ${s.id}`).toBe(true);
       }
     }
-    expect(text(2)).toContain("2.3 g NaCl");
-    expect(text(2)).toContain("0.3936 mol/L (ความแม่นยำ 98.4 %)");
-    expect(text(3)).toContain("0.0040 mol NaCl");
-    expect(text(3)).toContain("10 mL sol");
-    expect(text(4)).toContain("6 mL sol");
+    expect(text(2)).toContain("0.50 mol NaOH / L sol");
+    expect(text(3)).toContain("0.40 mol C6H12O6 / kg H2O");
+    expect(text(4)).toContain("2.4 mol HNO3 / L sol");
   });
-  it("หมายเหตุ CONTENT-ADDENDUM ข้อ 4 ขึ้นในด่าน 1, 2, 4 (ด่าน 4 มีตัวห้อย KMnO₄) ด่าน 3 ไม่มี", () => {
-    expect(text(1)).toContain(ANSWER_DOCS[1].note!);
-    expect(text(2)).toContain(ANSWER_DOCS[2].note!);
-    expect(html(4)).toContain("data-testid=\"answers-note\"");
-    expect(text(4)).toContain("ไม่สามารถเตรียมสารละลาย KMnO4 ให้มีความเข้มข้นตามที่ต้องการได้");
-    expect(html(4)).toContain("KMnO<sub>4</sub>");
-    expect(html(3)).not.toContain("answers-note");
+  it("หมายเหตุแสดงครบทุกด่าน 1-4", () => {
+    for (const m of MISSION_IDS) {
+      expect(text(m)).toContain(ANSWER_DOCS[m].note!);
+      expect(html(m)).toContain('data-testid="answers-note"');
+    }
   });
   it("ไม่มีปุ่ม Molecular X-Ray (flag ปิด) และมีบล็อก 'สิ่งที่พบในครั้งแรกของเธอ' ทุกด่าน", () => {
     for (const m of MISSION_IDS) {

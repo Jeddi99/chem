@@ -4,153 +4,156 @@ import type { ChainSpec } from "./factor-label";
 import { getMission } from "./missions";
 
 /**
- * เฉลยของด่าน 1-4 — เนื้อหาลับ: ค่าคำตอบที่รับ, ค่าจริงไม่ปัด, chain เฉลย, หมายเหตุเฉลย, เหตุผลที่ถูกของด่าน 1
- * นำเข้าได้เฉพาะโค้ดฝั่งเซิร์ฟเวอร์ (scoring.ts → PgStore) และ mock store เท่านั้น — ห้ามให้โค้ดหน้าจอ/บันเดิลฝั่ง client นำเข้า
- * (ตรวจด้วย `npm run check:secrets` หลัง build โหมด Supabase) ข้อมูลที่ไม่ลับของด่าน (ชื่อ ปริมาตร ความเข้มข้นที่โจทย์ให้) อยู่ที่ missions.ts
- * ข้อมูลเคมีจากคู่มือครู สสวท. เคมี เล่ม 2 หน้า 62, 76-81 และ docs/SCORING.md ข้อ 2-5
+ * เฉลยของด่าน 1-4 (หัวข้อ 5.1 ความเข้มข้นของสารละลาย) — เนื้อหาลับ
+ * นำเข้าได้เฉพาะโค้ดฝั่งเซิร์ฟเวอร์ (scoring.ts → PgStore) และ mock store เท่านั้น
  */
 
-// ═════════════════════════════════════════════════════════════════════
-// ข้อ 2 ด่าน 1: เหตุผลที่ถูก
-// ═════════════════════════════════════════════════════════════════════
-/** ข้อ 2: เหตุผลถูก = "ปิเปตต์มีขีดบอกปริมาตรละเอียด บีกเกอร์บอกปริมาตรโดยประมาณ" */
-export const STAGE1_CORRECT_REASON_ID = "fine-graduation";
+/** เฉลยข้อคำถามแนวคิด (Cognitive) แต่ละข้อ */
+export const CONCEPT_KEYS: Readonly<Record<string, string>> = {
+  // ด่าน 1
+  "s1.solute": "sucrose-200",
+  "s1.meaning": "20g-in-100g-sol",
+  "s1.ppm": "2-ppm",
+  // ด่าน 2
+  "s2.meaning": "0.5mol-in-1L-sol",
+  "s2.mm": "40",
+  // ด่าน 3
+  "s3.solvent": "kg-solvent",
+  "s3.molefrac": "0.20-sum1",
+  "s3.moles": "0.20",
+  // ด่าน 4
+  "s4.interpret": "12.6g-100g-sol",
+  "s4.density": "mass-to-vol",
+};
 
-// ═════════════════════════════════════════════════════════════════════
-// ข้อ 3-5 คำตอบที่รับ
-// ═════════════════════════════════════════════════════════════════════
 export const ACCEPTED_ANSWERS = {
-  /** ข้อ 3: "คำตอบ 2.3 g (รับ 2.3, 2.34, 2.338)" */
-  stage2MassG: [2.3, 2.34, 2.338],
-  /** ข้อ 4: "คำตอบ 10 mL (รับ 10, 10.0, 10.00)" */
-  stage3VolumeMl: [10],
-  /** ข้อ 4: ขั้นที่ 1 "0.0040 mol" */
-  stage3Moles: [0.004],
-  /** ข้อ 5: "จำนวนโมล 3 × 10⁻⁴ mol" */
-  stage4Moles: [3e-4],
-  /** ข้อ 5: "ปริมาตรสารตั้งต้น 6 mL (รับ 6, 6.0)" */
-  stage4VolumeMl: [6],
-  /** ข้อ 5: C-V75 = "คำนวณจาก 75 mL ได้ 4.5 mL" */
-  stage4V75VolumeMl: 4.5,
+  stage1MassG: [50, 50.0],
+  stage2Molarity: [0.5, 0.50, 0.500],
+  stage3Molality: [0.4, 0.40, 0.400],
+  stage4Molarity: [2.4, 2.40],
 } as const;
 
 export interface CalcStepSpec {
-  id: "mass" | "moles" | "volume";
+  id: "mass" | "molarity" | "molality" | "conversion";
   labelTh: string;
-  /** หน่วยของคำตอบที่ผู้เล่นกรอก (ใช้แสดง) */
-  answerUnit: "g" | "mol" | "mL";
+  answerUnit: string;
   spec: ChainSpec;
-  /** ค่าในตารางที่รับ (SCORING.md ข้อ 3-5) */
   acceptedAnswers: readonly number[];
-  /** ค่าจริงไม่ปัด */
   exact: number;
-  /** chain เฉลยตามคู่มือ */
   referenceChain: FactorBlock[];
 }
 
 export interface MissionKey {
   id: MissionId;
-  /** ขั้นการคำนวณใน Factor-Label Builder (ด่าน 1 = ไม่มี) */
   calcSteps: CalcStepSpec[];
-  /** ข้อความหมายเหตุประกอบเฉลย (ด่าน 4 ตามคู่มือหน้า 80) */
   solutionNoteTh?: string;
 }
 
-const NACL = "NaCl";
-const KMNO4 = "KMnO4";
+const SUCROSE = "sucrose";
+const NAOH = "NaOH";
+const GLUCOSE = "C6H12O6";
+const HNO3 = "HNO3";
+const H2O = "H2O";
 const SOL = "sol";
 
-/** ด่าน 2: 0.40 mol/L × 100 mL × 58.44 g/mol ÷ 1000 = 2.3376 g (คู่มือปัดเป็น 2.3 g) */
-const STAGE2_MASS_EXACT = 0.4 * (100 / 1000) * 58.44;
-/** ด่าน 3: 0.0040 mol ÷ 0.4001 mol/L = 9.9975 mL (คู่มือปัดเป็น 10 mL) */
-const STAGE3_VOLUME_EXACT = (0.04 * (100 / 1000)) / 0.4001 * 1000;
-
-const key1: MissionKey = { id: 1, calcSteps: [] };
+const key1: MissionKey = {
+  id: 1,
+  calcSteps: [
+    {
+      id: "mass",
+      labelTh: "มวลซูโครสในสารละลาย 20 %w/w จำนวน 250 g",
+      answerUnit: "g",
+      spec: {
+        targetUnitKey: `g ${SUCROSE}`,
+        exactProduct: 50,
+        substance: SUCROSE,
+      },
+      acceptedAnswers: ACCEPTED_ANSWERS.stage1MassG,
+      exact: 50,
+      referenceChain: [
+        ratioBlock(qty(20, "g", SUCROSE), qty(100, "g", SOL)),
+        givenBlock(qty(250, "g", SOL)),
+      ],
+    },
+  ],
+  solutionNoteTh: "หน่วย %w/w เทียบมวลตัวละลายต่อมวลสารละลาย 100 g (ไม่ใช่ต่อตัวทำละลาย 100 g) ส่วน 1 ppm = 1 mg/kg",
+};
 
 const key2: MissionKey = {
   id: 2,
   calcSteps: [
     {
-      id: "mass",
-      labelTh: "มวล NaCl ที่ต้องชั่ง",
-      answerUnit: "g",
+      id: "molarity",
+      labelTh: "ความเข้มข้นของสารละลาย NaOH ในหน่วยโมลาริตี (mol/L)",
+      answerUnit: "mol/L",
       spec: {
-        targetUnitKey: `g ${NACL}`,
-        exactProduct: STAGE2_MASS_EXACT,
-        substance: NACL,
-        molarMassGPerMol: 58.44,
-        concentrationMolPerL: 0.4,
+        targetUnitKey: `mol ${NAOH} / L ${SOL}`,
+        exactProduct: 0.5,
+        substance: NAOH,
+        molarMassGPerMol: 40.0,
       },
-      acceptedAnswers: ACCEPTED_ANSWERS.stage2MassG,
-      exact: STAGE2_MASS_EXACT,
-      // คู่มือหน้า 78: 0.40 mol NaCl/1 L sol × 100 mL sol × 58.44 g NaCl/1 mol NaCl × 1 L sol/1000 mL sol
+      acceptedAnswers: ACCEPTED_ANSWERS.stage2Molarity,
+      exact: 0.5,
       referenceChain: [
-        ratioBlock(qty(0.4, "mol", NACL), qty(1, "L", SOL)),
-        givenBlock(qty(100, "mL", SOL)),
-        ratioBlock(qty(58.44, "g", NACL), qty(1, "mol", NACL)),
-        ratioBlock(qty(1, "L", SOL), qty(1000, "mL", SOL)),
+        ratioBlock(qty(8.0, "g", NAOH), qty(400, "mL", SOL)),
+        ratioBlock(qty(1, "mol", NAOH), qty(40.0, "g", NAOH)),
+        ratioBlock(qty(1000, "mL", SOL), qty(1, "L", SOL)),
       ],
     },
   ],
+  solutionNoteTh: "โมลาริตี (M) คือจำนวนโมลตัวละลายต่อปริมาตรสารละลาย 1 ลิตร (1000 mL) ต้องเปลี่ยน mL เป็น L เสมอ",
 };
 
 const key3: MissionKey = {
   id: 3,
   calcSteps: [
     {
-      id: "moles",
-      labelTh: "จำนวนโมล NaCl ที่ต้องการ",
-      answerUnit: "mol",
-      spec: { targetUnitKey: `mol ${NACL}`, exactProduct: 0.004, substance: NACL, concentrationMolPerL: 0.04 },
-      acceptedAnswers: ACCEPTED_ANSWERS.stage3Moles,
-      exact: 0.004,
-      // คู่มือหน้า 79: 0.040 mol NaCl/1000 mL sol × 100 mL sol = 0.0040 mol
-      referenceChain: [ratioBlock(qty(0.04, "mol", NACL), qty(1000, "mL", SOL)), givenBlock(qty(100, "mL", SOL))],
-    },
-    {
-      id: "volume",
-      labelTh: "ปริมาตรสารละลายเข้มข้นที่ต้องปิเปตต์",
-      answerUnit: "mL",
+      id: "molality",
+      labelTh: "ความเข้มข้นของสารละลายกลูโคสในหน่วยโมแลลิตี (mol/kg)",
+      answerUnit: "mol/kg",
       spec: {
-        targetUnitKey: `mL ${SOL}`,
-        exactProduct: STAGE3_VOLUME_EXACT,
-        substance: NACL,
-        concentrationMolPerL: 0.4001,
+        targetUnitKey: `mol ${GLUCOSE} / kg ${H2O}`,
+        exactProduct: 0.4,
+        substance: GLUCOSE,
+        molarMassGPerMol: 180.0,
       },
-      acceptedAnswers: ACCEPTED_ANSWERS.stage3VolumeMl,
-      exact: STAGE3_VOLUME_EXACT,
-      // คู่มือหน้า 79: 0.0040 mol NaCl × 1000 mL sol/0.4001 mol NaCl = 10 mL
-      referenceChain: [givenBlock(qty(0.004, "mol", NACL)), ratioBlock(qty(1000, "mL", SOL), qty(0.4001, "mol", NACL))],
+      acceptedAnswers: ACCEPTED_ANSWERS.stage3Molality,
+      exact: 0.4,
+      referenceChain: [
+        ratioBlock(qty(36, "g", GLUCOSE), qty(500, "g", H2O)),
+        ratioBlock(qty(1, "mol", GLUCOSE), qty(180.0, "g", GLUCOSE)),
+        ratioBlock(qty(1000, "g", H2O), qty(1, "kg", H2O)),
+      ],
     },
   ],
+  solutionNoteTh: "โมแลลิตี (m) เทียบจำนวนโมลตัวละลายต่อมวลตัวทำละลาย 1 kg จึงไม่ขึ้นกับอุณหภูมิ ต่างจากโมลาริตีที่ใช้ปริมาตรสารละลาย",
 };
 
 const key4: MissionKey = {
   id: 4,
   calcSteps: [
     {
-      id: "moles",
-      labelTh: "จำนวนโมล KMnO4 ที่ต้องการในสารละลาย 100 mL",
-      answerUnit: "mol",
-      spec: { targetUnitKey: `mol ${KMNO4}`, exactProduct: 3e-4, substance: KMNO4, concentrationMolPerL: 0.003 },
-      acceptedAnswers: ACCEPTED_ANSWERS.stage4Moles,
-      exact: 3e-4,
-      // คู่มือหน้า 81: 0.003 mol KMnO4/1000 mL sol × 100 mL sol = 3 × 10⁻⁴ mol
-      referenceChain: [ratioBlock(qty(0.003, "mol", KMNO4), qty(1000, "mL", SOL)), givenBlock(qty(100, "mL", SOL))],
-    },
-    {
-      id: "volume",
-      labelTh: "ปริมาตรสารละลาย KMnO4 0.050 mol/L ที่ต้องปิเปตต์",
-      answerUnit: "mL",
-      spec: { targetUnitKey: `mL ${SOL}`, exactProduct: 6, substance: KMNO4, concentrationMolPerL: 0.05 },
-      acceptedAnswers: ACCEPTED_ANSWERS.stage4VolumeMl,
-      exact: 6,
-      // คู่มือหน้า 81: 3 × 10⁻⁴ mol KMnO4 × 1000 mL sol/0.050 mol KMnO4 = 6 mL
-      referenceChain: [givenBlock(qty(3e-4, "mol", KMNO4)), ratioBlock(qty(1000, "mL", SOL), qty(0.05, "mol", KMNO4))],
+      id: "conversion",
+      labelTh: "ความเข้มข้นของกรดไนตริก 12.6 %w/w (d = 1.20 g/mL) ในหน่วย mol/L",
+      answerUnit: "mol/L",
+      spec: {
+        targetUnitKey: `mol ${HNO3} / L ${SOL}`,
+        exactProduct: 2.4,
+        substance: HNO3,
+        molarMassGPerMol: 63.0,
+        densityGPerMl: 1.2,
+      },
+      acceptedAnswers: ACCEPTED_ANSWERS.stage4Molarity,
+      exact: 2.4,
+      referenceChain: [
+        ratioBlock(qty(12.6, "g", HNO3), qty(100, "g", SOL)),
+        ratioBlock(qty(1, "mol", HNO3), qty(63.0, "g", HNO3)),
+        ratioBlock(qty(1.2, "g", SOL), qty(1, "mL", SOL)),
+        ratioBlock(qty(1000, "mL", SOL), qty(1, "L", SOL)),
+      ],
     },
   ],
-  solutionNoteTh:
-    "โจทย์นี้ใช้ฝึกคำนวณเท่านั้น ในทางปฏิบัติเตรียม KMnO4 ให้เข้มข้นตามต้องการไม่ได้ เพราะเป็นสารไม่บริสุทธิ์ (คู่มือครู สสวท. เคมี เล่ม 2 หน้า 81)",
+  solutionNoteTh: "เมื่อต้องการเปลี่ยนจากหน่วยมวล (%w/w) เป็นหน่วยปริมาตร (mol/L) ต้องใช้ความหนาแน่นของสารละลายเป็นตัวเชื่อม g sol ↔ mL sol",
 };
 
 export const MISSION_KEYS: Record<MissionId, MissionKey> = { 1: key1, 2: key2, 3: key3, 4: key4 };
@@ -159,7 +162,6 @@ export function getMissionKey(id: MissionId): MissionKey {
   return MISSION_KEYS[id];
 }
 
-/** ผลเฉลยของด่าน (ใช้เปิดหลังครูปิดด่าน): chain เฉลยแต่ละขั้น ค่าที่คู่มือปัด และหมายเหตุ */
 export function referenceSolution(id: MissionId) {
   const k = MISSION_KEYS[id];
   return {
@@ -176,4 +178,3 @@ export function referenceSolution(id: MissionId) {
     noteTh: k.solutionNoteTh ?? null,
   };
 }
-

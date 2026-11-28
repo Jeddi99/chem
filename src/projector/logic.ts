@@ -102,10 +102,10 @@ export function isStale(clientNowMs: number, lastOkAtMs: number | null, threshol
 // ───────────────────────── ความคืบหน้า ─────────────────────────
 
 export const MISSION_NAME: Record<MissionId, string> = {
-  1: "เลือกอุปกรณ์",
-  2: "เตรียม NaCl",
-  3: "เจือจาง NaCl",
-  4: "เตรียม KMnO4",
+  1: "ร้อยละ & ppm",
+  2: "โมลาริตี (M)",
+  3: "โมแลล & เศษส่วนโมล",
+  4: "เปลี่ยนหน่วยความเข้มข้น",
 };
 
 export const missionTitle = (m: MissionId): string => `ด่าน ${m} ${MISSION_NAME[m]}`;

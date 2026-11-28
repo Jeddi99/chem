@@ -109,7 +109,11 @@ const levelsText = (m: MissionId, levels: Attempt["hintLevels"]): string =>
     .map((id) => `${scoreRowName(id)}: ระดับ ${hintLevelOf(levels, id)}`)
     .join("; ");
 
-const DOMAIN_TH: Record<ErrorDomain, string> = { calculation: "Calculation", equipment: "Equipment", procedural: "Procedural" };
+const DOMAIN_TH: Record<ErrorDomain, string> = {
+  calculation: "แนวคิดและความหมายหน่วย",
+  equipment: "การตั้งแฟกเตอร์และหน่วย",
+  procedural: "คำตอบสุดท้าย",
+};
 const STATUS_TH: Record<AttemptStatus, string> = { completed: "เสร็จ", redo: "ทำใหม่ (เกินขีด)", incomplete: "ไม่เสร็จ" };
 
 function sortPlayers(list: PlayerRef[]): PlayerRef[] {
