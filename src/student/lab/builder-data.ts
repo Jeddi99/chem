@@ -1,119 +1,124 @@
 /**
- * ข้อมูลบล็อก/ถาด/ข้อความของ Factor-Label Builder ต่อด่าน (จากแบบ design/r2-full/_src/fl.py + student_m2.py)
- * ด่าน 3-4 (การ์ด Dev 2c) เพิ่มข้อมูลที่นี่โดยไม่แก้ FactorLabBuilder — ตัวสร้างบล็อก `blk` ใช้ร่วม
+ * ข้อมูลบล็อก/ถาด/ข้อความของ Factor-Label Builder ต่อด่าน (หัวข้อ 5.1 ความเข้มข้นของสารละลาย)
+ * ใช้ร่วมกันทั้ง 4 ด่านโดยไม่แก้ FactorLabBuilder
  */
-import type { UnitSymbol } from "@/core";
+import type { MissionId, UnitSymbol } from "@/core";
 import type { BlockDef, BuilderData, QDef } from "./builder-logic";
 
 function q(value: number, unit: UnitSymbol, substance: string, label: string, showSubstance = true): QDef {
   return { value, unit, substance, label, unitText: showSubstance ? `${unit} ${substance}` : unit };
 }
 
-/** บล็อกแฟกเตอร์: numerator / denominator (ไม่มี denominator = ปริมาณที่โจทย์ให้) */
 export function blk(id: string, n: QDef, d?: QDef): BlockDef {
   return d ? { id, n, d } : { id, n };
 }
 
-const NACL = "NaCl";
+const SUCROSE = "sucrose";
+const NAOH = "NaOH";
+const GLUCOSE = "C6H12O6";
+const HNO3 = "HNO3";
+const H2O = "H2O";
 const SOL = "sol";
 
-/** ด่าน 2: เตรียม NaCl 0.40 mol/L 100 mL จากผลึก — ขั้นเดียว ผลเป็น g NaCl */
+const SUBMIT_CTA = "ยืนยันส่งผลด่านนี้";
+const SUBMIT_NOTE = "ส่งได้เสมอ ระบบจะตรวจเมื่อยืนยัน";
+
+/** ด่าน 1: ร้อยละโดยมวล (%w/w) — สารละลายซูโครส 20 %w/w มวล 250 g มีซูโครสกี่ g */
+export const BUILDER_M1: BuilderData = {
+  blocks: {
+    pctSol: blk("pctSol", q(20, "g", SUCROSE, "20"), q(100, "g", SOL, "100")),
+    massSol: blk("massSol", q(250, "g", SOL, "250")),
+    pctWater: blk("pctWater", q(20, "g", SUCROSE, "20"), q(100, "g", H2O, "100")),
+    volSol: blk("volSol", q(250, "mL", SOL, "250")),
+    kgConv: blk("kgConv", q(1000, "g", SOL, "1000"), q(1, "kg", SOL, "1")),
+  },
+  steps: [
+    {
+      pill: "ขั้นที่ 2 คำนวณด้วยแฟกเตอร์",
+      title: "ต่อบล็อกให้หน่วยตัดกันเหลือ g sucrose",
+      problemLabel: "โจทย์ด่าน 1",
+      problem: "สารละลายซูโครสเข้มข้น 20 %w/w มีมวลสารละลาย 250 g จะมีซูโครสละลายอยู่กี่ g",
+      hint: "แตะบล็อกเพื่อต่อท้าย หรือแตะในสมุดเพื่อกลับด้าน/ลบ",
+      tray: ["pctWater", "massSol", "kgConv", "pctSol", "volSol"],
+      ctaLabel: SUBMIT_CTA,
+      ctaNote: SUBMIT_NOTE,
+    },
+  ],
+};
+
+/** ด่าน 2: โมลาริตี (M) — NaOH 8.0 g ในสารละลาย 400 mL → 0.50 mol/L */
 export const BUILDER_M2: BuilderData = {
   blocks: {
-    conc: blk("conc", q(0.4, "mol", NACL, "0.40"), q(1, "L", SOL, "1")),
-    vol: blk("vol", q(100, "mL", SOL, "100")),
-    mm: blk("mm", q(58.44, "g", NACL, "58.44"), q(1, "mol", NACL, "1")),
-    l1000: blk("l1000", q(1, "L", SOL, "1"), q(1000, "mL", SOL, "1000")),
-    na: blk("na", q(22.99, "g", "Na", "22.99"), q(1, "mol", "Na", "1")),
-    // 22.4 L/mol (แก๊ส) เป็นตัวลวงของแบบ: ไม่มีสารกำกับ จึงไม่ตัดกับหน่วยอื่น
-    gas: blk("gas", q(22.4, "L", "gas", "22.4", false), q(1, "mol", "gas", "1", false)),
+    ratio: blk("ratio", q(8.0, "g", NAOH, "8.0"), q(400, "mL", SOL, "400")),
+    mm: blk("mm", q(40.0, "g", NAOH, "40.0"), q(1, "mol", NAOH, "1")),
+    mlToL: blk("mlToL", q(1000, "mL", SOL, "1000"), q(1, "L", SOL, "1")),
+    wrongMm: blk("wrongMm", q(23.0, "g", "Na", "23.0"), q(1, "mol", "Na", "1")),
+    kgConv: blk("kgConv", q(1000, "g", SOL, "1000"), q(1, "kg", SOL, "1")),
   },
   steps: [
     {
-      title: "ต่อบล็อกให้หน่วยตัดกันเหลือ g",
-      problemLabel: "โจทย์",
-      problem: "ต้องชั่ง NaCl กี่ g เพื่อเตรียมสารละลาย 0.40 mol/L ปริมาตร 100 mL",
-      hint: "แตะเพื่อต่อท้าย",
-      tray: ["gas", "conc", "l1000", "mm", "na", "vol"],
-      ctaLabel: "เข้าแล็บด้วยค่านี้",
-      ctaNote: "เข้าได้เสมอ ระบบยังไม่ตรวจคำตอบตอนนี้",
+      pill: "ขั้นที่ 2 คำนวณด้วยแฟกเตอร์",
+      title: "ต่อบล็อกให้หน่วยตัดกันเหลือ mol NaOH / L sol",
+      problemLabel: "โจทย์ด่าน 2",
+      problem: "ละลาย NaOH (40.0 g/mol) 8.0 g ในน้ำจนได้สารละลายปริมาตร 400 mL มีความเข้มข้นกี่ mol/L",
+      hint: "แตะบล็อกในสมุดเพื่อกลับด้านเศษ-ส่วนได้",
+      tray: ["wrongMm", "mlToL", "ratio", "kgConv", "mm"],
+      ctaLabel: SUBMIT_CTA,
+      ctaNote: SUBMIT_NOTE,
     },
   ],
 };
 
-const KMNO4 = "KMnO4";
-
-const STEP_PILLS = ["ขั้นที่ 1 หาจำนวนโมล", "ขั้นที่ 2 หาปริมาตร"] as const;
-const NEXT_NOTE = "ไปต่อได้เสมอ ระบบยังไม่ตรวจคำตอบตอนนี้";
-const ENTER_NOTE = "เข้าได้เสมอ คำนวณผิดก็เข้าแล็บด้วยค่าของเธอเอง";
-
-/** ด่าน 3: เจือจาง NaCl 0.4001 → 0.040 mol/L 100 mL — 2 ขั้น (โมล → mL ที่ปิเปตต์) จากแบบ student/05 */
+/** ด่าน 3: โมแลลิตี (m) — กลูโคส (C6H12O6, 180 g/mol) 36 g ในน้ำ 500 g → 0.40 mol/kg */
 export const BUILDER_M3: BuilderData = {
   blocks: {
-    c040: blk("c040", q(0.04, "mol", NACL, "0.040"), q(1000, "mL", SOL, "1000")),
-    c4001: blk("c4001", q(0.4001, "mol", NACL, "0.4001"), q(1000, "mL", SOL, "1000")),
-    v100: blk("v100", q(100, "mL", SOL, "100")),
-    mm: blk("mm", q(58.44, "g", NACL, "58.44"), q(1, "mol", NACL, "1")),
-    l1000: blk("l1000", q(1, "L", SOL, "1"), q(1000, "mL", SOL, "1000")),
-    // 22.4 L/mol เป็นตัวลวงของแบบ (ไม่มีสารกำกับ จึงไม่ตัดกับหน่วยอื่น)
-    gas: blk("gas", q(22.4, "L", "gas", "22.4", false), q(1, "mol", "gas", "1", false)),
+    ratio: blk("ratio", q(36, "g", GLUCOSE, "36"), q(500, "g", H2O, "500")),
+    mm: blk("mm", q(180, "g", GLUCOSE, "180"), q(1, "mol", GLUCOSE, "1")),
+    gToKg: blk("gToKg", q(1000, "g", H2O, "1000"), q(1, "kg", H2O, "1")),
+    wrongSol: blk("wrongSol", q(36, "g", GLUCOSE, "36"), q(536, "g", SOL, "536")),
+    mlToL: blk("mlToL", q(1000, "mL", SOL, "1000"), q(1, "L", SOL, "1")),
   },
   steps: [
     {
-      pill: STEP_PILLS[0],
-      title: "ต่อบล็อกให้หน่วยตัดกันเหลือ mol NaCl",
-      problemLabel: "โจทย์ขั้นที่ 1",
-      problem: "ต้องมี NaCl กี่ mol ในสารละลาย 0.040 mol/L ปริมาตร 100 mL",
-      hint: "แตะเพื่อต่อท้าย",
-      tray: ["gas", "c4001", "mm", "v100", "c040", "l1000"],
-      ctaLabel: "ไปขั้นที่ 2",
-      ctaNote: NEXT_NOTE,
-    },
-    {
-      pill: STEP_PILLS[1],
-      title: "ต่อบล็อกให้หน่วยตัดกันเหลือ mL sol",
-      problemLabel: "โจทย์ขั้นที่ 2",
-      problem: "ต้องปิเปตต์ NaCl 0.4001 mol/L กี่ mL จึงได้จำนวนโมลจากขั้นที่ 1",
-      hint: "บล็อกแรกคือค่าจากขั้นที่ 1 ของเธอ",
-      tray: ["gas", "c4001", "mm", "v100", "c040", "l1000"],
-      ctaLabel: "เข้าแล็บด้วยค่านี้",
-      ctaNote: ENTER_NOTE,
+      pill: "ขั้นที่ 2 คำนวณด้วยแฟกเตอร์",
+      title: "ต่อบล็อกให้หน่วยตัดกันเหลือ mol C6H12O6 / kg H2O",
+      problemLabel: "โจทย์ด่าน 3",
+      problem: "ละลายกลูโคส (C6H12O6, 180 g/mol) 36 g ในน้ำ (H2O) 500 g มีความเข้มข้นกี่ mol/kg",
+      hint: "โมแลลิตีเทียบต่อมวลตัวทำละลาย (H2O) 1 kg",
+      tray: ["mlToL", "mm", "wrongSol", "gToKg", "ratio"],
+      ctaLabel: SUBMIT_CTA,
+      ctaNote: SUBMIT_NOTE,
     },
   ],
 };
 
-/** ด่าน 4: เตรียม KMnO4 0.003 mol/L 75 mL จาก 0.050 mol/L — 2 ขั้น มีบล็อก 75 mL และ 100 mL ให้ผู้เล่นเลือกเอง (แบบ student/06) */
+/** ด่าน 4: เปลี่ยนหน่วยความเข้มข้น — HNO3 (63.0 g/mol) 12.6 %w/w ความหนาแน่น 1.20 g/mL → 2.4 mol/L */
 export const BUILDER_M4: BuilderData = {
   blocks: {
-    c003: blk("c003", q(0.003, "mol", KMNO4, "0.003"), q(1000, "mL", SOL, "1000")),
-    c050: blk("c050", q(0.05, "mol", KMNO4, "0.050"), q(1000, "mL", SOL, "1000")),
-    v100: blk("v100", q(100, "mL", SOL, "100")),
-    v75: blk("v75", q(75, "mL", SOL, "75")),
-    mm: blk("mm", q(158.04, "g", KMNO4, "158.04"), q(1, "mol", KMNO4, "1")),
-    l1000: blk("l1000", q(1, "L", SOL, "1"), q(1000, "mL", SOL, "1000")),
+    pctSol: blk("pctSol", q(12.6, "g", HNO3, "12.6"), q(100, "g", SOL, "100")),
+    mm: blk("mm", q(63.0, "g", HNO3, "63.0"), q(1, "mol", HNO3, "1")),
+    density: blk("density", q(1.2, "g", SOL, "1.20"), q(1, "mL", SOL, "1")),
+    mlToL: blk("mlToL", q(1000, "mL", SOL, "1000"), q(1, "L", SOL, "1")),
+    pctWater: blk("pctWater", q(12.6, "g", HNO3, "12.6"), q(100, "g", H2O, "100")),
+    gToKg: blk("gToKg", q(1000, "g", SOL, "1000"), q(1, "kg", SOL, "1")),
   },
   steps: [
     {
-      pill: STEP_PILLS[0],
-      title: "ต่อบล็อกให้หน่วยตัดกันเหลือ mol KMnO4",
-      problemLabel: "โจทย์ขั้นที่ 1",
-      problem: "ต้องมี KMnO4 กี่ mol ในสารละลาย 0.003 mol/L ที่เธอจะเตรียมตามแผน",
-      hint: "แตะเพื่อต่อท้าย",
-      tray: ["mm", "v75", "c050", "l1000", "c003", "v100"],
-      ctaLabel: "ไปขั้นที่ 2",
-      ctaNote: NEXT_NOTE,
-    },
-    {
-      pill: STEP_PILLS[1],
-      title: "ต่อบล็อกให้หน่วยตัดกันเหลือ mL sol",
-      problemLabel: "โจทย์ขั้นที่ 2",
-      problem: "ต้องปิเปตต์ KMnO4 0.050 mol/L กี่ mL จึงได้จำนวนโมลจากขั้นที่ 1",
-      hint: "บล็อกแรกคือค่าจากขั้นที่ 1 ของเธอ",
-      tray: ["mm", "v75", "c050", "l1000", "c003", "v100"],
-      ctaLabel: "เข้าแล็บด้วยค่านี้",
-      ctaNote: ENTER_NOTE,
+      pill: "ขั้นที่ 2 คำนวณด้วยแฟกเตอร์",
+      title: "ต่อบล็อกให้หน่วยตัดกันเหลือ mol HNO3 / L sol",
+      problemLabel: "โจทย์ด่าน 4",
+      problem: "สารละลาย HNO3 (63.0 g/mol) เข้มข้น 12.6 %w/w มีความหนาแน่น 1.20 g/mL คิดเป็นกี่ mol/L",
+      hint: "ใช้ความหนาแน่นเชื่อม g sol กับ mL sol แล้วเปลี่ยนเป็น L sol",
+      tray: ["gToKg", "density", "pctWater", "mm", "mlToL", "pctSol"],
+      ctaLabel: SUBMIT_CTA,
+      ctaNote: SUBMIT_NOTE,
     },
   ],
 };
 
-export const BUILDER_DATA: Partial<Record<2 | 3 | 4, BuilderData>> = { 2: BUILDER_M2, 3: BUILDER_M3, 4: BUILDER_M4 };
+export const BUILDER_DATA: Record<MissionId, BuilderData> = {
+  1: BUILDER_M1,
+  2: BUILDER_M2,
+  3: BUILDER_M3,
+  4: BUILDER_M4,
+};

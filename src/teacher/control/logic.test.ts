@@ -61,7 +61,7 @@ describe("แถบลำดับของคาบ (stepViews)", () => {
     expect(pills({ phase: "closed", closedMissions: [1, 2, 3, 4] })).toEqual(Array(6).fill("ปิดแล้ว"));
   });
   it("ชื่อช่องตรงตามแบบ", () => {
-    expect(stepViews(room()).map((s) => s.label)).toEqual(["สอบก่อนเรียน", "ด่าน 1 เลือกอุปกรณ์ตวง", "ด่าน 2 เตรียม NaCl", "ด่าน 3 เจือจาง NaCl", "ด่าน 4 เตรียม KMnO₄", "สอบหลังเรียน"]);
+    expect(stepViews(room()).map((s) => s.label)).toEqual(["สอบก่อนเรียน", "ด่าน 1 ร้อยละ & ppm", "ด่าน 2 โมลาริตี (M)", "ด่าน 3 โมแลล & เศษส่วนโมล", "ด่าน 4 เปลี่ยนหน่วยความเข้มข้น", "สอบหลังเรียน"]);
   });
 });
 
@@ -87,7 +87,7 @@ describe("ปุ่มหลักตามขั้น (primaryAction) — ป�
     expect(JSON.stringify(a)).not.toContain("ยกเลิก");
   });
   it("ด่านปิดแล้ว → เปิดด่านถัดไป (ด่าน 4 → เปิดสอบหลังเรียน) พร้อมคำอธิบายด่านถัดไป", () => {
-    expect(primaryAction(room({ phase: "mission-3", closedMissions: [1, 2, 3] }))).toEqual({ kind: "open", label: "เปิดด่าน 4", hint: "ด่าน 4: KMnO₄ 0.003 mol/L 75 mL ผู้เล่นเริ่มเมื่อครูกดเปิด" });
+    expect(primaryAction(room({ phase: "mission-3", closedMissions: [1, 2, 3] }))).toEqual({ kind: "open", label: "เปิดด่าน 4", hint: MISSION_NEXT_HINT[4] });
     expect(primaryAction(room({ phase: "mission-1", closedMissions: [1] }))).toMatchObject({ label: "เปิดด่าน 2", hint: MISSION_NEXT_HINT[2] });
     expect(primaryAction(room({ phase: "mission-4", closedMissions: [1, 2, 3, 4] }))).toMatchObject({ kind: "open", label: "เปิดสอบหลังเรียน" });
   });
@@ -104,7 +104,7 @@ describe("ปุ่มหลักตามขั้น (primaryAction) — ป�
 describe("หัวการ์ดตอนนี้ (nowHeading)", () => {
   it("แต่ละขั้น", () => {
     expect(nowHeading(room({ phase: "lobby" }))).toEqual({ title: "รอผู้เล่นเข้าห้อง", pill: null });
-    expect(nowHeading(room({ phase: "mission-3" }))).toMatchObject({ title: "ด่าน 3 เจือจาง NaCl", pill: { text: "กำลังเล่น", className: "info" } });
+    expect(nowHeading(room({ phase: "mission-3" }))).toMatchObject({ title: "ด่าน 3 โมแลล & เศษส่วนโมล", pill: { text: "กำลังเล่น", className: "info" } });
     expect(nowHeading(room({ phase: "mission-3", closing: { mission: 3, endsAtMs: 1 } }))).toMatchObject({ pill: { text: "กำลังปิดด่าน", className: "warn" } });
     expect(nowHeading(room({ phase: "mission-3", closedMissions: [3] }))).toMatchObject({ title: "ด่าน 3 ปิดแล้ว", pill: { text: "เฉลยเปิดบนมือถือแล้ว", check: true } });
     expect(nowHeading(room({ phase: "closed" }))).toMatchObject({ title: "จบเกมแล้ว", pill: { text: "ปิดสอบหลังเรียนแล้ว" } });

@@ -399,7 +399,7 @@ describe.skipIf(!BASE_URL)("PgStore + PostgreSQL จริง", () => {
       const room = await newRoom();
       const s = await join(room, 1);
       await toPhase(room, "mission-1");
-      await store.saveAttempt(s, attemptOf(s, 1, 1, [{ type: "measure-liquid", with: "pipette", volumeMl: 10 }], null, true, { status: "completed", result: { accuracyPct: 100, cognitive: 100, procedural: 100, errors: [] } }));
+      await store.saveAttempt(s, attemptOf(s, 1, 1, [{ type: "select-concept", questionId: "s1.solute", optionId: "sucrose-200" }], null, true, { status: "completed", result: { accuracyPct: 100, cognitive: 100, procedural: 100, errors: [] } }));
       const row = await dbAttempt(idOf(s, 1, 1));
       expect(row).toMatchObject({ status: "incomplete", in_progress: true, result: null, ended_at_ms: null, duration_sec: null });
       const mine = await store.listMyAttempts(s);
